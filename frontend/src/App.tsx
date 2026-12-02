@@ -27,7 +27,7 @@ function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="#">
-          <img src="/Pharma%20Grid.png" alt="Pharma Grid logo" />
+          <img src="https://raw.githubusercontent.com/deepjthacker/pharma-grid/main/Pharma%20Grid.png" alt="Pharma Grid logo" />
           <span>Pharma Grid<small>CONTROL CENTRE</small></span>
         </a>
         <div className="workspace-label">WORKSPACE</div>
