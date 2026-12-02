@@ -1,124 +1,166 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  Activity, ArrowUpRight, Building2, ClipboardCheck, FileSpreadsheet,
-  LayoutDashboard, MapPinned, PackageSearch, Search, ShieldCheck,
-  Users, Waypoints
+  Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ClipboardList,
+  FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck,
+  Users, UploadCloud, CircleHelp, Menu, X
 } from "lucide-react";
 
-type Workspace = "public" | "distributor" | "admin";
+type Workspace = "retailer" | "distributor" | "admin";
+type AdminPage = "home" | "applications" | "changes" | "directory" | "imports" | "territories" | "analytics";
 
-const navigation = [
-  { label: "Overview", icon: LayoutDashboard },
-  { label: "Distributor Applications", icon: ClipboardCheck },
-  { label: "Distributors", icon: Users },
-  { label: "Companies & Divisions", icon: Building2 },
-  { label: "Brands & Products", icon: PackageSearch },
-  { label: "Distributorship Review", icon: ShieldCheck },
-  { label: "Cities & Territories", icon: MapPinned },
-  { label: "Data Imports", icon: FileSpreadsheet },
-  { label: "Analytics", icon: Activity }
+const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
+  { id: "home", label: "Home", icon: LayoutDashboard },
+  { id: "applications", label: "Distributor registrations", icon: Users, count: "Needs review" },
+  { id: "changes", label: "Changes to approve", icon: ClipboardList, count: "Review first" },
+  { id: "directory", label: "Directory data", icon: Building2 },
+  { id: "imports", label: "Import spreadsheet", icon: FileSpreadsheet },
+  { id: "territories", label: "Cities & coverage", icon: MapPin },
+  { id: "analytics", label: "Usage insights", icon: Activity }
+];
+
+const sampleTasks = [
+  { name: "New distributor registration", detail: "Shree Medical Agencies · Mundra", type: "Account approval", status: "Pending" },
+  { name: "Add company coverage", detail: "Aarav Pharma Distributors · Ahmedabad", type: "Listing change", status: "Needs review" },
+  { name: "Update service city", detail: "K P Healthcare · Gandhidham", type: "Territory change", status: "Needs review" }
 ];
 
 function App() {
   const [workspace, setWorkspace] = useState<Workspace>("admin");
-  const [activePage, setActivePage] = useState("Overview");
+  const [page, setPage] = useState<AdminPage>("home");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [searchType, setSearchType] = useState("Everything");
+  const [distributorStep, setDistributorStep] = useState(1);
+
+  const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? "Home", [page]);
+  const showNotice = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(""), 4500); };
+
+  const changeWorkspace = (next: Workspace) => {
+    setWorkspace(next);
+    setMobileOpen(false);
+    setNotice("");
+  };
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#">
-          <img src="https://raw.githubusercontent.com/deepjthacker/pharma-grid/main/Pharma%20Grid.png" alt="Pharma Grid logo" />
-          <span>Pharma Grid<small>CONTROL CENTRE</small></span>
-        </a>
-        <div className="workspace-label">WORKSPACE</div>
-        <div className="workspace-switch">
-          {(["public", "distributor", "admin"] as Workspace[]).map((item) => (
-            <button key={item} className={workspace === item ? "selected" : ""} onClick={() => setWorkspace(item)}>
-              {item === "public" ? "Public" : item === "distributor" ? "Distributor" : "Admin"}
-            </button>
-          ))}
-        </div>
-        <div className="workspace-label nav-label">ADMINISTRATION</div>
-        <nav className="side-nav">
-          {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={activePage === label ? "active" : ""} onClick={() => setActivePage(label)}>
-              <Icon size={17} strokeWidth={1.8} /><span>{label}</span>
-              {label === "Distributor Applications" && <i>4</i>}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-foot">
-          <span className="status-dot" /> Design preview · Sample data
-        </div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <div>
-            <div className="crumb">PHARMA GRID / {workspace.toUpperCase()}</div>
-            <h1>{activePage}</h1>
-          </div>
-          <div className="top-actions">
-            <span className="preview-pill">DESIGN PREVIEW</span>
-            <button className="avatar" aria-label="Sample administrator">A</button>
-          </div>
-        </header>
-
-        <section className="content">
-          <div className="welcome-row">
-            <div>
-              <p className="eyebrow">ADMIN CONTROL CENTRE</p>
-              <h2>Good afternoon, Administrator</h2>
-              <p className="muted">A clear view of applications, distributor claims and directory data.</p>
+    <div className={workspace === "admin" ? "app-shell admin-theme" : "app-shell light-theme"}>
+      {workspace === "admin" ? (
+        <>
+          <aside className={mobileOpen ? "sidebar open" : "sidebar"}>
+            <a className="brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid" /><span>Pharma Grid<small>ADMIN WORKSPACE</small></span></a>
+            <div className="side-caption">YOUR WORKSPACE</div>
+            <div className="workspace-switch">
+              <button onClick={() => changeWorkspace("retailer")}>Retailer</button>
+              <button onClick={() => changeWorkspace("distributor")}>Distributor</button>
+              <button className="selected">Admin</button>
             </div>
-            <button className="primary-button" onClick={() => setActivePage("Distributor Applications")}>
-              Review applications <ArrowUpRight size={16} />
-            </button>
-          </div>
-
-          <div className="notice">
-            <Waypoints size={18} />
-            <span><strong>Prototype environment.</strong> Figures and records shown here are illustrative. No submissions are saved or published.</span>
-          </div>
-
-          <div className="metric-grid">
-            <Metric title="Pending applications" value="04" note="Awaiting admin decision" icon={<Users />} />
-            <Metric title="Changes to review" value="12" note="Distributor submissions" icon={<ClipboardCheck />} />
-            <Metric title="Active distributors" value="128" note="Illustrative sample" icon={<Building2 />} />
-            <Metric title="Data quality alerts" value="07" note="Potential duplicates or gaps" icon={<Search />} />
-          </div>
-
-          <div className="section-heading">
-            <div><h3>Priority review queue</h3><p className="muted">Items that need an administrator's attention first.</p></div>
-            <button className="text-button" onClick={() => setActivePage("Distributor Applications")}>View all <ArrowUpRight size={15} /></button>
-          </div>
-
-          <div className="queue-card">
-            <div className="queue-row queue-head"><span>SUBMISSION</span><span>TYPE</span><span>RECEIVED</span><span>STATUS</span><span /></div>
-            {[
-              ["Shree Medical Agencies", "New distributor account", "Today, 10:42 AM", "Pending"],
-              ["Aarav Pharma Distributors", "Add company coverage", "Today, 09:18 AM", "Review"],
-              ["K P Healthcare", "Service city change", "Yesterday", "Review"]
-            ].map((row) => (
-              <div className="queue-row" key={row[0]}>
-                <strong>{row[0]}</strong><span>{row[1]}</span><span>{row[2]}</span>
-                <span className="status-tag">{row[3]}</span><button aria-label={"Open " + row[0]} onClick={() => setActivePage("Distributor Applications")}><ArrowUpRight size={16} /></button>
-              </div>
-            ))}
-          </div>
-
-          <div className="bottom-grid">
-            <div className="info-card"><div className="card-icon"><ShieldCheck size={19} /></div><h3>Approval-first publishing</h3><p>Distributor account approval and distributorship approval remain separate. Only reviewed, approved claims can appear in the public directory.</p></div>
-            <div className="info-card"><div className="card-icon"><MapPinned size={19} /></div><h3>City-based territories</h3><p>Start with city-level service areas. The data model will support expansion to districts, states and wider regions later.</p></div>
-          </div>
-        </section>
-      </main>
+            <div className="side-caption nav-caption">MANAGE PHARMA GRID</div>
+            <nav className="side-nav">
+              {adminNav.map(item => {
+                const Icon = item.icon;
+                return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
+                  <Icon size={17} /><span>{item.label}</span>{item.count && <i>{item.count}</i>}
+                </button>;
+              })}
+            </nav>
+            <div className="sidebar-help"><CircleHelp size={17}/><span><b>Need help?</b><small>Each section includes simple steps. You do not need to know coding.</small></span></div>
+            <div className="sidebar-foot"><span className="live-dot"/> Preview workspace · Sample records</div>
+          </aside>
+          {mobileOpen && <button className="scrim" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
+          <main className="main-area">
+            <header className="topbar">
+              <button className="menu-button" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle menu">{mobileOpen ? <X/> : <Menu/>}</button>
+              <div><div className="crumb">PHARMA GRID / ADMIN</div><h1>{title}</h1></div>
+              <div className="top-right"><span className="preview-pill">DESIGN PREVIEW</span><div className="avatar">A</div></div>
+            </header>
+            <section className="content">
+              <div className="demo-note"><ShieldCheck size={18}/><span><b>Preview mode:</b> This is a working design preview with sample information. Changes are not saved and nothing is published yet.</span></div>
+              {page === "home" && <AdminHome onNavigate={setPage}/>}
+              {page === "applications" && <ReviewPage kind="applications" onNotice={showNotice}/>}
+              {page === "changes" && <ReviewPage kind="changes" onNotice={showNotice}/>}
+              {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
+              {page === "imports" && <ImportPage onNotice={showNotice}/>}
+              {page === "territories" && <TerritoryPage/>}
+              {page === "analytics" && <AnalyticsPage/>}
+              {notice && <div className="inline-notice"><CheckCircle2 size={17}/>{notice}</div>}
+            </section>
+          </main>
+        </>
+      ) : workspace === "retailer" ? (
+        <PublicWorkspace search={search} setSearch={setSearch} searchType={searchType} setSearchType={setSearchType} onSwitch={changeWorkspace}/>
+      ) : (
+        <DistributorWorkspace step={distributorStep} setStep={setDistributorStep} onSwitch={changeWorkspace} onNotice={showNotice} notice={notice}/>
+      )}
     </div>
   );
 }
 
-function Metric({ title, value, note, icon }: { title: string; value: string; note: string; icon: React.ReactNode }) {
-  return <article className="metric-card"><div className="metric-top"><span>{title}</span><span className="metric-icon">{icon}</span></div><strong>{value}</strong><small>{note}</small></article>;
+function AdminHome({ onNavigate }: { onNavigate: (p: AdminPage) => void }) {
+  return <>
+    <div className="welcome-row"><div><p className="eyebrow">YOUR DAILY CONTROL CENTRE</p><h2>Good afternoon, Administrator</h2><p className="muted">Here are the important things to manage. Start with the items that need your approval.</p></div><button className="primary-button" onClick={() => onNavigate("applications")}>Review pending work <ArrowRight size={16}/></button></div>
+    <div className="metric-grid">
+      <Metric title="Registrations to review" value="04" note="New distributor accounts" icon={<Users/>}/>
+      <Metric title="Changes to approve" value="12" note="Company, division and city updates" icon={<ClipboardList/>}/>
+      <Metric title="Active distributors" value="—" note="Appears after verified data is loaded" icon={<Building2/>}/>
+      <Metric title="Data issues" value="07" note="Possible duplicates or missing details" icon={<Search/>}/>
+    </div>
+    <div className="section-heading"><div><h3>Start with these tasks</h3><p className="muted">You can complete each task without using spreadsheets or code.</p></div></div>
+    <div className="task-grid">
+      <TaskCard number="01" title="Approve distributor registrations" text="Check a new distributor's business details before allowing account access." action="Open registrations" onClick={() => onNavigate("applications")} icon={<Users/>}/>
+      <TaskCard number="02" title="Review listing changes" text="Approve or reject company, division, brand and city changes submitted by distributors." action="Review changes" onClick={() => onNavigate("changes")} icon={<ClipboardList/>}/>
+      <TaskCard number="03" title="Add or correct directory data" text="Maintain companies, divisions, brands, products and distributor relationships." action="Manage directory" onClick={() => onNavigate("directory")} icon={<Building2/>}/>
+      <TaskCard number="04" title="Upload an Excel file" text="Bring existing records in, check duplicates and preview before publishing." action="Open imports" onClick={() => onNavigate("imports")} icon={<UploadCloud/>}/>
+    </div>
+    <div className="section-heading"><div><h3>Latest items needing attention</h3><p className="muted">Illustrative examples to show how the review queue will work.</p></div><button className="text-button" onClick={() => onNavigate("changes")}>See all <ArrowRight size={15}/></button></div>
+    <div className="queue-card">{sampleTasks.map((t,i)=><div className="queue-item" key={t.name}><div className="queue-number">0{i+1}</div><div className="queue-main"><b>{t.name}</b><small>{t.detail}</small></div><span className="queue-type">{t.type}</span><span className="status-tag">{t.status}</span><button className="icon-button" onClick={() => onNavigate(i===0 ? "applications" : "changes")} aria-label="Open item"><ChevronRight size={17}/></button></div>)}</div>
+    <div className="principle-strip"><ShieldCheck size={20}/><div><b>Nothing goes public without your approval.</b><p>Distributor account approval and approval of the companies they handle are two separate checks.</p></div></div>
+  </>;
 }
 
+function Metric({title,value,note,icon}:{title:string;value:string;note:string;icon:React.ReactNode}) {
+  return <article className="metric-card"><div className="metric-top"><span>{title}</span><span className="metric-icon">{icon}</span></div><strong>{value}</strong><small>{note}</small></article>;
+}
+function TaskCard({number,title,text,action,onClick,icon}:{number:string;title:string;text:string;action:string;onClick:()=>void;icon:React.ReactNode}) {
+  return <article className="task-card"><div className="task-top"><span>{number}</span><i>{icon}</i></div><h3>{title}</h3><p>{text}</p><button onClick={onClick}>{action}<ArrowRight size={15}/></button></article>;
+}
+
+function ReviewPage({kind,onNotice}:{kind:"applications"|"changes";onNotice:(s:string)=>void}) {
+  const isApps=kind==="applications";
+  const rows=isApps
+    ? [{name:"Shree Medical Agencies",detail:"Mundra, Kutch · Submitted today",type:"New account",status:"Pending"},{name:"Aarav Pharma Distributors",detail:"Ahmedabad · Submitted yesterday",type:"New account",status:"Pending"},{name:"K P Healthcare",detail:"Gandhidham · Submitted yesterday",type:"New account",status:"Pending"}]
+    : sampleTasks.slice(1).concat([{name:"Add a new brand",detail:"Rajkot · Submitted 2 days ago",type:"Brand listing",status:"Pending"}]);
+  return <><div className="page-intro"><p className="eyebrow">{isApps?"ACCOUNT ACCESS":"DIRECTORY PUBLISHING"}</p><h2>{isApps?"Distributor registrations":"Changes waiting for approval"}</h2><p className="muted">{isApps?"Check the business and contact details before approving a distributor's account.":"Review every submitted update before it appears in the public directory."}</p></div>
+    <div className="how-card"><b>{isApps?"What happens when you approve?":"What happens when you approve a change?"}</b><p>{isApps?"The distributor can access their portal. Their company and territory listings still need separate approval.":"The change is added to the verified directory. Until then, the existing public information remains unchanged."}</p></div>
+    <div className="filter-row"><div className="search-field"><Search size={17}/><input placeholder={isApps?"Search by distributor or city":"Search by distributor, company or change"}/></div><span className="result-count">{rows.length} sample items</span></div>
+    <div className="review-list">{rows.map((r,i)=><article className="review-card" key={r.name}><div className="review-avatar">{r.name.slice(0,1)}</div><div className="review-details"><b>{r.name}</b><small>{r.detail}</small><span>{r.type}</span></div><span className="status-tag">{r.status}</span><div className="review-actions"><button className="outline-button" onClick={()=>onNotice("Detail view is a preview. Real review actions will be connected after the secure database workflow is in place.")}>View details</button><button className="primary-button small" onClick={()=>onNotice("Approval is not active in preview mode. No account or listing has been approved.")}>Review</button></div></article>)}</div>
+  </>;
+}
+
+function DirectoryPage({onNotice}:{onNotice:(s:string)=>void}) {
+  return <><div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Keep your directory organised</h2><p className="muted">Manage each type of information separately. The system connects them behind the scenes.</p></div>
+    <div className="directory-grid">
+      {[["Companies","Parent company names and official details",Building2],["Divisions","Separate divisions under a company",Building2],["Brands","Brand names linked to their company or division",ShieldCheck],["Products","Product names, strengths and pack details",PackageSearch],["Distributors","Business profiles and public contact details",Users],["Distributor coverage","Which distributor handles what in each city",MapPin]].map(([name,desc,Icon])=>{const I=Icon as typeof Building2;return <button className="directory-tile" key={name as string} onClick={()=>onNotice((name as string)+" management will be connected to the approved database in the next build.")}><I/><span><b>{name as string}</b><small>{desc as string}</small></span><ChevronRight/></button>})}
+    </div>
+    <div className="how-card"><b>Recommended order for adding new information</b><p>Company → Division (if applicable) → Brand / Product → Distributor → City coverage. This prevents duplicate records and incorrect distributor matches.</p></div>
+  </>;
+}
+
+function ImportPage({onNotice}:{onNotice:(s:string)=>void}) {
+  return <><div className="page-intro"><p className="eyebrow">BULK DATA ENTRY</p><h2>Import your existing information</h2><p className="muted">Upload a spreadsheet and let Pharma Grid guide you through checking it before anything is published.</p></div>
+    <div className="upload-panel"><div className="upload-icon"><UploadCloud size={28}/></div><h3>Choose an Excel or CSV file</h3><p>Supported in the planned workflow: .xlsx, .xls and .csv. PDF catalogues can be added in a later step.</p><button className="primary-button" onClick={()=>onNotice("File uploads are not connected yet. We will enable them after the secure import and review process is ready.")}>Choose file <ArrowRight size={16}/></button><small>Your file will be checked first. It will not publish automatically.</small></div>
+    <div className="steps-grid">{["Upload file","Match columns","Check duplicates","Preview changes","Approve & publish"].map((s,i)=><div className="mini-step" key={s}><span>{i+1}</span><b>{s}</b></div>)}</div>
+    <div className="how-card"><b>Important</b><p>Imported or unverified data will stay private until you review and approve it. Similar company or product names will be suggested for matching, not merged automatically.</p></div>
+  </>;
+}
+function TerritoryPage(){return <><div className="page-intro"><p className="eyebrow">SERVICE AREA MANAGEMENT</p><h2>Manage city-wise coverage</h2><p className="muted">Choose the cities where each distributor serves retailers. We can expand this to districts and states later.</p></div><div className="territory-layout"><div className="territory-card"><MapPin/><h3>Start with cities</h3><p>Each approved distributor can be linked to one or more cities. Different distributors can handle the same company in different cities.</p></div><div className="territory-card"><Building2/><h3>Keep location separate</h3><p>A company's registered address is not the same as a distributor's service territory. Pharma Grid will keep these separate.</p></div></div></>}
+function AnalyticsPage(){return <><div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE</p><h2>Understand what retailers need</h2><p className="muted">These insights will use real search and directory activity after launch.</p></div><div className="metric-grid"><Metric title="Total searches" value="—" note="Will use real search events" icon={<Search/>}/><Metric title="No-result searches" value="—" note="Find missing directory data" icon={<Activity/>}/><Metric title="City coverage" value="—" note="Measure service availability" icon={<MapPin/>}/><Metric title="Data freshness" value="—" note="Track last confirmation" icon={<ShieldCheck/>}/></div><div className="how-card"><b>No invented analytics</b><p>We will display actual searches, common missing results, city-wise demand and distributor data freshness—not sample numbers presented as real performance.</p></div></>}
+
+function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{search:string;setSearch:(v:string)=>void;searchType:string;setSearchType:(v:string)=>void;onSwitch:(w:Workspace)=>void}) {
+  return <div className="public-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("distributor")}>Distributor portal</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin</button></div></header><main className="public-content"><p className="eyebrow">PHARMACEUTICAL DISTRIBUTION DIRECTORY</p><h1>Find the right distributor.<br/><em>Without the guesswork.</em></h1><p className="public-lead">Search a company, division, brand or product and find distributors serving your city.</p><div className="public-search"><div className="search-tabs">{["Everything","Company","Division","Brand","Product","Distributor"].map(t=><button className={searchType===t?"chosen":""} onClick={()=>setSearchType(t)} key={t}>{t}</button>)}</div><div className="search-entry"><Search/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Type a company, brand or product name"/><button onClick={()=>{}}>Search</button></div><div className="sample-note">Search preview only · Live verified directory will be connected after data setup.</div></div><div className="public-benefits"><div><CheckCircle2/><b>Clear distributor details</b><small>Call or WhatsApp the right business.</small></div><div><MapPin/><b>City-wise results</b><small>See who serves your location.</small></div><div><ShieldCheck/><b>Reviewed listings</b><small>Only approved information is published.</small></div></div></main><footer className="public-footer">Pharma Grid · Gujarat first, designed to expand across India</footer></div>;
+}
+
+function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:number;setStep:(n:number)=>void;onSwitch:(w:Workspace)=>void;onNotice:(s:string)=>void;notice:string}) {
+  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin preview</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>Manage your business listing</h1><p className="public-lead">Register your business, submit the companies you handle and keep your city coverage up to date.</p><div className="portal-card"><div className="portal-progress"><span>Step {step} of 3</span><div><i style={{width:(step/3*100)+"%"}}/></div></div>{step===1?<><h2>Business information</h2><p>Tell us how retailers can identify and contact your business.</p><div className="form-grid"><label>Business / firm name<input placeholder="Enter registered business name"/></label><label>Contact person<input placeholder="Full name"/></label><label>Mobile number<input placeholder="10-digit mobile number"/></label><label>Business city<input placeholder="Select your city"/></label></div></>:step===2?<><h2>What do you distribute?</h2><p>Choose the companies or divisions you handle. You can submit more than one.</p><div className="form-grid"><label>Company name<input placeholder="Search company name"/></label><label>Division (if applicable)<input placeholder="Select division"/></label><label>City served<input placeholder="Select service city"/></label><label>Proof / supporting details<input placeholder="Optional note or document reference"/></label></div></>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>What happens next?</b><p>Our administrator reviews your account registration. If approved, you can access your portal. Every company, division and city listing is reviewed separately before becoming public.</p></div></>}
+    <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>setStep(step+1)}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={()=>onNotice("Registration is a design preview only. No personal or business information has been sent.")}>Submit for review</button>}</div>{notice&&<div className="inline-notice">{notice}</div>}</div></main></div>;
+}
 export default App;
