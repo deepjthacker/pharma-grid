@@ -11,10 +11,10 @@ header{height:76px;background:#fff;border-bottom:1px solid var(--line);display:f
 header img{width:46px;height:46px;object-fit:contain}header strong{display:block;color:var(--navy);font-size:18px;letter-spacing:-.4px}header small{display:block;color:#7c91a3;font-size:10px;letter-spacing:1.4px;font-weight:800}
 main{max-width:900px;margin:0 auto;padding:48px 20px 70px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--teal)}h1{font-size:clamp(27px,4vw,38px);line-height:1.15;letter-spacing:-1px;color:var(--navy);margin:8px 0 10px}.lead{color:var(--muted);max-width:700px;margin:0 0 25px}
 .panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:23px;box-shadow:0 10px 30px #0f294a0a}.formrow{display:flex;gap:10px;align-items:end}.field{flex:1}.field label{display:block;font-size:12px;font-weight:750;color:#405b70;margin-bottom:7px}.field input{width:100%;border:1px solid #cfdbe4;border-radius:9px;padding:13px 14px;font:inherit;color:var(--navy);outline-color:var(--teal);letter-spacing:1px}.btn{border:0;border-radius:9px;padding:13px 19px;background:linear-gradient(110deg,var(--navy),var(--teal));color:#fff;font-weight:800;font:inherit;cursor:pointer}.btn:disabled{opacity:.6;cursor:wait}.hint{font-size:12px;color:#8293a2;margin:10px 0 0}.notice{margin-top:17px;padding:13px 15px;border-radius:10px;font-size:13px}.notice.info{background:#eef6f8;color:#426777;border:1px solid #dcebef}.notice.ok{background:#edf8f2;color:#276b53;border:1px solid #d6ecdf}.notice.err{background:#fff2ef;color:#994c3c;border:1px solid #f2d9d2}
-.results{margin-top:22px}.result-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.result-head h2{font-size:18px;color:var(--navy);margin:0}.count{font-size:12px;color:#6e8294;background:#f0f5f7;border-radius:20px;padding:5px 10px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.office{border:1px solid var(--line);border-radius:11px;padding:14px;background:#fff}.office h3{font-size:14px;color:var(--navy);margin:0 0 7px}.office p{font-size:12px;color:#667d90;margin:3px 0}.tag{display:inline-block;background:#eaf5f4;color:#237b7c;border-radius:20px;padding:3px 8px;font-size:10px;font-weight:800;margin-top:7px}
+.results{margin-top:22px}.result-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.result-head h2{font-size:18px;color:var(--navy);margin:0}.count{font-size:12px;color:#6e8294;background:#f0f5f7;border-radius:20px;padding:5px 10px}.location-card{border:1px solid var(--line);border-radius:12px;padding:18px;background:#fff;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.location-field span{display:block;font-size:11px;color:#718096;font-weight:700;margin-bottom:4px}.location-field strong{font-size:16px;color:var(--navy)}.location-note{margin-top:12px;font-size:12px;color:#667d90;background:#f4f8fa;border-radius:9px;padding:11px 13px}
 details{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fbfdfe}summary{cursor:pointer;font-size:12px;font-weight:800;color:#496477}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:#53697b;max-height:340px;overflow:auto}
 .foot{margin-top:18px;color:#8495a4;font-size:11px}
-@media(max-width:600px){main{padding:32px 14px}.panel{padding:17px}.formrow{align-items:stretch;flex-direction:column}.btn{width:100%}.cards{grid-template-columns:1fr}header{padding:0 15px}}
+@media(max-width:600px){main{padding:32px 14px}.panel{padding:17px}.formrow{align-items:stretch;flex-direction:column}.btn{width:100%}.location-card{grid-template-columns:1fr}header{padding:0 15px}}
 </style>
 </head>
 <body>
@@ -22,11 +22,11 @@ details{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:
 <main>
 <div class="eyebrow">PHASE 1 · INDIA-WIDE LOCATION FOUNDATION</div>
 <h1>Test a PIN code lookup</h1>
-<p class="lead">Check how the PostalPincode service returns post offices, district and state for a PIN code. This is a live read-only test. It does not save anything to Pharma Grid.</p>
+<p class="lead">Check the PIN code and its district/state mapping. Pharma Grid uses this for distributor territory tracking, not for displaying individual post offices. This is a live read-only test and does not save anything.</p>
 <section class="panel">
 <form id="lookup-form">
 <div class="formrow"><div class="field"><label for="pincode">6-digit PIN code</label><input id="pincode" inputmode="numeric" autocomplete="postal-code" maxlength="6" placeholder="Example: 370465" required></div><button class="btn" id="submit" type="submit">Check PIN code</button></div>
-<p class="hint">Try 370465 (Gujarat) or 110001 (Delhi). The same PIN may return multiple post offices.</p>
+<p class="hint">Try 370421 (Mundra, Gujarat) or 110001 (Delhi). Multiple post offices can share one PIN; Pharma Grid will show one location summary.</p>
 </form>
 <div id="message" aria-live="polite"></div>
 <div id="results" class="results" hidden></div>
@@ -58,9 +58,10 @@ form.addEventListener('submit',async event=>{
   const offices=first.PostOffice;
   const district=offices[0].District||'Not provided';
   const state=offices[0].State||'Not provided';
-  message.className='notice ok';message.textContent='Success: '+offices.length+' post office record(s) returned. District: '+district+'. State: '+state+'.';
+  const returnedPins=[...new Set(offices.map(o=>String(o.Pincode||pin)))];
+  message.className='notice ok';message.textContent='PIN lookup successful. '+offices.length+' postal records belong to this PIN; Pharma Grid displays one territory summary.';
   results.hidden=false;
-  results.innerHTML='<div class="result-head"><h2>Returned post offices</h2><span class="count">'+offices.length+' record(s)</span></div><div class="cards">'+offices.map(o=>'<article class="office"><h3>'+escapeHtml(o.Name)+'</h3><p><b>PIN:</b> '+escapeHtml(o.Pincode||pin)+'</p><p><b>District:</b> '+escapeHtml(o.District)+'</p><p><b>State:</b> '+escapeHtml(o.State)+'</p><p><b>Division:</b> '+escapeHtml(o.Division)+'</p><p><b>Circle:</b> '+escapeHtml(o.Circle)+'</p><p><b>Delivery:</b> '+escapeHtml(o.DeliveryStatus)+'</p><span class="tag">'+escapeHtml(o.BranchType||'Post Office')+'</span></article>').join('')+'</div><details><summary>View raw provider response</summary><pre>'+escapeHtml(JSON.stringify(payload,null,2))+'</pre></details>';
+  results.innerHTML='<div class="result-head"><h2>PIN location summary</h2><span class="count">Verified response</span></div><div class="location-card"><div class="location-field"><span>PIN CODE</span><strong>'+escapeHtml(returnedPins.join(', '))+'</strong></div><div class="location-field"><span>DISTRICT</span><strong>'+escapeHtml(district)+'</strong></div><div class="location-field"><span>STATE</span><strong>'+escapeHtml(state)+'</strong></div></div><p class="location-note">City / town is not reliably supplied as a separate field by this service. Pharma Grid will keep City/Town as a separate location field for selection or admin verification. Individual post-office names and postal classifications are not displayed.</p>;
  }catch(error){
   message.className='notice err';message.textContent='Lookup failed: '+(error instanceof Error?error.message:'Unknown error')+' If this says “Failed to fetch”, the browser may be blocking the cross-origin request; it does not necessarily mean the API is down.';
  }finally{submit.disabled=false;submit.textContent='Check PIN code';}
