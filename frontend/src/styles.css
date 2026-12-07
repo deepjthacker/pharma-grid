@@ -52,3 +52,18 @@
 .form-grid label.form-check-label input{display:inline-block;width:15px;height:15px;margin:0;flex:0 0 auto;accent-color:#218f8d}
 .form-grid input:disabled{background:#f2f6f8;color:#91a0ae;cursor:not-allowed}
 .form-help{font-size:9px;color:#8798a8;line-height:1.5;margin:12px 0 0}
+
+/* Distributor portal: registration and returning-member access */
+.portal-mode-switch{display:flex;gap:8px;padding:5px;background:#f1f5f8;border-radius:12px;margin-bottom:22px}
+.portal-mode-switch button{flex:1;border:0;background:transparent;color:#607789;border-radius:9px;padding:11px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.portal-mode-switch button.active{background:#fff;color:#0f294a;box-shadow:0 2px 8px #102b4612}
+.distributor-login-panel{max-width:440px;margin:12px auto 8px}
+.distributor-login-panel h2{margin:0 0 7px;color:#0f294a}
+.distributor-login-panel>p{color:#7b8d9d;font-size:12px;line-height:1.6;margin:0 0 22px}
+.distributor-login-panel>label{display:block;color:#36516a;font-size:11px;font-weight:700;margin:0 0 15px}
+.distributor-login-panel input{display:block;width:100%;box-sizing:border-box;margin-top:7px;padding:12px 13px;border:1px solid #dce5ec;border-radius:9px;background:#fff;color:#19344d;font:inherit;font-size:13px;outline-color:#25969e}
+.login-forgot{display:block;border:0;background:none;color:#168b91;font:inherit;font-size:11px;font-weight:700;margin:-3px 0 18px auto;cursor:pointer}
+.login-submit{width:100%;justify-content:center}
+.login-footnote{text-align:center;margin-top:20px!important}
+.login-footnote button{border:0;background:none;color:#168b91;font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:560px){.portal-mode-switch{flex-direction:column}.portal-mode-switch button{text-align:center}}
