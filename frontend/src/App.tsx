@@ -12,6 +12,146 @@ type DistributorApplication = ReviewRecord;
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean };
 
+// Temporary preview seed data supplied for distributor-panel testing. Not a verified live directory.
+const PREVIEW_DIRECTORY = [
+  {
+    "company": "Vicco Laboratories",
+    "division": "Bathing Bars",
+    "product": "Camphor bathing bar"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Bathing Bars",
+    "product": "Coconut milk aloevera bathing bar"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Bathing Bars",
+    "product": "Turmeric glycerin bathing bar"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Bathing Bars",
+    "product": "Turmeric milk protein bathing bar"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Bathing Bars",
+    "product": "Turmeric sandal bathing bar"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco aloe vera & kokam butter multipurpose lotion"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco aloe vera face wash"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco aloe vera facewash (pack of 2) 200gm"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco aloevera gel (150ml)"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Bathing Bars",
+    "product": "Vicco luxury ayurvedic assorted bathing bars (pack of 5)"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Pain Relief",
+    "product": "Vicco Narayani Cream"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Grooming",
+    "product": "Vicco Turmeric - S in Shaving Cream Base"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco turmeric aloe vera skin cream"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco turmeric and aloe vera facewash (pack of 2) 200gm"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco turmeric face wash"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco turmeric facewash (pack of 2) 200gm"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Grooming",
+    "product": "Vicco Turmeric in Shaving Cream Base"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco turmeric lotion in oil base"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco turmeric shaadi pack"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco turmeric skin cream"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "Vicco turmeric WSO shaadi pack"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Oral Care",
+    "product": "Vicco vajradanti paste"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Oral Care",
+    "product": "Vicco vajradanti paste in dalchini flavour"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Oral Care",
+    "product": "Vicco vajradanti paste in saunf flavour"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Oral Care",
+    "product": "Vicco vajradanti powder"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Oral Care",
+    "product": "Vicco vajradanti sugar free paste"
+  },
+  {
+    "company": "Vicco Laboratories",
+    "division": "Skin Care",
+    "product": "WSO skin cream"
+  }
+] as const;
+const normaliseDirectoryText = (value:string) => value.toLowerCase().replace(/[^a-z0-9]/g,"");
+
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
   { id: "applications", label: "Distributor registrations", icon: Users, count: "Needs review" },
@@ -196,7 +336,7 @@ function ReviewPage({kind,onNotice,newApplications=[]}:{kind:"applications"|"cha
 }
 
 function DirectoryPage({onNotice}:{onNotice:(s:string)=>void}) {
-  return <><div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Keep your directory organised</h2><p className="muted">Manage each type of information separately. The system connects them behind the scenes.</p></div>
+  return <><div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Keep your directory organised</h2><p className="muted">Manage each type of information separately. The system connects them behind the scenes.</p><div className="how-card"><b>Preview directory data loaded</b><p>Vicco Laboratories · 5 divisions · 27 products. This is temporary test data for checking distributor manual-entry suggestions; it is not yet a verified or permanent database import.</p></div></div>
     <div className="directory-grid">
       {[["Companies","Parent company names and official details",Building2],["Divisions","Separate divisions under a company",Building2],["Brands","Brand names linked to their company or division",ShieldCheck],["Products","Product names, strengths and pack details",PackageSearch],["Distributors","Business profiles and public contact details",Users],["Distributor coverage","Which distributor handles what in each city",MapPin]].map(([name,desc,Icon])=>{const I=Icon as typeof Building2;return <button className="directory-tile" key={name as string} onClick={()=>onNotice((name as string)+" management will be connected to the approved database in the next build.")}><I/><span><b>{name as string}</b><small>{desc as string}</small></span><ChevronRight/></button>})}
     </div>
@@ -342,16 +482,16 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       {claims.map((claim)=><section className="claim-card compact-claim-card" key={claim.id}>
         <div className="claim-inline-row">
           <label>Scope<select value={claim.level} onChange={e=>updateClaim(claim.id,"level",e.target.value)}><option value="Company">Entire company</option><option value="Division">Division</option><option value="Brand">Brand</option><option value="Product">Product</option></select></label>
-          <label>Company<input value={claim.company} onChange={e=>updateClaim(claim.id,"company",e.target.value)} placeholder="Search company"/></label>
-          {(claim.level==="Division"||claim.level==="Brand"||claim.level==="Product")&&<label>Division<input value={claim.division} onChange={e=>updateClaim(claim.id,"division",e.target.value)} placeholder="Division"/></label>}
+          <label>Company<input list="pharma-grid-companies" value={claim.company} onChange={e=>updateClaim(claim.id,"company",e.target.value)} placeholder="Search company"/><datalist id="pharma-grid-companies"><option value="Vicco Laboratories"/></datalist></label>
+          {(claim.level==="Division"||claim.level==="Brand"||claim.level==="Product")&&<label>Division<input list="pharma-grid-divisions" value={claim.division} onChange={e=>updateClaim(claim.id,"division",e.target.value)} placeholder="Search division"/><datalist id="pharma-grid-divisions">{Array.from(new Set(PREVIEW_DIRECTORY.map(item=>item.division))).map(name=><option key={name} value={name}/>)}</datalist></label>}
           {(claim.level==="Brand"||claim.level==="Product")&&<label>Brand<input value={claim.brand} onChange={e=>updateClaim(claim.id,"brand",e.target.value)} placeholder="Brand"/></label>}
-          {claim.level==="Product"&&<label>Product<input value={claim.product} onChange={e=>updateClaim(claim.id,"product",e.target.value)} placeholder="Search product name"/></label>}
+          {claim.level==="Product"&&<label>Product<input list="pharma-grid-products" value={claim.product} onChange={e=>{const value=e.target.value;const match=PREVIEW_DIRECTORY.find(item=>normaliseDirectoryText(item.product)===normaliseDirectoryText(value));if(match){setClaims(items=>items.map(item=>item.id===claim.id?{...item,company:match.company,division:match.division,product:match.product}:item));}else{updateClaim(claim.id,"product",value);}}} placeholder="Search product name"/><datalist id="pharma-grid-products">{PREVIEW_DIRECTORY.map(item=><option key={item.product} value={item.product}/>)}</datalist></label>}
           {claims.length>1&&<button type="button" className="remove-entry" onClick={()=>setClaims(items=>items.filter(item=>item.id!==claim.id))}>Remove</button>}
         </div>
       </section>)}
       <button type="button" className="add-entry-button" onClick={addClaim}>+ Add another distributorship claim</button>
     </div>
-    <p className="claim-hint">For large product lists, do not add products one by one. Download the sample CSV below and upload the complete list. Existing-directory product matching and automatic company / division / brand linking will activate when the Pharma Grid master directory is connected. Until then, entries remain unverified drafts.</p>
+    <p className="claim-hint">For large product lists, do not add products one by one. Download the sample CSV below and upload the complete list. Vicco Laboratories is loaded as temporary preview directory data (27 products across 5 divisions). Select an exact product suggestion to auto-fill its company and division. This is test data only; it is not yet saved to the live database.</p>
     <section className="csv-import-card">
       <div className="csv-import-title"><FileSpreadsheet size={19}/><div><b>Upload distributorship CSV</b><small>Upload hundreds of product rows together. Keep the five columns in this order.</small></div></div>
       <button type="button" className="outline-button csv-template-button" onClick={downloadSampleCsv}>Download sample CSV <ArrowRight size={14}/></button>
@@ -362,7 +502,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       {csvStatus&&<p className="csv-status">{csvStatus}</p>}
       {csvRows.length>0&&<div className="csv-preview"><b>File preview · {csvRows.length} rows</b><div className="csv-table-wrap"><table><thead><tr><th>Parent company</th><th>Subsidiary</th><th>Division</th><th>Brand</th><th>Product</th><th>File check</th></tr></thead><tbody>{csvRows.slice(0,25).map(row=><tr key={row.id}><td>{row.parentCompany||"—"}</td><td>{row.subsidiaryCompany||"—"}</td><td>{row.division||"—"}</td><td>{row.brand||"—"}</td><td>{row.product||"—"}</td><td>{row.duplicate?"Possible duplicate in file":"Ready to stage"}</td></tr>)}</tbody></table></div>{csvRows.length>25&&<small>Showing 25 of {csvRows.length} rows.</small>}</div>}
     </section>
-    <p className="form-help">Important: this preview can read and stage CSV rows, but it cannot yet search the imported KPC directory. No uploaded name is treated as an existing or verified record.</p>
+    <p className="form-help">Important: the manual-entry suggestions currently use only the Vicco preview dataset supplied for testing. CSV matching against the full directory is not connected yet. All distributor claims remain unverified drafts.</p>
     </>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>Distributorship claims ({claims.length})</b><p>{claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · ")).join(" | ")}</p><b>What happens next?</b><p>Our administrator reviews your account registration separately from each company, division, brand and product claim. Nothing becomes public until approved.</p></div></>}
     <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>{
       if(step===1){
