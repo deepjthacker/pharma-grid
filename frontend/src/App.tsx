@@ -7,10 +7,9 @@ import {
 
 type Workspace = "retailer" | "distributor" | "admin";
 type AdminPage = "home" | "applications" | "changes" | "directory" | "imports" | "territories" | "analytics";
-type ReviewRecord = { id:string; name:string; city:string; submitted:string; type:string; contact:string; mobile:string; email:string; address:string; checks:string[]; distributorships?:string[]; serviceAreas?:string[] };
+type ReviewRecord = { id:string; name:string; city:string; submitted:string; type:string; contact:string; mobile:string; email:string; address:string; checks:string[]; distributorships?:string[] };
 type DistributorApplication = ReviewRecord;
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string };
-type ServiceArea = { id:string; pin:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean };
 
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
@@ -188,7 +187,7 @@ function ReviewPage({kind,onNotice,newApplications=[]}:{kind:"applications"|"cha
           <div><small>Email address</small><b>{selected.email}</b></div><div><small>City</small><b>{selected.city}</b></div>
           <div className="wide"><small>Business address</small><b>{selected.address}</b></div>
         </div></div>
-        {(selected.distributorships?.length||selected.serviceAreas?.length)&&<div className="detail-section"><h4>Submitted distributorships and service PIN codes</h4>{selected.distributorships?.map((item,i)=><div className="submitted-line" key={"claim-"+i}><b>Distributorship {i+1}</b><span>{item}</span></div>)}{selected.serviceAreas?.length ? <div className="submitted-line"><b>Service PIN codes</b><span>{selected.serviceAreas.join(", ")}</span></div> : null}</div>}
+        {selected.distributorships?.length ? <div className="detail-section"><h4>Submitted distributorship claims</h4>{selected.distributorships.map((item,i)=><div className="submitted-line" key={"claim-"+i}><b>Claim {i+1}</b><span>{item}</span></div>)}</div> : null}
         <div className="detail-section"><h4>Administrator verification checklist</h4><div className="checklist">{selected.checks.map(item=><div key={item}><span className="check-empty"/> {item}</div>)}</div><p className="checklist-hint">Illustrative checklist only. The real verification process will be connected later.</p></div>
         <div className="decision-area"><label htmlFor="decision-note">Review note <span>(required for correction or rejection)</span></label><textarea id="decision-note" value={note} onChange={e=>setNote(e.target.value)} placeholder="Record what you checked or what needs correction…"/><div className="decision-actions"><button className="outline-button" onClick={()=>decide("Reject")}>Reject</button><button className="outline-button" onClick={()=>decide("Request correction")}>Request correction</button><button className="primary-button small" onClick={()=>decide(isApps?"Approve account":"Approve change")}>{isApps?"Approve account":"Approve change"}</button></div><p className="decision-footnote">Preview only. These actions do not approve, reject, notify or publish anything.</p></div>
       </div>
@@ -272,14 +271,13 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
   const [cityQuery,setCityQuery] = useState("");
   const [businessCityOther,setBusinessCityOther] = useState("");
   const [claims,setClaims] = useState<DistributorshipClaim[]>([{id:"claim-1",level:"Product",company:"",division:"",brand:"",product:""}]);
-  const [serviceAreas,setServiceAreas] = useState<ServiceArea[]>([{id:"area-1",pin:""}]);
   const [businessPin,setBusinessPin] = useState("");
   const [businessDistrict,setBusinessDistrict] = useState("");
   const [businessState,setBusinessState] = useState("");
   const [pinStatus,setPinStatus] = useState("");
   const updateClaim = (id:string,key:keyof Omit<DistributorshipClaim,"id">,value:string) => setClaims(items=>items.map(item=>item.id===id?{...item,[key]:value}:item));
   const addClaim = () => setClaims(items=>[...items,{id:"claim-"+Date.now(),level:"Product",company:"",division:"",brand:"",product:""}]);
-  const addServiceArea = () => setServiceAreas(items=>[...items,{id:"area-"+Date.now(),pin:""}]);
+  const downloadSampleCsv = () => { const content = "Parent Company,Subsidiary Company,Division,Brand,Product Name\\r\\nExample Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 500 mg Tablet\\r\\nExample Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 250 mg Syrup\\r\\nExample Pharma Group,Example Pharma Ltd,Speciality Division,Another Brand,Example Injection"; const blob = new Blob([content],{type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href=url; link.download="pharma-grid-distributorship-template.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); };
   const handleCsvFile = async (file?:File) => {
     if(!file)return;
     if(!file.name.toLowerCase().endsWith(".csv")){setCsvStatus("Please select a CSV file. Excel upload will be added separately.");return;}
@@ -318,7 +316,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       status("PIN verified. "+district+", "+state+".");
     } catch { status("PIN lookup is temporarily unavailable. You can retry later."); }
   };
-  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin preview</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>Manage your business listing</h1><p className="public-lead">Register your business, submit the companies you handle and add the PIN codes you serve.</p><div className="portal-card">
+  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin preview</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>Manage your business listing</h1><p className="public-lead">Register your business and submit the companies, divisions, brands and products you are authorised to distribute.</p><div className="portal-card">
     <div className="portal-mode-switch"><button className={portalMode==="register"?"active":""} onClick={()=>setPortalMode("register")}>New distributor registration</button><button className={portalMode==="login"?"active":""} onClick={()=>setPortalMode("login")}>Already registered? Log in</button></div>
     {portalMode==="login"?<div className="distributor-login-panel"><h2>Distributor login</h2><p>Sign in to manage your existing Pharma Grid business profile and submitted listings.</p><label>Registered mobile number<input type="tel" placeholder="Enter registered mobile number"/></label><label>Password<input type="password" placeholder="Enter your password"/></label><button className="login-forgot" onClick={()=>onNotice("Password recovery will use a secure OTP sent to the registered mobile number after account services are connected.")}>Forgot password?</button><button className="primary-button login-submit" onClick={()=>onNotice("Login is a design preview only. Secure account authentication will be connected before launch.")}>Log in <ArrowRight size={16}/></button><p className="login-footnote">New to Pharma Grid? <button onClick={()=>{setPortalMode("register");setStep(1);}}>Register your business</button></p></div>:<>
     <div className="portal-progress"><span>Step {step} of 3</span><div><i style={{width:(step/3*100)+"%"}}/></div></div>{step===1?<><h2>Business information</h2><p>Tell us how retailers can identify and contact your business.</p><div className="form-grid">
@@ -340,30 +338,23 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       {pinStatus&&<div className="pin-status">{pinStatus}</div>}
     </div>
     <p className="form-help">Enter your business details once. PIN lookup verifies the district and state; city/town is selected separately because a PIN can cover multiple postal offices.</p></>:step===2?<><h2>What do you distribute?</h2><p>Add each distributorship separately. Select the level that matches the actual arrangement.</p>
-    <div className="claim-list">
-      {claims.map((claim,index)=><section className="claim-card" key={claim.id}>
-        <div className="claim-card-heading"><div><b>Distributorship {index+1}</b><small>Choose exactly what your business is authorised to distribute.</small></div>{claims.length>1&&<button type="button" className="remove-entry" onClick={()=>setClaims(items=>items.filter(item=>item.id!==claim.id))}>Remove</button>}</div>
-        <label>Distributorship level<select value={claim.level} onChange={e=>updateClaim(claim.id,"level",e.target.value)}><option value="Company">Entire company</option><option value="Division">Specific division</option><option value="Brand">Specific brand</option><option value="Product">Specific product</option></select></label>
-        <div className="form-grid claim-fields">
-          <label>Company name *<input value={claim.company} onChange={e=>updateClaim(claim.id,"company",e.target.value)} placeholder="Search or enter company name"/></label>
-          {(claim.level==="Division"||claim.level==="Brand"||claim.level==="Product")&&<label>Division (if applicable)<input value={claim.division} onChange={e=>updateClaim(claim.id,"division",e.target.value)} placeholder="Search or enter division"/></label>}
-          {(claim.level==="Brand"||claim.level==="Product")&&<label>Brand (if applicable)<input value={claim.brand} onChange={e=>updateClaim(claim.id,"brand",e.target.value)} placeholder="Search or enter brand"/></label>}
-          {claim.level==="Product"&&<label>Product name *<input value={claim.product} onChange={e=>updateClaim(claim.id,"product",e.target.value)} placeholder="Search or enter product name"/></label>}
+    <div className="claim-list compact-claim-list">
+      {claims.map((claim,index)=><section className="claim-card compact-claim-card" key={claim.id}>
+        <div className="claim-inline-row">
+          <label>Scope<select value={claim.level} onChange={e=>updateClaim(claim.id,"level",e.target.value)}><option value="Company">Entire company</option><option value="Division">Division</option><option value="Brand">Brand</option><option value="Product">Product</option></select></label>
+          <label>Company<input value={claim.company} onChange={e=>updateClaim(claim.id,"company",e.target.value)} placeholder="Search company"/></label>
+          {(claim.level==="Division"||claim.level==="Brand"||claim.level==="Product")&&<label>Division<input value={claim.division} onChange={e=>updateClaim(claim.id,"division",e.target.value)} placeholder="Division"/></label>}
+          {(claim.level==="Brand"||claim.level==="Product")&&<label>Brand<input value={claim.brand} onChange={e=>updateClaim(claim.id,"brand",e.target.value)} placeholder="Brand"/></label>}
+          {claim.level==="Product"&&<label>Product<input value={claim.product} onChange={e=>updateClaim(claim.id,"product",e.target.value)} placeholder="Search product name"/></label>}
+          {claims.length>1&&<button type="button" className="remove-entry" onClick={()=>setClaims(items=>items.filter(item=>item.id!==claim.id))}>Remove</button>}
         </div>
-        <p className="claim-hint">The selected level is the scope of your claim. Selecting one product does not mean you distribute its entire brand, division or company.</p>
       </section>)}
-      <button type="button" className="add-entry-button" onClick={addClaim}>+ Add another company, division, brand or product</button>
+      <button type="button" className="add-entry-button" onClick={addClaim}>+ Add another distributorship claim</button>
     </div>
-    <div className="service-area-heading"><div><h3>Where do you supply?</h3><p>Enter every PIN code you serve. You do not need to repeat your company or distributorship details.</p></div></div>
-    <div className="service-area-list">
-      {serviceAreas.map((area,index)=><section className="service-area-card pin-area-card" key={area.id}>
-        <div className="claim-card-heading"><b>Service PIN code {index+1}</b>{serviceAreas.length>1&&<button type="button" className="remove-entry" onClick={()=>setServiceAreas(items=>items.filter(item=>item.id!==area.id))}>Remove</button>}</div>
-        <label className="service-pin-field">6-digit PIN code<input inputMode="numeric" maxLength={6} value={area.pin} onChange={e=>setServiceAreas(items=>items.map(item=>item.id===area.id?{...item,pin:e.target.value.replace(/\D/g,"").slice(0,6)}:item))} placeholder="Enter 6-digit service PIN code"/></label>
-      </section>)}
-      <button type="button" className="add-entry-button" onClick={addServiceArea}>+ Add another PIN code</button>
-    </div>
+    <p className="claim-hint">For large product lists, do not add products one by one. Download the sample CSV below and upload the complete list. Existing-directory product matching and automatic company / division / brand linking will activate when the Pharma Grid master directory is connected. Until then, entries remain unverified drafts.</p>
     <section className="csv-import-card">
-      <div className="csv-import-title"><FileSpreadsheet size={19}/><div><b>Upload distributorship CSV</b><small>One distributorship or product per row. Keep the columns in this order.</small></div></div>
+      <div className="csv-import-title"><FileSpreadsheet size={19}/><div><b>Upload distributorship CSV</b><small>Upload hundreds of product rows together. Keep the five columns in this order.</small></div></div>
+      <button type="button" className="outline-button csv-template-button" onClick={downloadSampleCsv}>Download sample CSV <ArrowRight size={14}/></button>
       <div className="csv-columns"><span>1. Parent Company</span><span>2. Subsidiary Company</span><span>3. Division</span><span>4. Brand</span><span>5. Product Name</span></div>
       <label className="csv-file-picker">Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>handleCsvFile(e.target.files?.[0])}/></label>
       {csvFileName&&<p className="csv-file-name">Selected: <b>{csvFileName}</b></p>}
@@ -390,8 +381,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       if(applicationSubmitted){onNotice("This registration has already been submitted in this preview session.");return;}
       const city=cityQuery==="Other / not listed"?businessCityOther:cityQuery;
       const claimSummary=claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · "));
-      const areaSummary=serviceAreas.map(a=>a.pin);
-      onSubmitApplication({id:"app-"+Date.now(),name:form.businessName.trim(),city:city+", "+businessDistrict+", "+businessState,submitted:"Just now",type:"New distributor account",contact:form.contact.trim(),mobile:form.mobile,email:form.email||"Not provided",address:form.address+", "+city+", "+businessDistrict+", "+businessState+" · PIN "+businessPin,distributorships:claimSummary,serviceAreas:areaSummary,checks:["Business identity","Drug licence / GSTIN details","Contact mobile","Business address and PIN","Company / division / brand / product claims","Service PIN codes provided"]});
+      onSubmitApplication({id:"app-"+Date.now(),name:form.businessName.trim(),city:city+", "+businessDistrict+", "+businessState,submitted:"Just now",type:"New distributor account",contact:form.contact.trim(),mobile:form.mobile,email:form.email||"Not provided",address:form.address+", "+city+", "+businessDistrict+", "+businessState+" · PIN "+businessPin,distributorships:claimSummary,checks:["Business identity","Drug licence / GSTIN details","Contact mobile","Business address and PIN","Company / division / brand / product claims"]});
       setApplicationSubmitted(true);
       onNotice("Registration added to the Admin review queue in this preview. No login has been activated and nothing is public.");
     }}>Submit for review</button>}</div>{notice&&<div className="inline-notice">{notice}</div>}</>}</div></main></div>;

@@ -116,3 +116,14 @@
 .csv-table-wrap th{background:#f3f7f9;color:#39586d;font-weight:800}
 .csv-preview>small{display:block;margin-top:6px;color:#8193a2;font-size:8px}
 @media(max-width:600px){.csv-columns{grid-template-columns:1fr 1fr}.csv-file-picker{width:100%;box-sizing:border-box;flex-wrap:wrap}.csv-file-picker input{max-width:100%}}
+
+/* Compact distributorship claim entry and sample CSV template */
+.compact-claim-list{gap:7px}
+.compact-claim-card{padding:9px 10px;margin:0}
+.claim-inline-row{display:flex;align-items:flex-end;gap:8px;width:100%}
+.claim-inline-row label{display:block;flex:1 1 0;min-width:0;margin:0;color:#476176;font-size:9px;font-weight:700}
+.claim-inline-row label:first-child{flex:0 0 132px}
+.claim-inline-row input,.claim-inline-row select{display:block;width:100%;min-width:0;box-sizing:border-box;border:1px solid #dce6ed;border-radius:7px;padding:9px 8px;margin-top:5px;font-size:9px;background:#fff;color:#20384b}
+.claim-inline-row .remove-entry{flex:0 0 auto;margin-bottom:7px}
+.csv-template-button{margin:10px 0 2px;display:inline-flex;align-items:center;gap:7px}
+@media(max-width:760px){.claim-inline-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.claim-inline-row label:first-child{flex:auto}.claim-inline-row .remove-entry{justify-self:end}.compact-claim-card{padding:10px}}
