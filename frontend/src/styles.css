@@ -67,3 +67,26 @@
 .login-footnote{text-align:center;margin-top:20px!important}
 .login-footnote button{border:0;background:none;color:#168b91;font:inherit;font-weight:700;cursor:pointer}
 @media(max-width:560px){.portal-mode-switch{flex-direction:column}.portal-mode-switch button{text-align:center}}
+
+
+/* Distributor registration: repeatable distributorship and territory entries */
+.claim-list,.service-area-list{display:grid;gap:12px;margin:14px 0}
+.claim-card,.service-area-card{border:1px solid #dfe8ee;border-radius:12px;padding:15px;background:#fbfdfe}
+.claim-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:13px;color:#24445c;font-size:11px}
+.claim-card-heading small{display:block;margin-top:4px;color:#8495a4;font-size:9px;font-weight:500;line-height:1.5}
+.claim-card>label{display:block;max-width:330px;margin-bottom:13px;color:#476176;font-size:10px;font-weight:700}
+.claim-card select,.claim-card input{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:11px;margin-top:6px;font-size:10px;background:#fff;color:#20384b}
+.claim-fields{margin-top:2px}
+.claim-hint{font-size:9px;line-height:1.5;color:#8294a3;margin:10px 0 0}
+.add-entry-button{width:100%;border:1px dashed #8dbbb9;border-radius:10px;background:#f2faf9;color:#167f82;padding:12px;font:700 10px "DM Sans",sans-serif;cursor:pointer}
+.add-entry-button:hover{background:#e9f6f4}
+.remove-entry{border:0;background:transparent;color:#a24b4b;font:700 9px "DM Sans",sans-serif;cursor:pointer;padding:5px}
+.service-area-heading{margin:25px 0 8px}
+.service-area-heading h3{font:800 14px Manrope;color:#193a55;margin:0 0 4px}
+.service-area-heading p{font-size:10px;color:#8293a2;margin:0}
+.service-area-card .form-grid{margin-top:3px}
+.submitted-line{display:flex;flex-direction:column;gap:4px;padding:9px 0;border-bottom:1px solid #edf1f5}
+.submitted-line:last-child{border-bottom:0}
+.submitted-line b{font-size:9px;color:#8394a2}
+.submitted-line span{font-size:10px;line-height:1.5;color:#36546a;overflow-wrap:anywhere}
+@media(max-width:600px){.claim-card,.service-area-card{padding:12px}.claim-card>label{max-width:none}}
