@@ -339,7 +339,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
     </div>
     <p className="form-help">Enter your business details once. PIN lookup verifies the district and state; city/town is selected separately because a PIN can cover multiple postal offices.</p></>:step===2?<><h2>What do you distribute?</h2><p>Add each distributorship separately. Select the level that matches the actual arrangement.</p>
     <div className="claim-list compact-claim-list">
-      {claims.map((claim,index)=><section className="claim-card compact-claim-card" key={claim.id}>
+      {claims.map((claim)=><section className="claim-card compact-claim-card" key={claim.id}>
         <div className="claim-inline-row">
           <label>Scope<select value={claim.level} onChange={e=>updateClaim(claim.id,"level",e.target.value)}><option value="Company">Entire company</option><option value="Division">Division</option><option value="Brand">Brand</option><option value="Product">Product</option></select></label>
           <label>Company<input value={claim.company} onChange={e=>updateClaim(claim.id,"company",e.target.value)} placeholder="Search company"/></label>
