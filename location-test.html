@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pharma Grid · Location Lookup Test</title>
+<style>
+:root{color-scheme:light;--navy:#0f294a;--teal:#25969e;--ink:#243b53;--muted:#718096;--line:#e2eaf0;--bg:#f8fafc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.55 Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+header{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 max(20px,calc((100vw - 1050px)/2));gap:12px}
+header img{width:46px;height:46px;object-fit:contain}header strong{display:block;color:var(--navy);font-size:18px;letter-spacing:-.4px}header small{display:block;color:#7c91a3;font-size:10px;letter-spacing:1.4px;font-weight:800}
+main{max-width:900px;margin:0 auto;padding:48px 20px 70px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--teal)}h1{font-size:clamp(27px,4vw,38px);line-height:1.15;letter-spacing:-1px;color:var(--navy);margin:8px 0 10px}.lead{color:var(--muted);max-width:700px;margin:0 0 25px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:23px;box-shadow:0 10px 30px #0f294a0a}.formrow{display:flex;gap:10px;align-items:end}.field{flex:1}.field label{display:block;font-size:12px;font-weight:750;color:#405b70;margin-bottom:7px}.field input{width:100%;border:1px solid #cfdbe4;border-radius:9px;padding:13px 14px;font:inherit;color:var(--navy);outline-color:var(--teal);letter-spacing:1px}.btn{border:0;border-radius:9px;padding:13px 19px;background:linear-gradient(110deg,var(--navy),var(--teal));color:#fff;font-weight:800;font:inherit;cursor:pointer}.btn:disabled{opacity:.6;cursor:wait}.hint{font-size:12px;color:#8293a2;margin:10px 0 0}.notice{margin-top:17px;padding:13px 15px;border-radius:10px;font-size:13px}.notice.info{background:#eef6f8;color:#426777;border:1px solid #dcebef}.notice.ok{background:#edf8f2;color:#276b53;border:1px solid #d6ecdf}.notice.err{background:#fff2ef;color:#994c3c;border:1px solid #f2d9d2}
+.results{margin-top:22px}.result-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.result-head h2{font-size:18px;color:var(--navy);margin:0}.count{font-size:12px;color:#6e8294;background:#f0f5f7;border-radius:20px;padding:5px 10px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.office{border:1px solid var(--line);border-radius:11px;padding:14px;background:#fff}.office h3{font-size:14px;color:var(--navy);margin:0 0 7px}.office p{font-size:12px;color:#667d90;margin:3px 0}.tag{display:inline-block;background:#eaf5f4;color:#237b7c;border-radius:20px;padding:3px 8px;font-size:10px;font-weight:800;margin-top:7px}
+details{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fbfdfe}summary{cursor:pointer;font-size:12px;font-weight:800;color:#496477}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:#53697b;max-height:340px;overflow:auto}
+.foot{margin-top:18px;color:#8495a4;font-size:11px}
+@media(max-width:600px){main{padding:32px 14px}.panel{padding:17px}.formrow{align-items:stretch;flex-direction:column}.btn{width:100%}.cards{grid-template-columns:1fr}header{padding:0 15px}}
+</style>
+</head>
+<body>
+<header><img src="./Pharma%20Grid.png" alt="Pharma Grid logo"><div><strong>Pharma Grid</strong><small>LOCATION LOOKUP TEST</small></div></header>
+<main>
+<div class="eyebrow">PHASE 1 · INDIA-WIDE LOCATION FOUNDATION</div>
+<h1>Test a PIN code lookup</h1>
+<p class="lead">Check how the PostalPincode service returns post offices, district and state for a PIN code. This is a live read-only test. It does not save anything to Pharma Grid.</p>
+<section class="panel">
+<form id="lookup-form">
+<div class="formrow"><div class="field"><label for="pincode">6-digit PIN code</label><input id="pincode" inputmode="numeric" autocomplete="postal-code" maxlength="6" placeholder="Example: 370465" required></div><button class="btn" id="submit" type="submit">Check PIN code</button></div>
+<p class="hint">Try 370465 (Gujarat) or 110001 (Delhi). The same PIN may return multiple post offices.</p>
+</form>
+<div id="message" aria-live="polite"></div>
+<div id="results" class="results" hidden></div>
+</section>
+<p class="foot">Source: api.postalpincode.in · No API key is entered or stored here. Results are provider-supplied and should be verified before becoming official directory data.</p>
+</main>
+<script>
+const form=document.getElementById('lookup-form');
+const pinInput=document.getElementById('pincode');
+const submit=document.getElementById('submit');
+const message=document.getElementById('message');
+const results=document.getElementById('results');
+const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+form.addEventListener('submit',async event=>{
+ event.preventDefault();
+ const pin=pinInput.value.trim();
+ results.hidden=true;results.innerHTML='';
+ if(!/^\d{6}$/.test(pin)){message.className='notice err';message.textContent='Enter a valid 6-digit PIN code.';return;}
+ submit.disabled=true;submit.textContent='Checking…';
+ message.className='notice info';message.textContent='Contacting PostalPincode…';
+ try{
+  const response=await fetch('https://api.postalpincode.in/pincode/'+encodeURIComponent(pin),{headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('The service returned HTTP '+response.status+'.');
+  const payload=await response.json();
+  const first=Array.isArray(payload)?payload[0]:null;
+  if(!first||first.Status!=='Success'||!Array.isArray(first.PostOffice)||first.PostOffice.length===0){
+   message.className='notice err';message.textContent=first?.Message||'No post offices were returned for this PIN code.';return;
+  }
+  const offices=first.PostOffice;
+  const district=offices[0].District||'Not provided';
+  const state=offices[0].State||'Not provided';
+  message.className='notice ok';message.textContent='Success: '+offices.length+' post office record(s) returned. District: '+district+'. State: '+state+'.';
+  results.hidden=false;
+  results.innerHTML='<div class="result-head"><h2>Returned post offices</h2><span class="count">'+offices.length+' record(s)</span></div><div class="cards">'+offices.map(o=>'<article class="office"><h3>'+escapeHtml(o.Name)+'</h3><p><b>PIN:</b> '+escapeHtml(o.Pincode||pin)+'</p><p><b>District:</b> '+escapeHtml(o.District)+'</p><p><b>State:</b> '+escapeHtml(o.State)+'</p><p><b>Division:</b> '+escapeHtml(o.Division)+'</p><p><b>Circle:</b> '+escapeHtml(o.Circle)+'</p><p><b>Delivery:</b> '+escapeHtml(o.DeliveryStatus)+'</p><span class="tag">'+escapeHtml(o.BranchType||'Post Office')+'</span></article>').join('')+'</div><details><summary>View raw provider response</summary><pre>'+escapeHtml(JSON.stringify(payload,null,2))+'</pre></details>';
+ }catch(error){
+  message.className='notice err';message.textContent='Lookup failed: '+(error instanceof Error?error.message:'Unknown error')+' If this says “Failed to fetch”, the browser may be blocking the cross-origin request; it does not necessarily mean the API is down.';
+ }finally{submit.disabled=false;submit.textContent='Check PIN code';}
+});
+</script>
+</body>
+</html>
