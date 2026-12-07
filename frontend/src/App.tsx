@@ -126,13 +126,49 @@ function TaskCard({number,title,text,action,onClick,icon}:{number:string;title:s
 
 function ReviewPage({kind,onNotice}:{kind:"applications"|"changes";onNotice:(s:string)=>void}) {
   const isApps=kind==="applications";
-  const rows=isApps
-    ? [{name:"Shree Medical Agencies",detail:"Mundra, Kutch · Submitted today",type:"New account",status:"Pending"},{name:"Aarav Pharma Distributors",detail:"Ahmedabad · Submitted yesterday",type:"New account",status:"Pending"},{name:"K P Healthcare",detail:"Gandhidham · Submitted yesterday",type:"New account",status:"Pending"}]
-    : sampleTasks.slice(1).concat([{name:"Add a new brand",detail:"Rajkot · Submitted 2 days ago",type:"Brand listing",status:"Pending"}]);
-  return <><div className="page-intro"><p className="eyebrow">{isApps?"ACCOUNT ACCESS":"DIRECTORY PUBLISHING"}</p><h2>{isApps?"Distributor registrations":"Changes waiting for approval"}</h2><p className="muted">{isApps?"Check the business and contact details before approving a distributor's account.":"Review every submitted update before it appears in the public directory."}</p></div>
-    <div className="how-card"><b>{isApps?"What happens when you approve?":"What happens when you approve a change?"}</b><p>{isApps?"The distributor can access their portal. Their company and territory listings still need separate approval.":"The change is added to the verified directory. Until then, the existing public information remains unchanged."}</p></div>
-    <div className="filter-row"><div className="search-field"><Search size={17}/><input placeholder={isApps?"Search by distributor or city":"Search by distributor, company or change"}/></div><span className="result-count">{rows.length} sample items</span></div>
-    <div className="review-list">{rows.map(r=><article className="review-card" key={r.name}><div className="review-avatar">{r.name.slice(0,1)}</div><div className="review-details"><b>{r.name}</b><small>{r.detail}</small><span>{r.type}</span></div><span className="status-tag">{r.status}</span><div className="review-actions"><button className="outline-button" onClick={()=>onNotice("Detail view is a preview. Real review actions will be connected after the secure database workflow is in place.")}>View details</button><button className="primary-button small" onClick={()=>onNotice("Approval is not active in preview mode. No account or listing has been approved.")}>Review</button></div></article>)}</div>
+  const records = isApps ? [
+    {id:"a1",name:"Shree Medical Agencies",city:"Mundra, Kutch",submitted:"Today · 10:42 AM",type:"New distributor account",contact:"Mahesh Patel",mobile:"+91 98765 41021",email:"shreemedical@example.com",address:"Main Bazaar Road, Mundra, Kutch, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]},
+    {id:"a2",name:"Aarav Pharma Distributors",city:"Ahmedabad",submitted:"Yesterday · 4:15 PM",type:"New distributor account",contact:"Nirav Shah",mobile:"+91 98250 12345",email:"aaravpharma@example.com",address:"C.G. Road, Ahmedabad, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]},
+    {id:"a3",name:"K P Healthcare",city:"Gandhidham, Kutch",submitted:"Yesterday · 11:20 AM",type:"New distributor account",contact:"Ketan Parmar",mobile:"+91 99090 45678",email:"kphealthcare@example.com",address:"Sector 8, Gandhidham, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]}
+  ] : [
+    {id:"c1",name:"Aarav Pharma Distributors",city:"Ahmedabad",submitted:"Today · 9:30 AM",type:"Company coverage addition",contact:"Nirav Shah",mobile:"+91 98250 12345",email:"aaravpharma@example.com",address:"Ahmedabad, Gujarat",checks:["Company exists in directory","Division selection checked","City coverage checked","No conflicting mapping"]},
+    {id:"c2",name:"K P Healthcare",city:"Gandhidham, Kutch",submitted:"Yesterday · 2:10 PM",type:"Service city update",contact:"Ketan Parmar",mobile:"+91 99090 45678",email:"kphealthcare@example.com",address:"Gandhidham, Gujarat",checks:["City exists in directory","Existing coverage checked","No duplicate mapping"]},
+    {id:"c3",name:"Rajkot Pharma Network",city:"Rajkot",submitted:"2 days ago",type:"Brand listing addition",contact:"Amit Joshi",mobile:"+91 98790 22222",email:"rajkotnetwork@example.com",address:"Rajkot, Gujarat",checks:["Brand identity checked","Company ownership checked","Division relationship checked"]}
+  ];
+  const [query,setQuery]=useState("");
+  const [selectedId,setSelectedId]=useState(records[0].id);
+  const [note,setNote]=useState("");
+  const selected=records.find(r=>r.id===selectedId) ?? records[0];
+  const filtered=records.filter(r=>(r.name+" "+r.city+" "+r.type).toLowerCase().includes(query.toLowerCase()));
+  const decide=(action:string)=>{
+    if((action==="Request correction" || action==="Reject") && !note.trim()){
+      onNotice("Enter a review note before requesting a correction or rejecting this sample item.");
+      return;
+    }
+    onNotice(action+" is preview only. No account, listing or review note has been saved.");
+  };
+  return <>
+    <div className="page-intro"><p className="eyebrow">{isApps?"ACCOUNT ACCESS":"DIRECTORY PUBLISHING"}</p><h2>{isApps?"Distributor registrations":"Changes waiting for approval"}</h2><p className="muted">{isApps?"Verify business details before granting portal access.":"Check every requested update before it reaches the public directory."}</p></div>
+    <div className="how-card"><b>{isApps?"Account approval is separate from listing approval":"Existing public information stays unchanged until a change is approved"}</b><p>{isApps?"Approving an account only gives the distributor portal access. Their company, division, brand and city listings require separate approval.":"An active distributor account does not automatically approve a distributorship or territory change."}</p></div>
+    <div className="review-toolbar"><div className="search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor or city"/></div><span className="result-count">{filtered.length} of {records.length} sample items</span></div>
+    <div className="review-workspace">
+      <div className="review-list-panel"><div className="list-panel-heading"><b>Waiting for review</b><span>{records.length} sample</span></div>
+        {filtered.map(r=><button className={"review-select-card "+(selected.id===r.id?"chosen":"")} key={r.id} onClick={()=>{setSelectedId(r.id);setNote("");}}>
+          <span className="review-avatar">{r.name.slice(0,1)}</span><span className="review-select-main"><b>{r.name}</b><small>{r.city}</small><small>{r.type}</small></span><span className="status-tag">Pending</span>
+        </button>)}
+        {filtered.length===0&&<div className="empty-list">No sample items match this search.</div>}
+      </div>
+      <div className="review-detail-panel">
+        <div className="detail-header"><div><p className="eyebrow">SELECTED SUBMISSION</p><h3>{selected.name}</h3><span className="detail-subtitle">{selected.type} · {selected.submitted}</span></div><span className="status-tag">Pending review</span></div>
+        <div className="detail-section"><h4>Business and contact information</h4><div className="detail-grid">
+          <div><small>Contact person</small><b>{selected.contact}</b></div><div><small>Mobile number</small><b>{selected.mobile}</b></div>
+          <div><small>Email address</small><b>{selected.email}</b></div><div><small>City</small><b>{selected.city}</b></div>
+          <div className="wide"><small>Business address</small><b>{selected.address}</b></div>
+        </div></div>
+        <div className="detail-section"><h4>Administrator verification checklist</h4><div className="checklist">{selected.checks.map(item=><div key={item}><span className="check-empty"/> {item}</div>)}</div><p className="checklist-hint">Illustrative checklist only. The real verification process will be connected later.</p></div>
+        <div className="decision-area"><label htmlFor="decision-note">Review note <span>(required for correction or rejection)</span></label><textarea id="decision-note" value={note} onChange={e=>setNote(e.target.value)} placeholder="Record what you checked or what needs correction…"/><div className="decision-actions"><button className="outline-button" onClick={()=>decide("Reject")}>Reject</button><button className="outline-button" onClick={()=>decide("Request correction")}>Request correction</button><button className="primary-button small" onClick={()=>decide(isApps?"Approve account":"Approve change")}>{isApps?"Approve account":"Approve change"}</button></div><p className="decision-footnote">Preview only. These actions do not approve, reject, notify or publish anything.</p></div>
+      </div>
+    </div>
   </>;
 }
 
