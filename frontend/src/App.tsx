@@ -200,10 +200,33 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:numb
   const [whatsappSameAsMobile,setWhatsappSameAsMobile] = useState(true);
   const [portalMode,setPortalMode] = useState<"register"|"login">("register");
   const [cityQuery,setCityQuery] = useState("");
-  const gujaratCities = ["Ahmedabad","Vadodara","Surat","Rajkot","Bhuj","Gandhidham","Mundra","Mandvi","Surendranagar","Jamnagar","Junagadh","Morbi","Anjar","Nakhatrana","Kandla","Gandhinagar","Mehsana","Palanpur","Bhavnagar","Porbandar","Amreli","Botad","Dwarka","Veraval","Vapi","Valsad","Bharuch","Anand","Nadiad","Godhra","Patan","Himatnagar","Dahod","Navsari"];
+  const [businessPin,setBusinessPin] = useState("");
+  const [businessDistrict,setBusinessDistrict] = useState("");
+  const [businessState,setBusinessState] = useState("");
+  const [pinStatus,setPinStatus] = useState("");
+  const [servicePin,setServicePin] = useState("");
+  const [serviceDistrict,setServiceDistrict] = useState("");
+  const [serviceState,setServiceState] = useState("");
+  const [servicePinStatus,setServicePinStatus] = useState("");
+  const lookupPin = async (pin:string, apply:(district:string,state:string)=>void, status:(message:string)=>void) => {
+    if (!/^\d{6}$/.test(pin)) { status("Enter a valid 6-digit PIN code."); return; }
+    status("Checking PIN code…");
+    try {
+      const response = await fetch("https://api.postalpincode.in/pincode/"+pin);
+      if (!response.ok) throw new Error("Lookup unavailable");
+      const payload = await response.json();
+      const result = Array.isArray(payload) ? payload[0] : null;
+      const records = result?.Status === "Success" && Array.isArray(result.PostOffice) ? result.PostOffice : [];
+      if (!records.length) { apply("",""); status("No location found for this PIN code. Check the number and try again."); return; }
+      const districts = [...new Set(records.map((x:any)=>String(x.District||"").trim()).filter(Boolean))];
+      const states = [...new Set(records.map((x:any)=>String(x.State||"").trim()).filter(Boolean))];
+      if (districts.length !== 1 || states.length !== 1) { apply("",""); status("This PIN returned more than one district or state. Please contact Pharma Grid admin for verification."); return; }
+      apply(districts[0],states[0]);
+      status("PIN verified. "+districts[0]+", "+states[0]+".");
+    } catch { status("PIN lookup is temporarily unavailable. You can retry later."); }
+  };
   return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin preview</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>Manage your business listing</h1><p className="public-lead">Register your business, submit the companies you handle and keep your city coverage up to date.</p><div className="portal-card">
     <div className="portal-mode-switch"><button className={portalMode==="register"?"active":""} onClick={()=>setPortalMode("register")}>New distributor registration</button><button className={portalMode==="login"?"active":""} onClick={()=>setPortalMode("login")}>Already registered? Log in</button></div>
-    <datalist id="pharma-grid-cities">{gujaratCities.map(city=><option key={city} value={city}/>)}</datalist>
     {portalMode==="login"?<div className="distributor-login-panel"><h2>Distributor login</h2><p>Sign in to manage your existing Pharma Grid business profile and submitted listings.</p><label>Registered mobile number<input type="tel" placeholder="Enter registered mobile number"/></label><label>Password<input type="password" placeholder="Enter your password"/></label><button className="login-forgot" onClick={()=>onNotice("Password recovery will use a secure OTP sent to the registered mobile number after account services are connected.")}>Forgot password?</button><button className="primary-button login-submit" onClick={()=>onNotice("Login is a design preview only. Secure account authentication will be connected before launch.")}>Log in <ArrowRight size={16}/></button><p className="login-footnote">New to Pharma Grid? <button onClick={()=>{setPortalMode("register");setStep(1);}}>Register your business</button></p></div>:<>
     <div className="portal-progress"><span>Step {step} of 3</span><div><i style={{width:(step/3*100)+"%"}}/></div></div>{step===1?<><h2>Business information</h2><p>Tell us how retailers can identify and contact your business.</p><div className="form-grid">
       <label>Business / firm name<input placeholder="Enter registered business or firm name"/></label>
@@ -213,9 +236,19 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:numb
       <label>Mobile number<input type="tel" placeholder="+91 10-digit mobile number"/></label>
       <label>WhatsApp number<input type="tel" placeholder={whatsappSameAsMobile?"Same as mobile number":"+91 10-digit WhatsApp number"} disabled={whatsappSameAsMobile}/></label>
       <label className="form-check-label"><input type="checkbox" checked={whatsappSameAsMobile} onChange={e=>setWhatsappSameAsMobile(e.target.checked)}/> WhatsApp number is the same as mobile number</label>
-      <label>Business city<input list="pharma-grid-cities" value={cityQuery} onChange={e=>setCityQuery(e.target.value)} placeholder="Start typing a city name"/></label>
+      <label>6-digit PIN code<input inputMode="numeric" maxLength={6} value={businessPin} onChange={e=>{setBusinessPin(e.target.value.replace(/\D/g,"").slice(0,6));setBusinessDistrict("");setBusinessState("");setPinStatus("");}} placeholder="Enter business PIN code"/></label>
+      <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(businessPin,(d,s)=>{setBusinessDistrict(d);setBusinessState(s);},setPinStatus)}>Check PIN code</button></label>
+      <label>City / town<input value={cityQuery} onChange={e=>setCityQuery(e.target.value)} placeholder="Enter city or town name"/></label>
+      <label>District<input value={businessDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
+      <label>State<input value={businessState} readOnly placeholder="Filled after PIN lookup"/></label>
+      {pinStatus&&<div className="pin-status">{pinStatus}</div>}
     </div>
-    <p className="form-help">Start typing to see matching cities, or choose from the suggestions. Enter all applicable drug licence numbers if your business has more than one. These details will be reviewed by Pharma Grid before account approval.</p></>:step===2?<><h2>What do you distribute?</h2><p>Choose the companies or divisions you handle. You can submit more than one.</p><div className="form-grid"><label>Company name<input placeholder="Search company name"/></label><label>Division (if applicable)<input placeholder="Select division"/></label><label>City served<input list="pharma-grid-cities" placeholder="Start typing a service city"/></label><label>Proof / supporting details<input placeholder="Optional note or document reference"/></label></div></>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>What happens next?</b><p>Our administrator reviews your account registration. If approved, you can access your portal. Every company, division and city listing is reviewed separately before becoming public.</p></div></>}
+    <p className="form-help">Start typing to see matching cities, or choose from the suggestions. Enter all applicable drug licence numbers if your business has more than one. These details will be reviewed by Pharma Grid before account approval.</p></>:step===2?<><h2>What do you distribute?</h2><p>Choose the companies or divisions you handle. You can submit more than one.</p><div className="form-grid"><label>Company name<input placeholder="Search company name"/></label><label>Division (if applicable)<input placeholder="Select division"/></label><label>Service city / town<input placeholder="Enter city or town served"/></label>
+      <label>Service PIN code<input inputMode="numeric" maxLength={6} value={servicePin} onChange={e=>{setServicePin(e.target.value.replace(/\D/g,"").slice(0,6));setServiceDistrict("");setServiceState("");setServicePinStatus("");}} placeholder="6-digit PIN code"/></label>
+      <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(servicePin,(d,s)=>{setServiceDistrict(d);setServiceState(s);},setServicePinStatus)}>Check service PIN</button></label>
+      <label>District<input value={serviceDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
+      <label>State<input value={serviceState} readOnly placeholder="Filled after PIN lookup"/></label>
+      {servicePinStatus&&<div className="pin-status">{servicePinStatus}</div>}<label>Proof / supporting details<input placeholder="Optional note or document reference"/></label></div></>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>What happens next?</b><p>Our administrator reviews your account registration. If approved, you can access your portal. Every company, division and city listing is reviewed separately before becoming public.</p></div></>}
     <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>setStep(step+1)}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={()=>onNotice("Registration is a design preview only. No personal or business information has been sent.")}>Submit for review</button>}</div>{notice&&<div className="inline-notice">{notice}</div>}</>}</div></main></div>;
 }
 export default App;
