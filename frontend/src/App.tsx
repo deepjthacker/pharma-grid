@@ -243,8 +243,6 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:numb
   const [businessCityOther,setBusinessCityOther] = useState("");
   const [serviceCity,setServiceCity] = useState("");
   const [serviceCityOther,setServiceCityOther] = useState("");
-  const businessCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!businessState || normalizeStateName(state)===normalizeStateName(businessState)).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
-  const serviceCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!serviceState || normalizeStateName(state)===normalizeStateName(serviceState)).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
   const [businessPin,setBusinessPin] = useState("");
   const [businessDistrict,setBusinessDistrict] = useState("");
   const [businessState,setBusinessState] = useState("");
@@ -253,6 +251,8 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:numb
   const [serviceDistrict,setServiceDistrict] = useState("");
   const [serviceState,setServiceState] = useState("");
   const [servicePinStatus,setServicePinStatus] = useState("");
+  const businessCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!businessState || normalizeStateName(state)===normalizeStateName(businessState)).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
+  const serviceCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!serviceState || normalizeStateName(state)===normalizeStateName(serviceState)).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
   const lookupPin = async (pin:string, apply:(district:string,state:string)=>void, status:(message:string)=>void) => {
     if (!/^\d{6}$/.test(pin)) { status("Enter a valid 6-digit PIN code."); return; }
     status("Checking PIN code…");
