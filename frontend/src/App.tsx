@@ -10,7 +10,7 @@ type AdminPage = "home" | "applications" | "changes" | "directory" | "imports" |
 type ReviewRecord = { id:string; name:string; city:string; submitted:string; type:string; contact:string; mobile:string; email:string; address:string; checks:string[]; distributorships?:string[] };
 type DistributorApplication = ReviewRecord;
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string };
-type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean };
+type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number };
 
 // Temporary preview seed data supplied for distributor-panel testing. Not a verified live directory.
 const PREVIEW_DIRECTORY = [
@@ -151,6 +151,22 @@ const PREVIEW_DIRECTORY = [
   }
 ] as const;
 const normaliseDirectoryText = (value:string) => value.toLowerCase().replace(/[^a-z0-9]/g,"");
+
+const directorySimilarity = (left:string,right:string) => {
+  const a=normaliseDirectoryText(left), b=normaliseDirectoryText(right);
+  if(!a||!b)return 0;
+  if(a===b)return 1;
+  if(a.includes(b)||b.includes(a))return Math.min(a.length,b.length)/Math.max(a.length,b.length)*0.96;
+  const at=new Set(left.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+  const bt=new Set(right.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+  const intersection=[...at].filter(token=>bt.has(token)).length;
+  return intersection/Math.max(1,new Set([...at,...bt]).size);
+};
+const findDirectoryMatches = (query:string) => PREVIEW_DIRECTORY
+  .map(item=>({...item,score:directorySimilarity(query,item.product)}))
+  .filter(item=>item.score>=0.34)
+  .sort((a,b)=>b.score-a.score)
+  .slice(0,5);
 
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
@@ -425,10 +441,17 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
     catch {setCsvStatus("Could not read this file. Save it as UTF-8 CSV and retry.");}
   };
   const fetchCsvRows = () => {
-    const seen=new Set<string>();
-    const next=csvRows.map(row=>{const key=[row.parentCompany,row.subsidiaryCompany,row.division,row.brand,row.product].join("|").toLowerCase().replace(/\s+/g," ").trim();const duplicate=seen.has(key);seen.add(key);return {...row,duplicate};});
+    const seen=new Map<string,number>();
+    const next=csvRows.map((row,index)=>{
+      const key=normaliseDirectoryText(row.product);
+      const duplicate=!!key&&seen.has(key);
+      const duplicateOf=duplicate?seen.get(key):undefined;
+      if(key&&!seen.has(key))seen.set(key,index+1);
+      return {...row,duplicate,duplicateOf};
+    });
+    const duplicateCount=next.filter(row=>row.duplicate).length;
     setCsvRows(next);
-    setCsvStatus("File checked. Duplicate rows within this upload are flagged. The Pharma Grid master directory is not connected yet, so existing-record fuzzy matching is not available in this preview.");
+    setCsvStatus("Checked all "+next.length+" rows. "+duplicateCount+" repeated product row(s) found within this upload. Review every flagged row below. This check does not compare against the complete live master directory.");
   };
   const stageCsvRows = () => {
     const valid=csvRows.filter(r=>r.parentCompany||r.subsidiaryCompany||r.division||r.brand||r.product);
@@ -477,22 +500,30 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       <label>State<input value={businessState} readOnly placeholder="Filled after PIN lookup"/></label>
       {pinStatus&&<div className="pin-status">{pinStatus}</div>}
     </div>
-    <p className="form-help">Enter your business details once. PIN lookup verifies the district and state; city/town is selected separately because a PIN can cover multiple postal offices.</p></>:step===2?<><h2>What do you distribute?</h2><p>Add each distributorship separately. Select the level that matches the actual arrangement.</p>
+    <p className="form-help">Enter your business details once. PIN lookup verifies the district and state; city/town is selected separately because a PIN can cover multiple postal offices.</p></>:step===2?<><h2>What do you distribute?</h2><p>Add each distributorship separately. Manual product entry is available first; CSV upload is optional for larger lists.</p>
     <div className="claim-list compact-claim-list">
       {claims.map((claim)=><section className="claim-card compact-claim-card" key={claim.id}>
         <div className="claim-inline-row">
           <label>Scope<select value={claim.level} onChange={e=>updateClaim(claim.id,"level",e.target.value)}><option value="Company">Entire company</option><option value="Division">Division</option><option value="Brand">Brand</option><option value="Product">Product</option></select></label>
-          <label>Company<input list="pharma-grid-companies" value={claim.company} onChange={e=>updateClaim(claim.id,"company",e.target.value)} placeholder="Search company"/><datalist id="pharma-grid-companies"><option value="Vicco Laboratories"/></datalist></label>
-          {(claim.level==="Division"||claim.level==="Brand"||claim.level==="Product")&&<label>Division<input list="pharma-grid-divisions" value={claim.division} onChange={e=>updateClaim(claim.id,"division",e.target.value)} placeholder="Search division"/><datalist id="pharma-grid-divisions">{Array.from(new Set(PREVIEW_DIRECTORY.map(item=>item.division))).map(name=><option key={name} value={name}/>)}</datalist></label>}
-          {(claim.level==="Brand"||claim.level==="Product")&&<label>Brand<input value={claim.brand} onChange={e=>updateClaim(claim.id,"brand",e.target.value)} placeholder="Brand"/></label>}
-          {claim.level==="Product"&&<label>Product<input list="pharma-grid-products" value={claim.product} onChange={e=>{const value=e.target.value;const match=PREVIEW_DIRECTORY.find(item=>normaliseDirectoryText(item.product)===normaliseDirectoryText(value));if(match){setClaims(items=>items.map(item=>item.id===claim.id?{...item,company:match.company,division:match.division,product:match.product}:item));}else{updateClaim(claim.id,"product",value);}}} placeholder="Search product name"/><datalist id="pharma-grid-products">{PREVIEW_DIRECTORY.map(item=><option key={item.product} value={item.product}/>)}</datalist></label>}
+          {claim.level==="Product"?<div className="product-first-entry">
+            <label>Product name *<input value={claim.product} onChange={e=>{const value=e.target.value;const exact=PREVIEW_DIRECTORY.find(item=>normaliseDirectoryText(item.product)===normaliseDirectoryText(value));setClaims(items=>items.map(item=>item.id===claim.id?{...item,product:value,...(exact?{company:exact.company,division:exact.division,brand:""}:{})}:item));}} placeholder="Start typing product name"/></label>
+            {claim.product.trim()&&(()=>{const exact=PREVIEW_DIRECTORY.find(item=>normaliseDirectoryText(item.product)===normaliseDirectoryText(claim.product));const matches=findDirectoryMatches(claim.product).filter(item=>normaliseDirectoryText(item.product)!==normaliseDirectoryText(claim.product));return exact?<div className="directory-match-success"><CheckCircle2 size={15}/><span><b>Product found in Pharma Grid preview directory</b><small>{exact.company} · {exact.division} · {exact.product}</small></span></div>:<><div className="directory-match-help">No exact match found. Check the suggestions below, or add this as a new product for admin review.</div>{matches.length>0&&<div className="manual-match-list"><b>Possible matches — select manually if correct</b>{matches.map(match=><button type="button" key={match.product} onClick={()=>setClaims(items=>items.map(item=>item.id===claim.id?{...item,company:match.company,division:match.division,product:match.product,brand:""}:item))}><span>{match.product}</span><small>{match.company} · {match.division} · {Math.round(match.score*100)}% text similarity</small></button>)}</div>}<details className="new-product-details" open={matches.length===0}><summary>Product not listed? Enter new product details</summary><div className="new-product-fields">
+              <label>Company *<input list="pharma-grid-companies" value={claim.company} onChange={e=>updateClaim(claim.id,"company",e.target.value)} placeholder="Enter or select company"/><datalist id="pharma-grid-companies"><option value="Vicco Laboratories"/></datalist></label>
+              <label>Division *<input list="pharma-grid-divisions" value={claim.division} onChange={e=>updateClaim(claim.id,"division",e.target.value)} placeholder="Enter or select division"/><datalist id="pharma-grid-divisions">{Array.from(new Set(PREVIEW_DIRECTORY.map(item=>item.division))).map(name=><option key={name} value={name}/>)}</datalist></label>
+              <label>Brand (if applicable)<input value={claim.brand} onChange={e=>updateClaim(claim.id,"brand",e.target.value)} placeholder="Enter brand, if applicable"/></label>
+            </div><small>New product details will be submitted as unverified and require administrator review.</small></details></>;})()}
+          </div>:<>
+            <label>Company<input list="pharma-grid-companies" value={claim.company} onChange={e=>updateClaim(claim.id,"company",e.target.value)} placeholder="Search company"/><datalist id="pharma-grid-companies"><option value="Vicco Laboratories"/></datalist></label>
+            {(claim.level==="Division"||claim.level==="Brand")&&<label>Division<input list="pharma-grid-divisions" value={claim.division} onChange={e=>updateClaim(claim.id,"division",e.target.value)} placeholder="Search division"/><datalist id="pharma-grid-divisions">{Array.from(new Set(PREVIEW_DIRECTORY.map(item=>item.division))).map(name=><option key={name} value={name}/>)}</datalist></label>}
+            {claim.level==="Brand"&&<label>Brand<input value={claim.brand} onChange={e=>updateClaim(claim.id,"brand",e.target.value)} placeholder="Brand"/></label>}
+          </>}
           {claims.length>1&&<button type="button" className="remove-entry" onClick={()=>setClaims(items=>items.filter(item=>item.id!==claim.id))}>Remove</button>}
         </div>
       </section>)}
       <button type="button" className="add-entry-button" onClick={addClaim}>+ Add another distributorship claim</button>
     </div>
-    <p className="claim-hint">For large product lists, do not add products one by one. Download the sample CSV below and upload the complete list. Vicco Laboratories is loaded as temporary preview directory data (27 products across 5 divisions). Select an exact product suggestion to auto-fill its company and division. This is test data only; it is not yet saved to the live database.</p>
-    <section className="csv-import-card">
+    <p className="claim-hint">You can enter products manually or optionally upload a CSV for a large list. Exact directory matches fill company and division automatically. Similar names are only suggestions and must be selected manually. New products remain unverified until admin review.</p>
+    <details className="csv-import-card"><summary className="csv-optional-summary"><b>Optional: upload a CSV for many products</b><small>Manual entry above is always available. CSV is not required.</small></summary>
       <div className="csv-import-title"><FileSpreadsheet size={19}/><div><b>Upload distributorship CSV</b><small>Upload hundreds of product rows together. Keep the five columns in this order.</small></div></div>
       <button type="button" className="outline-button csv-template-button" onClick={downloadSampleCsv}>Download sample CSV <ArrowRight size={14}/></button>
       <div className="csv-columns"><span>1. Parent Company</span><span>2. Subsidiary Company</span><span>3. Division</span><span>4. Brand</span><span>5. Product Name</span></div>
@@ -500,9 +531,9 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       {csvFileName&&<p className="csv-file-name">Selected: <b>{csvFileName}</b></p>}
       <div className="csv-actions"><button type="button" className="outline-button" disabled={!csvRows.length} onClick={fetchCsvRows}>Fetch & check</button><button type="button" className="primary-button small" disabled={!csvRows.length} onClick={stageCsvRows}>Add rows as drafts</button></div>
       {csvStatus&&<p className="csv-status">{csvStatus}</p>}
-      {csvRows.length>0&&<div className="csv-preview"><b>File preview · {csvRows.length} rows</b><div className="csv-table-wrap"><table><thead><tr><th>Parent company</th><th>Subsidiary</th><th>Division</th><th>Brand</th><th>Product</th><th>File check</th></tr></thead><tbody>{csvRows.slice(0,25).map(row=><tr key={row.id}><td>{row.parentCompany||"—"}</td><td>{row.subsidiaryCompany||"—"}</td><td>{row.division||"—"}</td><td>{row.brand||"—"}</td><td>{row.product||"—"}</td><td>{row.duplicate?"Possible duplicate in file":"Ready to stage"}</td></tr>)}</tbody></table></div>{csvRows.length>25&&<small>Showing 25 of {csvRows.length} rows.</small>}</div>}
-    </section>
-    <p className="form-help">Important: the manual-entry suggestions currently use only the Vicco preview dataset supplied for testing. CSV matching against the full directory is not connected yet. All distributor claims remain unverified drafts.</p>
+      {csvRows.length>0&&<div className="csv-preview"><b>All rows · {csvRows.length} total</b><div className="csv-review-summary"><span>{csvRows.filter(row=>row.duplicate).length} repeated product rows</span><span>{csvRows.length-csvRows.filter(row=>row.duplicate).length} first occurrences / unique rows</span></div><div className="csv-table-wrap csv-table-scroll"><table><thead><tr><th>Row</th><th>Parent company</th><th>Subsidiary</th><th>Division</th><th>Brand</th><th>Product</th><th>File check</th></tr></thead><tbody>{csvRows.map((row,index)=><tr key={row.id} className={row.duplicate?"csv-duplicate-row":""}><td>{index+1}</td><td>{row.parentCompany||"—"}</td><td>{row.subsidiaryCompany||"—"}</td><td>{row.division||"—"}</td><td>{row.brand||"—"}</td><td>{row.product||"—"}</td><td>{row.duplicate?"Duplicate product — same as row "+row.duplicateOf:"No repeat found in this file"}</td></tr>)}</tbody></table></div><small>Scroll inside the table to inspect every row. Duplicate checking compares product names across all rows in this upload, even if the company or division columns differ.</small></div>}
+    </details>
+    <p className="form-help">Important: manual matching currently checks the 27 Vicco preview products only. Similarity suggestions are not proof of a match. CSV duplicate checking covers this uploaded file, not the full master directory. All distributor claims remain unverified drafts.</p>
     </>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>Distributorship claims ({claims.length})</b><p>{claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · ")).join(" | ")}</p><b>What happens next?</b><p>Our administrator reviews your account registration separately from each company, division, brand and product claim. Nothing becomes public until approved.</p></div></>}
     <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>{
       if(step===1){
@@ -511,7 +542,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
         }
       }
       if(step===2){
-        const claimsValid=claims.length>0&&claims.every(c=>c.company.trim()&&(c.level!=="Product"||c.product.trim()));
+        const claimsValid=claims.length>0&&claims.every(c=>c.level==="Product"?(c.product.trim()&&c.company.trim()&&c.division.trim()):c.company.trim()&&(c.level!=="Brand"||(c.division.trim()&&c.brand.trim())));
         if(!claimsValid){onNotice("Add at least one company and complete the required fields for the selected distributorship level.");return;}
       }
       setStep(step+1);
