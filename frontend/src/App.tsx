@@ -363,7 +363,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       {csvRows.length>0&&<div className="csv-preview"><b>File preview · {csvRows.length} rows</b><div className="csv-table-wrap"><table><thead><tr><th>Parent company</th><th>Subsidiary</th><th>Division</th><th>Brand</th><th>Product</th><th>File check</th></tr></thead><tbody>{csvRows.slice(0,25).map(row=><tr key={row.id}><td>{row.parentCompany||"—"}</td><td>{row.subsidiaryCompany||"—"}</td><td>{row.division||"—"}</td><td>{row.brand||"—"}</td><td>{row.product||"—"}</td><td>{row.duplicate?"Possible duplicate in file":"Ready to stage"}</td></tr>)}</tbody></table></div>{csvRows.length>25&&<small>Showing 25 of {csvRows.length} rows.</small>}</div>}
     </section>
     <p className="form-help">Important: this preview can read and stage CSV rows, but it cannot yet search the imported KPC directory. No uploaded name is treated as an existing or verified record.</p>
-    </>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>Distributorship claims ({claims.length})</b><p>{claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · ")).join(" | ")}</p><b>Service PIN codes ({serviceAreas.length})</b><p>{serviceAreas.map(a=>a.pin).filter(Boolean).join(", ")}</p><b>What happens next?</b><p>Our administrator reviews your account registration separately from each company, division, brand, product and service-area claim. Nothing becomes public until approved.</p></div></>}
+    </>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>Distributorship claims ({claims.length})</b><p>{claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · ")).join(" | ")}</p><b>What happens next?</b><p>Our administrator reviews your account registration separately from each company, division, brand and product claim. Nothing becomes public until approved.</p></div></>}
     <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>{
       if(step===1){
         if(!form.businessName.trim()||(!form.gstin.trim()&&!form.drugLicence.trim())||!form.contact.trim()||form.mobile.replace(/\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(businessPin)||!businessDistrict||!businessState||!(cityQuery==="Other / not listed"?businessCityOther.trim():cityQuery)){
@@ -372,9 +372,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       }
       if(step===2){
         const claimsValid=claims.length>0&&claims.every(c=>c.company.trim()&&(c.level!=="Product"||c.product.trim()));
-        const areasValid=serviceAreas.length>0&&serviceAreas.every(a=>/^\d{6}$/.test(a.pin))&&new Set(serviceAreas.map(a=>a.pin)).size===serviceAreas.length;
         if(!claimsValid){onNotice("Add at least one company and complete the required fields for the selected distributorship level.");return;}
-        if(!areasValid){onNotice("Enter a valid 6-digit PIN code for every service area. Remove any duplicate PIN codes.");return;}
       }
       setStep(step+1);
     }}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={()=>{
