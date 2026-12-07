@@ -11,6 +11,7 @@ type ReviewRecord = { id:string; name:string; city:string; submitted:string; typ
 type DistributorApplication = ReviewRecord;
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string };
 type ServiceArea = { id:string; pin:string };
+type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean };
 
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
@@ -27,6 +28,22 @@ const sampleTasks = [
   { name: "Add company coverage", detail: "Aarav Pharma Distributors · Ahmedabad", type: "Listing change", status: "Needs review" },
   { name: "Update service city", detail: "K P Healthcare · Gandhidham", type: "Territory change", status: "Needs review" }
 ];
+
+function parseDistributorCsv(source:string):CsvImportRow[] {
+  const rows:string[][]=[]; let row:string[]=[]; let cell=""; let quoted=false;
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(ch==='"' && quoted && source[i+1]==='"'){cell+='"';i++;}
+    else if(ch==='"'){quoted=!quoted;}
+    else if(ch===","&&!quoted){row.push(cell.trim());cell="";}
+    else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&source[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
+    else cell+=ch;
+  }
+  row.push(cell.trim());if(row.some(v=>v))rows.push(row);
+  const first=(rows[0]||[]).map(v=>v.toLowerCase().replace(/[^a-z]/g,""));
+  const header=first.some(v=>["parentcompany","subsidiarycompany","division","brand","productname"].includes(v));
+  return (header?rows.slice(1):rows).map((v,i)=>({id:"csv-"+i+"-"+Date.now(),parentCompany:v[0]||"",subsidiaryCompany:v[1]||"",division:v[2]||"",brand:v[3]||"",product:v[4]||"",duplicate:false}));
+}
 
 function App() {
   const [workspace, setWorkspace] = useState<Workspace>("admin");
@@ -249,6 +266,9 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
   const [form,setForm] = useState({businessName:"",gstin:"",drugLicence:"",contact:"",mobile:"",whatsapp:"",email:"",address:""});
   const updateForm = (key:keyof typeof form,value:string) => setForm(current=>({...current,[key]:value}));
   const [applicationSubmitted,setApplicationSubmitted] = useState(false);
+  const [csvRows,setCsvRows] = useState<CsvImportRow[]>([]);
+  const [csvFileName,setCsvFileName] = useState("");
+  const [csvStatus,setCsvStatus] = useState("");
   const [cityQuery,setCityQuery] = useState("");
   const [businessCityOther,setBusinessCityOther] = useState("");
   const [claims,setClaims] = useState<DistributorshipClaim[]>([{id:"claim-1",level:"Product",company:"",division:"",brand:"",product:""}]);
@@ -260,6 +280,24 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
   const updateClaim = (id:string,key:keyof Omit<DistributorshipClaim,"id">,value:string) => setClaims(items=>items.map(item=>item.id===id?{...item,[key]:value}:item));
   const addClaim = () => setClaims(items=>[...items,{id:"claim-"+Date.now(),level:"Product",company:"",division:"",brand:"",product:""}]);
   const addServiceArea = () => setServiceAreas(items=>[...items,{id:"area-"+Date.now(),pin:""}]);
+  const handleCsvFile = async (file?:File) => {
+    if(!file)return;
+    if(!file.name.toLowerCase().endsWith(".csv")){setCsvStatus("Please select a CSV file. Excel upload will be added separately.");return;}
+    try {const parsed=parseDistributorCsv(await file.text());if(!parsed.length){setCsvStatus("No data rows found. Check the five-column CSV format.");return;}setCsvRows(parsed);setCsvFileName(file.name);setCsvStatus(parsed.length+" rows loaded. Select Fetch to check this file.");}
+    catch {setCsvStatus("Could not read this file. Save it as UTF-8 CSV and retry.");}
+  };
+  const fetchCsvRows = () => {
+    const seen=new Set<string>();
+    const next=csvRows.map(row=>{const key=[row.parentCompany,row.subsidiaryCompany,row.division,row.brand,row.product].join("|").toLowerCase().replace(/\\s+/g," ").trim();const duplicate=seen.has(key);seen.add(key);return {...row,duplicate};});
+    setCsvRows(next);
+    setCsvStatus("File checked. Duplicate rows within this upload are flagged. The Pharma Grid master directory is not connected yet, so existing-record fuzzy matching is not available in this preview.");
+  };
+  const stageCsvRows = () => {
+    const valid=csvRows.filter(r=>r.parentCompany||r.subsidiaryCompany||r.division||r.brand||r.product);
+    if(!valid.length){setCsvStatus("No usable rows to add.");return;}
+    setClaims(current=>[...current,...valid.map((r,i)=>({id:"csv-draft-"+Date.now()+"-"+i,level:(r.product?"Product":r.brand?"Brand":r.division?"Division":"Company") as DistributorshipClaim["level"],company:r.subsidiaryCompany||r.parentCompany,division:r.division,brand:r.brand,product:r.product}))]);
+    setCsvStatus(valid.length+" rows added as unverified distributorship drafts. They still need directory matching and administrator review.");
+  };
   const businessCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!businessState || normalizeStateName(state)===normalizeStateName(businessState)).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
   const lookupPin = async (pin:string, apply:(district:string,state:string)=>void, status:(message:string)=>void) => {
     if (!/^\d{6}$/.test(pin)) { status("Enter a valid 6-digit PIN code."); return; }
@@ -280,7 +318,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       status("PIN verified. "+district+", "+state+".");
     } catch { status("PIN lookup is temporarily unavailable. You can retry later."); }
   };
-  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin preview</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>Manage your business listing</h1><p className="public-lead">Register your business, submit the companies you handle and keep your city coverage up to date.</p><div className="portal-card">
+  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin preview</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>Manage your business listing</h1><p className="public-lead">Register your business, submit the companies you handle and add the PIN codes you serve.</p><div className="portal-card">
     <div className="portal-mode-switch"><button className={portalMode==="register"?"active":""} onClick={()=>setPortalMode("register")}>New distributor registration</button><button className={portalMode==="login"?"active":""} onClick={()=>setPortalMode("login")}>Already registered? Log in</button></div>
     {portalMode==="login"?<div className="distributor-login-panel"><h2>Distributor login</h2><p>Sign in to manage your existing Pharma Grid business profile and submitted listings.</p><label>Registered mobile number<input type="tel" placeholder="Enter registered mobile number"/></label><label>Password<input type="password" placeholder="Enter your password"/></label><button className="login-forgot" onClick={()=>onNotice("Password recovery will use a secure OTP sent to the registered mobile number after account services are connected.")}>Forgot password?</button><button className="primary-button login-submit" onClick={()=>onNotice("Login is a design preview only. Secure account authentication will be connected before launch.")}>Log in <ArrowRight size={16}/></button><p className="login-footnote">New to Pharma Grid? <button onClick={()=>{setPortalMode("register");setStep(1);}}>Register your business</button></p></div>:<>
     <div className="portal-progress"><span>Step {step} of 3</span><div><i style={{width:(step/3*100)+"%"}}/></div></div>{step===1?<><h2>Business information</h2><p>Tell us how retailers can identify and contact your business.</p><div className="form-grid">
@@ -324,7 +362,16 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       </section>)}
       <button type="button" className="add-entry-button" onClick={addServiceArea}>+ Add another PIN code</button>
     </div>
-    <p className="form-help">Company, division, brand and product names will be matched against the Pharma Grid directory during review. New or unmatched names will be flagged for admin verification; they will not be published automatically.</p>
+    <section className="csv-import-card">
+      <div className="csv-import-title"><FileSpreadsheet size={19}/><div><b>Upload distributorship CSV</b><small>One distributorship or product per row. Keep the columns in this order.</small></div></div>
+      <div className="csv-columns"><span>1. Parent Company</span><span>2. Subsidiary Company</span><span>3. Division</span><span>4. Brand</span><span>5. Product Name</span></div>
+      <label className="csv-file-picker">Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>handleCsvFile(e.target.files?.[0])}/></label>
+      {csvFileName&&<p className="csv-file-name">Selected: <b>{csvFileName}</b></p>}
+      <div className="csv-actions"><button type="button" className="outline-button" disabled={!csvRows.length} onClick={fetchCsvRows}>Fetch & check</button><button type="button" className="primary-button small" disabled={!csvRows.length} onClick={stageCsvRows}>Add rows as drafts</button></div>
+      {csvStatus&&<p className="csv-status">{csvStatus}</p>}
+      {csvRows.length>0&&<div className="csv-preview"><b>File preview · {csvRows.length} rows</b><div className="csv-table-wrap"><table><thead><tr><th>Parent company</th><th>Subsidiary</th><th>Division</th><th>Brand</th><th>Product</th><th>File check</th></tr></thead><tbody>{csvRows.slice(0,25).map(row=><tr key={row.id}><td>{row.parentCompany||"—"}</td><td>{row.subsidiaryCompany||"—"}</td><td>{row.division||"—"}</td><td>{row.brand||"—"}</td><td>{row.product||"—"}</td><td>{row.duplicate?"Possible duplicate in file":"Ready to stage"}</td></tr>)}</tbody></table></div>{csvRows.length>25&&<small>Showing 25 of {csvRows.length} rows.</small>}</div>}
+    </section>
+    <p className="form-help">Important: this preview can read and stage CSV rows, but it cannot yet search the imported KPC directory. No uploaded name is treated as an existing or verified record.</p>
     </>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>Distributorship claims ({claims.length})</b><p>{claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · ")).join(" | ")}</p><b>Service PIN codes ({serviceAreas.length})</b><p>{serviceAreas.map(a=>a.pin).filter(Boolean).join(", ")}</p><b>What happens next?</b><p>Our administrator reviews your account registration separately from each company, division, brand, product and service-area claim. Nothing becomes public until approved.</p></div></>}
     <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>{
       if(step===1){
