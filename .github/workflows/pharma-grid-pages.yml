@@ -7,6 +7,7 @@ on:
       - "frontend/**"
       - "index.html"
       - "distributor-portal.html"
+      - "location-test.html"
       - "*.png"
       - ".github/workflows/pharma-grid-pages.yml"
   workflow_dispatch:
@@ -45,6 +46,7 @@ jobs:
           mkdir -p _site/app
           cp index.html _site/index.html
           cp distributor-portal.html _site/distributor-portal.html
+          cp location-test.html _site/location-test.html
           cp .nojekyll _site/.nojekyll
           cp *.png _site/
           cp -R frontend/dist/. _site/app/
