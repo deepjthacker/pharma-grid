@@ -7,6 +7,8 @@ import {
 
 type Workspace = "retailer" | "distributor" | "admin";
 type AdminPage = "home" | "applications" | "changes" | "directory" | "imports" | "territories" | "analytics";
+type ReviewRecord = { id:string; name:string; city:string; submitted:string; type:string; contact:string; mobile:string; email:string; address:string; checks:string[] };
+type DistributorApplication = ReviewRecord;
 
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
@@ -32,6 +34,7 @@ function App() {
   const [search, setSearch] = useState("");
   const [searchType, setSearchType] = useState("Everything");
   const [distributorStep, setDistributorStep] = useState(1);
+  const [applications, setApplications] = useState<DistributorApplication[]>([]);
 
   const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? "Home", [page]);
   const showNotice = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(""), 4500); };
@@ -76,7 +79,7 @@ function App() {
             <section className="content">
               <div className="demo-note"><ShieldCheck size={18}/><span><b>Preview mode:</b> This is a working design preview with sample information. Changes are not saved and nothing is published yet.</span></div>
               {page === "home" && <AdminHome onNavigate={setPage}/>}
-              {page === "applications" && <ReviewPage kind="applications" onNotice={showNotice}/>}
+              {page === "applications" && <ReviewPage kind="applications" onNotice={showNotice} newApplications={applications}/>}
               {page === "changes" && <ReviewPage kind="changes" onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
               {page === "imports" && <ImportPage onNotice={showNotice}/>}
@@ -89,7 +92,7 @@ function App() {
       ) : workspace === "retailer" ? (
         <PublicWorkspace search={search} setSearch={setSearch} searchType={searchType} setSearchType={setSearchType} onSwitch={changeWorkspace}/>
       ) : (
-        <DistributorWorkspace step={distributorStep} setStep={setDistributorStep} onSwitch={changeWorkspace} onNotice={showNotice} notice={notice}/>
+        <DistributorWorkspace step={distributorStep} setStep={setDistributorStep} onSwitch={changeWorkspace} onNotice={showNotice} notice={notice} onSubmitApplication={(application)=>setApplications(current=>[application,...current])}/>
       )}
     </div>
   );
@@ -124,9 +127,9 @@ function TaskCard({number,title,text,action,onClick,icon}:{number:string;title:s
   return <article className="task-card"><div className="task-top"><span>{number}</span><i>{icon}</i></div><h3>{title}</h3><p>{text}</p><button onClick={onClick}>{action}<ArrowRight size={15}/></button></article>;
 }
 
-function ReviewPage({kind,onNotice}:{kind:"applications"|"changes";onNotice:(s:string)=>void}) {
+function ReviewPage({kind,onNotice,newApplications=[]}:{kind:"applications"|"changes";onNotice:(s:string)=>void;newApplications?:DistributorApplication[]}) {
   const isApps=kind==="applications";
-  const records = isApps ? [
+  const sampleRecords: ReviewRecord[] = isApps ? [
     {id:"a1",name:"Shree Medical Agencies",city:"Mundra, Kutch",submitted:"Today · 10:42 AM",type:"New distributor account",contact:"Mahesh Patel",mobile:"+91 98765 41021",email:"shreemedical@example.com",address:"Main Bazaar Road, Mundra, Kutch, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]},
     {id:"a2",name:"Aarav Pharma Distributors",city:"Ahmedabad",submitted:"Yesterday · 4:15 PM",type:"New distributor account",contact:"Nirav Shah",mobile:"+91 98250 12345",email:"aaravpharma@example.com",address:"C.G. Road, Ahmedabad, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]},
     {id:"a3",name:"K P Healthcare",city:"Gandhidham, Kutch",submitted:"Yesterday · 11:20 AM",type:"New distributor account",contact:"Ketan Parmar",mobile:"+91 99090 45678",email:"kphealthcare@example.com",address:"Sector 8, Gandhidham, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]}
@@ -135,6 +138,7 @@ function ReviewPage({kind,onNotice}:{kind:"applications"|"changes";onNotice:(s:s
     {id:"c2",name:"K P Healthcare",city:"Gandhidham, Kutch",submitted:"Yesterday · 2:10 PM",type:"Service city update",contact:"Ketan Parmar",mobile:"+91 99090 45678",email:"kphealthcare@example.com",address:"Gandhidham, Gujarat",checks:["City exists in directory","Existing coverage checked","No duplicate mapping"]},
     {id:"c3",name:"Rajkot Pharma Network",city:"Rajkot",submitted:"2 days ago",type:"Brand listing addition",contact:"Amit Joshi",mobile:"+91 98790 22222",email:"rajkotnetwork@example.com",address:"Rajkot, Gujarat",checks:["Brand identity checked","Company ownership checked","Division relationship checked"]}
   ];
+  const records: ReviewRecord[] = isApps ? [...newApplications, ...sampleRecords] : sampleRecords;
   const [query,setQuery]=useState("");
   const [selectedId,setSelectedId]=useState(records[0].id);
   const [note,setNote]=useState("");
@@ -236,9 +240,12 @@ const INDIA_CITIES_BY_STATE: Record<string,string[]> = {
   "West Bengal":["Kolkata","Howrah","Durgapur","Asansol","Siliguri","Bardhaman","Kharagpur","Haldia","Malda","Jalpaiguri","Darjeeling","Krishnanagar","Berhampore"]
 };
 
-function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:number;setStep:(n:number)=>void;onSwitch:(w:Workspace)=>void;onNotice:(s:string)=>void;notice:string}) {
+function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApplication}:{step:number;setStep:(n:number)=>void;onSwitch:(w:Workspace)=>void;onNotice:(s:string)=>void;notice:string;onSubmitApplication:(application:DistributorApplication)=>void}) {
   const [whatsappSameAsMobile,setWhatsappSameAsMobile] = useState(true);
   const [portalMode,setPortalMode] = useState<"register"|"login">("register");
+  const [form,setForm] = useState({businessName:"",gstin:"",drugLicence:"",contact:"",mobile:"",whatsapp:"",email:"",address:"",company:"",division:""});
+  const updateForm = (key:keyof typeof form,value:string) => setForm(current=>({...current,[key]:value}));
+  const [applicationSubmitted,setApplicationSubmitted] = useState(false);
   const [cityQuery,setCityQuery] = useState("");
   const [businessCityOther,setBusinessCityOther] = useState("");
   const [serviceCity,setServiceCity] = useState("");
@@ -276,14 +283,16 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:numb
     <div className="portal-mode-switch"><button className={portalMode==="register"?"active":""} onClick={()=>setPortalMode("register")}>New distributor registration</button><button className={portalMode==="login"?"active":""} onClick={()=>setPortalMode("login")}>Already registered? Log in</button></div>
     {portalMode==="login"?<div className="distributor-login-panel"><h2>Distributor login</h2><p>Sign in to manage your existing Pharma Grid business profile and submitted listings.</p><label>Registered mobile number<input type="tel" placeholder="Enter registered mobile number"/></label><label>Password<input type="password" placeholder="Enter your password"/></label><button className="login-forgot" onClick={()=>onNotice("Password recovery will use a secure OTP sent to the registered mobile number after account services are connected.")}>Forgot password?</button><button className="primary-button login-submit" onClick={()=>onNotice("Login is a design preview only. Secure account authentication will be connected before launch.")}>Log in <ArrowRight size={16}/></button><p className="login-footnote">New to Pharma Grid? <button onClick={()=>{setPortalMode("register");setStep(1);}}>Register your business</button></p></div>:<>
     <div className="portal-progress"><span>Step {step} of 3</span><div><i style={{width:(step/3*100)+"%"}}/></div></div>{step===1?<><h2>Business information</h2><p>Tell us how retailers can identify and contact your business.</p><div className="form-grid">
-      <label>Business / firm name<input placeholder="Enter registered business or firm name"/></label>
-      <label>GSTIN<input placeholder="15-character GST identification number" maxLength={15}/></label>
-      <label>Drug Licence Number(s) (DL No.)<input placeholder="Enter licence number(s)"/></label>
-      <label>Contact person name<input placeholder="Full name of the authorised contact"/></label>
-      <label>Mobile number<input type="tel" placeholder="+91 10-digit mobile number"/></label>
-      <label>WhatsApp number<input type="tel" placeholder={whatsappSameAsMobile?"Same as mobile number":"+91 10-digit WhatsApp number"} disabled={whatsappSameAsMobile}/></label>
+      <label>Business / firm name *<input required value={form.businessName} onChange={e=>updateForm("businessName",e.target.value)} placeholder="Enter registered business or firm name"/></label>
+      <label>GSTIN<input value={form.gstin} onChange={e=>updateForm("gstin",e.target.value.toUpperCase().replace(/[^0-9A-Z]/g,"").slice(0,15))} placeholder="15-character GST identification number" maxLength={15}/></label>
+      <label>Drug Licence Number(s)<input value={form.drugLicence} onChange={e=>updateForm("drugLicence",e.target.value)} placeholder="Enter licence number(s)"/></label>
+      <label>Contact person name *<input required value={form.contact} onChange={e=>updateForm("contact",e.target.value)} placeholder="Full name of the authorised contact"/></label>
+      <label>Mobile number *<input required type="tel" value={form.mobile} onChange={e=>updateForm("mobile",e.target.value.replace(/[^0-9+]/g,"").slice(0,13))} placeholder="+91 10-digit mobile number"/></label>
+      <label>WhatsApp number<input type="tel" value={whatsappSameAsMobile?form.mobile:form.whatsapp} onChange={e=>updateForm("whatsapp",e.target.value.replace(/[^0-9+]/g,"").slice(0,13))} placeholder={whatsappSameAsMobile?"Same as mobile number":"+91 10-digit WhatsApp number"} disabled={whatsappSameAsMobile}/></label>
       <label className="form-check-label"><input type="checkbox" checked={whatsappSameAsMobile} onChange={e=>setWhatsappSameAsMobile(e.target.checked)}/> WhatsApp number is the same as mobile number</label>
-      <label>6-digit PIN code<input inputMode="numeric" maxLength={6} value={businessPin} onChange={e=>{setBusinessPin(e.target.value.replace(/\D/g,"").slice(0,6));setBusinessDistrict("");setBusinessState("");setPinStatus("");}} placeholder="Enter business PIN code"/></label>
+      <label>Email address<input type="email" value={form.email} onChange={e=>updateForm("email",e.target.value)} placeholder="Business email address"/></label>
+      <label>Business address *<input required value={form.address} onChange={e=>updateForm("address",e.target.value)} placeholder="Shop / office address"/></label>
+      <label>6-digit PIN code *<input inputMode="numeric" maxLength={6} value={businessPin} onChange={e=>{setBusinessPin(e.target.value.replace(/\D/g,"").slice(0,6));setBusinessDistrict("");setBusinessState("");setPinStatus("");}} placeholder="Enter business PIN code"/></label>
       <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(businessPin,(d,s)=>{setBusinessDistrict(d);setBusinessState(s);},setPinStatus)}>Check PIN code</button></label>
       <label>City / town<select value={cityQuery} onChange={e=>setCityQuery(e.target.value)}><option value="">Select city / town</option>{businessCityOptions.map(city=><option key={city} value={city}>{city}</option>)}<option value="Other / not listed">Other / not listed</option></select></label>
       {cityQuery==="Other / not listed"&&<label>Enter city / town name<input value={businessCityOther} onChange={e=>setBusinessCityOther(e.target.value)} placeholder="Enter your city or town"/></label>}
@@ -291,13 +300,29 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:numb
       <label>State<input value={businessState} readOnly placeholder="Filled after PIN lookup"/></label>
       {pinStatus&&<div className="pin-status">{pinStatus}</div>}
     </div>
-    <p className="form-help">Start typing to see matching cities, or choose from the suggestions. Enter all applicable drug licence numbers if your business has more than one. These details will be reviewed by Pharma Grid before account approval.</p></>:step===2?<><h2>What do you distribute?</h2><p>Choose the companies or divisions you handle. You can submit more than one.</p><div className="form-grid"><label>Company name<input placeholder="Search company name"/></label><label>Division (if applicable)<input placeholder="Select division"/></label><label>Service city / town<select value={serviceCity} onChange={e=>setServiceCity(e.target.value)}><option value="">Select service city / town</option>{serviceCityOptions.map(city=><option key={city} value={city}>{city}</option>)}<option value="Other / not listed">Other / not listed</option></select></label>
+    <p className="form-help">Start typing to see matching cities, or choose from the suggestions. Enter all applicable drug licence numbers if your business has more than one. These details will be reviewed by Pharma Grid before account approval.</p></>:step===2?<><h2>What do you distribute?</h2><p>Choose the companies or divisions you handle. You can submit more than one.</p><div className="form-grid"><label>Company name *<input value={form.company} onChange={e=>updateForm("company",e.target.value)} placeholder="Enter company name you distribute"/></label><label>Division (if applicable)<input value={form.division} onChange={e=>updateForm("division",e.target.value)} placeholder="Enter division, if applicable"/></label><label>Service city / town<select value={serviceCity} onChange={e=>setServiceCity(e.target.value)}><option value="">Select service city / town</option>{serviceCityOptions.map(city=><option key={city} value={city}>{city}</option>)}<option value="Other / not listed">Other / not listed</option></select></label>
       {serviceCity==="Other / not listed"&&<label>Enter service city / town<input value={serviceCityOther} onChange={e=>setServiceCityOther(e.target.value)} placeholder="Enter service city or town"/></label>}
       <label>Service PIN code<input inputMode="numeric" maxLength={6} value={servicePin} onChange={e=>{setServicePin(e.target.value.replace(/\D/g,"").slice(0,6));setServiceDistrict("");setServiceState("");setServicePinStatus("");}} placeholder="6-digit PIN code"/></label>
       <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(servicePin,(d,s)=>{setServiceDistrict(d);setServiceState(s);},setServicePinStatus)}>Check service PIN</button></label>
       <label>District<input value={serviceDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
       <label>State<input value={serviceState} readOnly placeholder="Filled after PIN lookup"/></label>
       {servicePinStatus&&<div className="pin-status">{servicePinStatus}</div>}<label>Proof / supporting details<input placeholder="Optional note or document reference"/></label></div></>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>What happens next?</b><p>Our administrator reviews your account registration. If approved, you can access your portal. Every company, division and city listing is reviewed separately before becoming public.</p></div></>}
-    <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>setStep(step+1)}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={()=>onNotice("Registration is a design preview only. No personal or business information has been sent.")}>Submit for review</button>}</div>{notice&&<div className="inline-notice">{notice}</div>}</>}</div></main></div>;
+    <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>{
+      if(step===1){
+        if(!form.businessName.trim()||(!form.gstin.trim()&&!form.drugLicence.trim())||!form.contact.trim()||form.mobile.replace(/\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(businessPin)||!businessDistrict||!businessState||!(cityQuery==="Other / not listed"?businessCityOther.trim():cityQuery)){
+          onNotice("Complete the required business, contact and verified location fields before continuing."); return;
+        }
+      }
+      if(step===2 && (!form.company.trim()||!/^[0-9]{6}$/.test(servicePin)||!serviceDistrict||!serviceState||!(serviceCity==="Other / not listed"?serviceCityOther.trim():serviceCity))){
+        onNotice("Enter at least one company and verify the service PIN and city before continuing."); return;
+      }
+      setStep(step+1);
+    }}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={()=>{
+      if(applicationSubmitted){onNotice("This registration has already been submitted in this preview session.");return;}
+      const city=cityQuery==="Other / not listed"?businessCityOther:cityQuery;
+      onSubmitApplication({id:"app-"+Date.now(),name:form.businessName.trim(),city:city+", "+businessDistrict+", "+businessState,submitted:"Just now",type:"New distributor account",contact:form.contact.trim(),mobile:form.mobile,email:form.email||"Not provided",address:form.address+", "+city+", "+businessDistrict+", "+businessState+" · PIN "+businessPin,checks:["Business identity","Drug licence / GSTIN details","Contact mobile","Business address and PIN"]});
+      setApplicationSubmitted(true);
+      onNotice("Registration added to the Admin review queue in this preview. No login has been activated and nothing is public.");
+    }}>Submit for review</button>}</div>{notice&&<div className="inline-notice">{notice}</div>}</>}</div></main></div>;
 }
 export default App;
