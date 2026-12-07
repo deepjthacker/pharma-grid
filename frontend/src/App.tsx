@@ -36,7 +36,7 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
     if(ch==='"' && quoted && source[i+1]==='"'){cell+='"';i++;}
     else if(ch==='"'){quoted=!quoted;}
     else if(ch===","&&!quoted){row.push(cell.trim());cell="";}
-    else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&source[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
+    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
     else cell+=ch;
   }
   row.push(cell.trim());if(row.some(v=>v))rows.push(row);
@@ -288,7 +288,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
   };
   const fetchCsvRows = () => {
     const seen=new Set<string>();
-    const next=csvRows.map(row=>{const key=[row.parentCompany,row.subsidiaryCompany,row.division,row.brand,row.product].join("|").toLowerCase().replace(/\\s+/g," ").trim();const duplicate=seen.has(key);seen.add(key);return {...row,duplicate};});
+    const next=csvRows.map(row=>{const key=[row.parentCompany,row.subsidiaryCompany,row.division,row.brand,row.product].join("|").toLowerCase().replace(/\s+/g," ").trim();const duplicate=seen.has(key);seen.add(key);return {...row,duplicate};});
     setCsvRows(next);
     setCsvStatus("File checked. Duplicate rows within this upload are flagged. The Pharma Grid master directory is not connected yet, so existing-record fuzzy matching is not available in this preview.");
   };
