@@ -7,8 +7,8 @@ import {
 
 type Workspace = "retailer" | "distributor" | "admin";
 type AdminPage = "home" | "applications" | "changes" | "directory" | "imports" | "territories" | "analytics";
-type ReviewRecord = { id:string; name:string; city:string; submitted:string; type:string; contact:string; mobile:string; email:string; address:string; checks:string[] };
-type DistributorApplication = ReviewRecord & { distributorships?: string[]; serviceAreas?: string[] };
+type ReviewRecord = { id:string; name:string; city:string; submitted:string; type:string; contact:string; mobile:string; email:string; address:string; checks:string[]; distributorships?:string[]; serviceAreas?:string[] };
+type DistributorApplication = ReviewRecord;
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string };
 type ServiceArea = { id:string; city:string; otherCity:string; pin:string; district:string; state:string; status:string };
 
