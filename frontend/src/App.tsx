@@ -10,7 +10,7 @@ type AdminPage = "home" | "applications" | "changes" | "directory" | "imports" |
 type ReviewRecord = { id:string; name:string; city:string; submitted:string; type:string; contact:string; mobile:string; email:string; address:string; checks:string[]; distributorships?:string[]; serviceAreas?:string[] };
 type DistributorApplication = ReviewRecord;
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string };
-type ServiceArea = { id:string; city:string; otherCity:string; pin:string; district:string; state:string; status:string };
+type ServiceArea = { id:string; pin:string };
 
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
@@ -171,7 +171,7 @@ function ReviewPage({kind,onNotice,newApplications=[]}:{kind:"applications"|"cha
           <div><small>Email address</small><b>{selected.email}</b></div><div><small>City</small><b>{selected.city}</b></div>
           <div className="wide"><small>Business address</small><b>{selected.address}</b></div>
         </div></div>
-        {(selected.distributorships?.length||selected.serviceAreas?.length)&&<div className="detail-section"><h4>Submitted distributorships and service areas</h4>{selected.distributorships?.map((item,i)=><div className="submitted-line" key={"claim-"+i}><b>Distributorship {i+1}</b><span>{item}</span></div>)}{selected.serviceAreas?.map((item,i)=><div className="submitted-line" key={"area-"+i}><b>Service area {i+1}</b><span>{item}</span></div>)}</div>}
+        {(selected.distributorships?.length||selected.serviceAreas?.length)&&<div className="detail-section"><h4>Submitted distributorships and service PIN codes</h4>{selected.distributorships?.map((item,i)=><div className="submitted-line" key={"claim-"+i}><b>Distributorship {i+1}</b><span>{item}</span></div>)}{selected.serviceAreas?.length ? <div className="submitted-line"><b>Service PIN codes</b><span>{selected.serviceAreas.join(", ")}</span></div> : null}</div>}
         <div className="detail-section"><h4>Administrator verification checklist</h4><div className="checklist">{selected.checks.map(item=><div key={item}><span className="check-empty"/> {item}</div>)}</div><p className="checklist-hint">Illustrative checklist only. The real verification process will be connected later.</p></div>
         <div className="decision-area"><label htmlFor="decision-note">Review note <span>(required for correction or rejection)</span></label><textarea id="decision-note" value={note} onChange={e=>setNote(e.target.value)} placeholder="Record what you checked or what needs correction…"/><div className="decision-actions"><button className="outline-button" onClick={()=>decide("Reject")}>Reject</button><button className="outline-button" onClick={()=>decide("Request correction")}>Request correction</button><button className="primary-button small" onClick={()=>decide(isApps?"Approve account":"Approve change")}>{isApps?"Approve account":"Approve change"}</button></div><p className="decision-footnote">Preview only. These actions do not approve, reject, notify or publish anything.</p></div>
       </div>
@@ -252,17 +252,15 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
   const [cityQuery,setCityQuery] = useState("");
   const [businessCityOther,setBusinessCityOther] = useState("");
   const [claims,setClaims] = useState<DistributorshipClaim[]>([{id:"claim-1",level:"Product",company:"",division:"",brand:"",product:""}]);
-  const [serviceAreas,setServiceAreas] = useState<ServiceArea[]>([{id:"area-1",city:"",otherCity:"",pin:"",district:"",state:"",status:""}]);
+  const [serviceAreas,setServiceAreas] = useState<ServiceArea[]>([{id:"area-1",pin:""}]);
   const [businessPin,setBusinessPin] = useState("");
   const [businessDistrict,setBusinessDistrict] = useState("");
   const [businessState,setBusinessState] = useState("");
   const [pinStatus,setPinStatus] = useState("");
   const updateClaim = (id:string,key:keyof Omit<DistributorshipClaim,"id">,value:string) => setClaims(items=>items.map(item=>item.id===id?{...item,[key]:value}:item));
-  const updateServiceArea = (id:string,patch:Partial<ServiceArea>) => setServiceAreas(items=>items.map(item=>item.id===id?{...item,...patch}:item));
   const addClaim = () => setClaims(items=>[...items,{id:"claim-"+Date.now(),level:"Product",company:"",division:"",brand:"",product:""}]);
-  const addServiceArea = () => setServiceAreas(items=>[...items,{id:"area-"+Date.now(),city:"",otherCity:"",pin:"",district:"",state:"",status:""}]);
+  const addServiceArea = () => setServiceAreas(items=>[...items,{id:"area-"+Date.now(),pin:""}]);
   const businessCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!businessState || normalizeStateName(state)===normalizeStateName(businessState)).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
-  const allServiceCityOptions = Object.values(INDIA_CITIES_BY_STATE).flat().filter((city,index,array)=>array.indexOf(city)===index).sort((a,b)=>a.localeCompare(b));
   const lookupPin = async (pin:string, apply:(district:string,state:string)=>void, status:(message:string)=>void) => {
     if (!/^\d{6}$/.test(pin)) { status("Enter a valid 6-digit PIN code."); return; }
     status("Checking PIN code…");
@@ -318,24 +316,16 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       </section>)}
       <button type="button" className="add-entry-button" onClick={addClaim}>+ Add another company, division, brand or product</button>
     </div>
-    <div className="service-area-heading"><div><h3>Where do you supply?</h3><p>Add every service city/town. You do not need to repeat company details for each city.</p></div></div>
+    <div className="service-area-heading"><div><h3>Where do you supply?</h3><p>Enter every PIN code you serve. You do not need to repeat your company or distributorship details.</p></div></div>
     <div className="service-area-list">
-      {serviceAreas.map((area,index)=><section className="service-area-card" key={area.id}>
-        <div className="claim-card-heading"><b>Service area {index+1}</b>{serviceAreas.length>1&&<button type="button" className="remove-entry" onClick={()=>setServiceAreas(items=>items.filter(item=>item.id!==area.id))}>Remove</button>}</div>
-        <div className="form-grid">
-          <label>Service city / town<select value={area.city} onChange={e=>updateServiceArea(area.id,{city:e.target.value,otherCity:""})}><option value="">Select city / town</option>{allServiceCityOptions.map(city=><option key={city} value={city}>{city}</option>)}<option value="Other / not listed">Other / not listed</option></select></label>
-          {area.city==="Other / not listed"&&<label>Enter service city / town<input value={area.otherCity} onChange={e=>updateServiceArea(area.id,{otherCity:e.target.value})} placeholder="Enter city or town"/></label>}
-          <label>Service PIN code<input inputMode="numeric" maxLength={6} value={area.pin} onChange={e=>updateServiceArea(area.id,{pin:e.target.value.replace(/\D/g,"").slice(0,6),district:"",state:"",status:""})} placeholder="6-digit PIN code"/></label>
-          <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(area.pin,(d,s)=>updateServiceArea(area.id,{district:d,state:s}),message=>updateServiceArea(area.id,{status:message}))}>Check service PIN</button></label>
-          <label>District<input value={area.district} readOnly placeholder="Filled after PIN lookup"/></label>
-          <label>State<input value={area.state} readOnly placeholder="Filled after PIN lookup"/></label>
-          {area.status&&<div className="pin-status">{area.status}</div>}
-        </div>
+      {serviceAreas.map((area,index)=><section className="service-area-card pin-area-card" key={area.id}>
+        <div className="claim-card-heading"><b>Service PIN code {index+1}</b>{serviceAreas.length>1&&<button type="button" className="remove-entry" onClick={()=>setServiceAreas(items=>items.filter(item=>item.id!==area.id))}>Remove</button>}</div>
+        <label className="service-pin-field">6-digit PIN code<input inputMode="numeric" maxLength={6} value={area.pin} onChange={e=>setServiceAreas(items=>items.map(item=>item.id===area.id?{...item,pin:e.target.value.replace(/\D/g,"").slice(0,6)}:item))} placeholder="Enter 6-digit service PIN code"/></label>
       </section>)}
-      <button type="button" className="add-entry-button" onClick={addServiceArea}>+ Add another service city / town</button>
+      <button type="button" className="add-entry-button" onClick={addServiceArea}>+ Add another PIN code</button>
     </div>
     <p className="form-help">Company, division, brand and product names will be matched against the Pharma Grid directory during review. New or unmatched names will be flagged for admin verification; they will not be published automatically.</p>
-    </>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>Distributorship claims ({claims.length})</b><p>{claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · ")).join(" | ")}</p><b>Service areas ({serviceAreas.length})</b><p>{serviceAreas.map(a=>[(a.city==="Other / not listed"?a.otherCity:a.city),a.district,a.state,a.pin].filter(Boolean).join(", ")).join(" | ")}</p><b>What happens next?</b><p>Our administrator reviews your account registration separately from each company, division, brand, product and service-area claim. Nothing becomes public until approved.</p></div></>}
+    </>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>Distributorship claims ({claims.length})</b><p>{claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · ")).join(" | ")}</p><b>Service PIN codes ({serviceAreas.length})</b><p>{serviceAreas.map(a=>a.pin).filter(Boolean).join(", ")}</p><b>What happens next?</b><p>Our administrator reviews your account registration separately from each company, division, brand, product and service-area claim. Nothing becomes public until approved.</p></div></>}
     <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>{
       if(step===1){
         if(!form.businessName.trim()||(!form.gstin.trim()&&!form.drugLicence.trim())||!form.contact.trim()||form.mobile.replace(/\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(businessPin)||!businessDistrict||!businessState||!(cityQuery==="Other / not listed"?businessCityOther.trim():cityQuery)){
@@ -344,17 +334,17 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       }
       if(step===2){
         const claimsValid=claims.length>0&&claims.every(c=>c.company.trim()&&(c.level!=="Product"||c.product.trim()));
-        const areasValid=serviceAreas.length>0&&serviceAreas.every(a=>(a.city==="Other / not listed"?a.otherCity.trim():a.city)&&/^\d{6}$/.test(a.pin)&&a.district&&a.state);
+        const areasValid=serviceAreas.length>0&&serviceAreas.every(a=>/^\d{6}$/.test(a.pin))&&new Set(serviceAreas.map(a=>a.pin)).size===serviceAreas.length;
         if(!claimsValid){onNotice("Add at least one company and complete the required fields for the selected distributorship level.");return;}
-        if(!areasValid){onNotice("Select each service city, enter its 6-digit PIN and verify the PIN before continuing.");return;}
+        if(!areasValid){onNotice("Enter a valid 6-digit PIN code for every service area. Remove any duplicate PIN codes.");return;}
       }
       setStep(step+1);
     }}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={()=>{
       if(applicationSubmitted){onNotice("This registration has already been submitted in this preview session.");return;}
       const city=cityQuery==="Other / not listed"?businessCityOther:cityQuery;
       const claimSummary=claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · "));
-      const areaSummary=serviceAreas.map(a=>[(a.city==="Other / not listed"?a.otherCity:a.city),a.district,a.state,"PIN "+a.pin].filter(Boolean).join(", "));
-      onSubmitApplication({id:"app-"+Date.now(),name:form.businessName.trim(),city:city+", "+businessDistrict+", "+businessState,submitted:"Just now",type:"New distributor account",contact:form.contact.trim(),mobile:form.mobile,email:form.email||"Not provided",address:form.address+", "+city+", "+businessDistrict+", "+businessState+" · PIN "+businessPin,distributorships:claimSummary,serviceAreas:areaSummary,checks:["Business identity","Drug licence / GSTIN details","Contact mobile","Business address and PIN","Company / division / brand / product claims","Service-area PIN verification"]});
+      const areaSummary=serviceAreas.map(a=>a.pin);
+      onSubmitApplication({id:"app-"+Date.now(),name:form.businessName.trim(),city:city+", "+businessDistrict+", "+businessState,submitted:"Just now",type:"New distributor account",contact:form.contact.trim(),mobile:form.mobile,email:form.email||"Not provided",address:form.address+", "+city+", "+businessDistrict+", "+businessState+" · PIN "+businessPin,distributorships:claimSummary,serviceAreas:areaSummary,checks:["Business identity","Drug licence / GSTIN details","Contact mobile","Business address and PIN","Company / division / brand / product claims","Service PIN codes provided"]});
       setApplicationSubmitted(true);
       onNotice("Registration added to the Admin review queue in this preview. No login has been activated and nothing is public.");
     }}>Submit for review</button>}</div>{notice&&<div className="inline-notice">{notice}</div>}</>}</div></main></div>;

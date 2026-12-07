@@ -90,3 +90,7 @@
 .submitted-line b{font-size:9px;color:#8394a2}
 .submitted-line span{font-size:10px;line-height:1.5;color:#36546a;overflow-wrap:anywhere}
 @media(max-width:600px){.claim-card,.service-area-card{padding:12px}.claim-card>label{max-width:none}}
+
+/* PIN-code-only distributor service coverage */
+.service-pin-field{display:block;max-width:360px;color:#476176;font-size:10px;font-weight:700}
+.service-pin-field input{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:11px;margin-top:6px;font-size:11px;background:#fff;color:#20384b}
