@@ -444,7 +444,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
   const handleCsvFile = async (file?:File) => {
     if(!file)return;
     if(!file.name.toLowerCase().endsWith(".csv")){setCsvStatus("Please select a CSV file. Excel upload will be added separately.");return;}
-    try {const parsed=parseDistributorCsv(await file.text());if(!parsed.length){setCsvStatus("No data rows found. Check the five-column CSV format.");return;}setCsvRows(parsed);setCsvFileName(file.name);setCsvStatus(parsed.length+" rows loaded. Select Fetch to check this file.");}
+    try {const parsed=parseDistributorCsv(await file.text());if(!parsed.length){setCsvStatus("No data rows found. Check the five-column CSV format.");return;}setCsvRows(parsed);setCsvFileName(file.name);setClaims(current=>current.filter(claim=>[claim.company,claim.division,claim.brand,claim.product].some(value=>value.trim())));setCsvStatus(parsed.length+" rows loaded. Empty manual-entry cards were cleared automatically. Select Check only — no upload to compare this file.");}
     catch {setCsvStatus("Could not read this file. Save it as UTF-8 CSV and retry.");}
   };
   const fetchCsvRows = () => {
