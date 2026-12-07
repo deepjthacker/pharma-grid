@@ -196,10 +196,52 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
   return <div className="public-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("distributor")}>Distributor portal</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin</button></div></header><main className="public-content"><p className="eyebrow">PHARMACEUTICAL DISTRIBUTION DIRECTORY</p><h1>Find the right distributor.<br/><em>Without the guesswork.</em></h1><p className="public-lead">Search a company, division, brand or product and find distributors serving your city.</p><div className="public-search"><div className="search-tabs">{["Everything","Company","Division","Brand","Product","Distributor"].map(t=><button className={searchType===t?"chosen":""} onClick={()=>setSearchType(t)} key={t}>{t}</button>)}</div><div className="search-entry"><Search/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Type a company, brand or product name"/><button onClick={()=>setSubmitted(true)}>Search</button></div><div className="sample-note">Search preview only · Live verified directory will be connected after data setup.</div>{submitted&&<div className="search-feedback">{search.trim()?`“${search.trim()}” is ready to search. Live verified results will appear after the directory is connected.`:"Enter a company, division, brand or product name to search."}</div>}</div><div className="public-benefits"><div><CheckCircle2/><b>Clear distributor details</b><small>Call or WhatsApp the right business.</small></div><div><MapPin/><b>City-wise results</b><small>See who serves your location.</small></div><div><ShieldCheck/><b>Reviewed listings</b><small>Only approved information is published.</small></div></div></main><footer className="public-footer">Pharma Grid · Gujarat first, designed to expand across India</footer></div>;
 }
 
+const INDIA_CITIES_BY_STATE: Record<string,string[]> = {
+  "Andaman and Nicobar Islands":["Port Blair","Diglipur","Mayabunder","Rangat","Car Nicobar"],
+  "Andhra Pradesh":["Visakhapatnam","Vijayawada","Guntur","Nellore","Kurnool","Tirupati","Rajahmundry","Kakinada","Anantapur","Kadapa","Eluru","Ongole","Srikakulam","Vizianagaram","Machilipatnam"],
+  "Arunachal Pradesh":["Itanagar","Naharlagun","Pasighat","Tawang","Ziro","Bomdila","Tezu","Roing"],
+  "Assam":["Guwahati","Silchar","Dibrugarh","Jorhat","Nagaon","Tinsukia","Tezpur","Bongaigaon","Dhubri","Sivasagar","Diphu","North Lakhimpur"],
+  "Bihar":["Patna","Gaya","Bhagalpur","Muzaffarpur","Darbhanga","Purnia","Bihar Sharif","Arrah","Begusarai","Katihar","Munger","Chhapra","Samastipur","Hajipur"],
+  "Chandigarh":["Chandigarh"],
+  "Chhattisgarh":["Raipur","Bhilai","Bilaspur","Korba","Durg","Rajnandgaon","Raigarh","Jagdalpur","Ambikapur","Dhamtari"],
+  "Dadra and Nagar Haveli and Daman and Diu":["Daman","Diu","Silvassa"],
+  "Delhi":["New Delhi","Delhi","Dwarka","Rohini","Narela","Najafgarh"],
+  "Goa":["Panaji","Margao","Vasco da Gama","Mapusa","Ponda","Bicholim","Curchorem","Canacona"],
+  "Gujarat":["Ahmedabad","Surat","Vadodara","Rajkot","Bhavnagar","Jamnagar","Junagadh","Gandhinagar","Anand","Nadiad","Mehsana","Morbi","Surendranagar","Bharuch","Navsari","Valsad","Vapi","Godhra","Palanpur","Patan","Himmatnagar","Amreli","Porbandar","Veraval","Dwarka","Bhuj","Gandhidham","Anjar","Mundra","Mandvi","Nakhatrana","Bhachau","Rapar","Kutch","Keshod","Jetpur","Gondal","Dhoraji","Kalol","Sanand","Dholka","Bavla","Deesa","Dahod","Modasa","Botad","Wadhwan","Una","Sidhpur","Visnagar","Unjha","Chhota Udepur","Vyara","Songadh","Ahwa"],
+  "Haryana":["Gurugram","Faridabad","Panipat","Ambala","Hisar","Rohtak","Karnal","Sonipat","Yamunanagar","Panchkula","Rewari","Bhiwani","Sirsa","Kurukshetra"],
+  "Himachal Pradesh":["Shimla","Dharamshala","Mandi","Solan","Kullu","Manali","Hamirpur","Una","Bilaspur","Chamba","Nahan"],
+  "Jammu and Kashmir":["Srinagar","Jammu","Anantnag","Baramulla","Udhampur","Kathua","Sopore","Rajouri","Pulwama","Kupwara"],
+  "Jharkhand":["Ranchi","Jamshedpur","Dhanbad","Bokaro","Deoghar","Hazaribagh","Giridih","Ramgarh","Medininagar","Phusro","Chaibasa"],
+  "Karnataka":["Bengaluru","Mysuru","Mangaluru","Hubballi","Dharwad","Belagavi","Kalaburagi","Davangere","Ballari","Vijayapura","Shivamogga","Tumakuru","Udupi","Hassan","Bidar","Raichur","Kolar","Chitradurga"],
+  "Kerala":["Thiruvananthapuram","Kochi","Kozhikode","Thrissur","Kollam","Kannur","Alappuzha","Kottayam","Palakkad","Malappuram","Kasaragod","Pathanamthitta","Thalassery"],
+  "Ladakh":["Leh","Kargil"],
+  "Lakshadweep":["Kavaratti","Agatti","Amini","Andrott","Minicoy"],
+  "Madhya Pradesh":["Bhopal","Indore","Jabalpur","Gwalior","Ujjain","Sagar","Dewas","Satna","Ratlam","Rewa","Burhanpur","Khandwa","Chhindwara","Shivpuri","Vidisha","Mandsaur"],
+  "Maharashtra":["Mumbai","Pune","Nagpur","Nashik","Thane","Navi Mumbai","Chhatrapati Sambhajinagar","Solapur","Kolhapur","Amravati","Nanded","Sangli","Jalgaon","Akola","Latur","Dhule","Ahmednagar","Satara","Ratnagiri","Panvel","Malegaon","Ichalkaranji"],
+  "Manipur":["Imphal","Thoubal","Bishnupur","Churachandpur","Kakching","Ukhrul"],
+  "Meghalaya":["Shillong","Tura","Jowai","Nongstoin","Williamnagar","Baghmara"],
+  "Mizoram":["Aizawl","Lunglei","Saiha","Champhai","Kolasib","Serchhip"],
+  "Nagaland":["Kohima","Dimapur","Mokokchung","Tuensang","Wokha","Mon","Zunheboto"],
+  "Odisha":["Bhubaneswar","Cuttack","Rourkela","Berhampur","Sambalpur","Puri","Balasore","Baripada","Bhadrak","Jharsuguda","Angul","Jeypore","Rayagada"],
+  "Puducherry":["Puducherry","Karaikal","Mahe","Yanam"],
+  "Punjab":["Ludhiana","Amritsar","Jalandhar","Patiala","Bathinda","Mohali","Pathankot","Hoshiarpur","Moga","Batala","Kapurthala","Firozpur","Sangrur"],
+  "Rajasthan":["Jaipur","Jodhpur","Udaipur","Kota","Ajmer","Bikaner","Alwar","Bhilwara","Sikar","Bharatpur","Sri Ganganagar","Pali","Barmer","Chittorgarh","Kishangarh","Tonk"],
+  "Sikkim":["Gangtok","Namchi","Gyalshing","Mangan","Rangpo","Jorethang"],
+  "Tamil Nadu":["Chennai","Coimbatore","Madurai","Tiruchirappalli","Salem","Tiruppur","Erode","Vellore","Thoothukudi","Tirunelveli","Dindigul","Thanjavur","Hosur","Nagercoil","Kanchipuram","Karur"],
+  "Telangana":["Hyderabad","Warangal","Karimnagar","Nizamabad","Khammam","Ramagundam","Mahbubnagar","Siddipet","Suryapet","Adilabad","Nalgonda"],
+  "Tripura":["Agartala","Udaipur","Dharmanagar","Kailasahar","Belonia","Ambassa"],
+  "Uttar Pradesh":["Lucknow","Kanpur","Ghaziabad","Agra","Varanasi","Meerut","Prayagraj","Bareilly","Aligarh","Moradabad","Gorakhpur","Noida","Firozabad","Jhansi","Mathura","Saharanpur","Ayodhya","Gonda","Etawah","Sitapur"],
+  "Uttarakhand":["Dehradun","Haridwar","Roorkee","Haldwani","Rudrapur","Kashipur","Rishikesh","Nainital","Pithoragarh","Almora"],
+  "West Bengal":["Kolkata","Howrah","Durgapur","Asansol","Siliguri","Bardhaman","Kharagpur","Haldia","Malda","Jalpaiguri","Darjeeling","Krishnanagar","Berhampore"]
+};
+
 function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:number;setStep:(n:number)=>void;onSwitch:(w:Workspace)=>void;onNotice:(s:string)=>void;notice:string}) {
   const [whatsappSameAsMobile,setWhatsappSameAsMobile] = useState(true);
   const [portalMode,setPortalMode] = useState<"register"|"login">("register");
   const [cityQuery,setCityQuery] = useState("");
+  const [serviceCity,setServiceCity] = useState("");
+  const businessCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!businessState || state.toLowerCase()===businessState.toLowerCase()).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
+  const serviceCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!serviceState || state.toLowerCase()===serviceState.toLowerCase()).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
   const [businessPin,setBusinessPin] = useState("");
   const [businessDistrict,setBusinessDistrict] = useState("");
   const [businessState,setBusinessState] = useState("");
@@ -240,12 +282,12 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:numb
       <label className="form-check-label"><input type="checkbox" checked={whatsappSameAsMobile} onChange={e=>setWhatsappSameAsMobile(e.target.checked)}/> WhatsApp number is the same as mobile number</label>
       <label>6-digit PIN code<input inputMode="numeric" maxLength={6} value={businessPin} onChange={e=>{setBusinessPin(e.target.value.replace(/\D/g,"").slice(0,6));setBusinessDistrict("");setBusinessState("");setPinStatus("");}} placeholder="Enter business PIN code"/></label>
       <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(businessPin,(d,s)=>{setBusinessDistrict(d);setBusinessState(s);},setPinStatus)}>Check PIN code</button></label>
-      <label>City / town<input value={cityQuery} onChange={e=>setCityQuery(e.target.value)} placeholder="Enter city or town name"/></label>
+      <label>City / town<select value={cityQuery} onChange={e=>setCityQuery(e.target.value)}><option value="">Select city / town</option>{businessCityOptions.map(city=><option key={city} value={city}>{city}</option>)}<option value="Other / not listed">Other / not listed</option></select></label>
       <label>District<input value={businessDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
       <label>State<input value={businessState} readOnly placeholder="Filled after PIN lookup"/></label>
       {pinStatus&&<div className="pin-status">{pinStatus}</div>}
     </div>
-    <p className="form-help">Start typing to see matching cities, or choose from the suggestions. Enter all applicable drug licence numbers if your business has more than one. These details will be reviewed by Pharma Grid before account approval.</p></>:step===2?<><h2>What do you distribute?</h2><p>Choose the companies or divisions you handle. You can submit more than one.</p><div className="form-grid"><label>Company name<input placeholder="Search company name"/></label><label>Division (if applicable)<input placeholder="Select division"/></label><label>Service city / town<input placeholder="Enter city or town served"/></label>
+    <p className="form-help">Start typing to see matching cities, or choose from the suggestions. Enter all applicable drug licence numbers if your business has more than one. These details will be reviewed by Pharma Grid before account approval.</p></>:step===2?<><h2>What do you distribute?</h2><p>Choose the companies or divisions you handle. You can submit more than one.</p><div className="form-grid"><label>Company name<input placeholder="Search company name"/></label><label>Division (if applicable)<input placeholder="Select division"/></label><label>Service city / town<select value={serviceCity} onChange={e=>setServiceCity(e.target.value)}><option value="">Select service city / town</option>{serviceCityOptions.map(city=><option key={city} value={city}>{city}</option>)}<option value="Other / not listed">Other / not listed</option></select></label>
       <label>Service PIN code<input inputMode="numeric" maxLength={6} value={servicePin} onChange={e=>{setServicePin(e.target.value.replace(/\D/g,"").slice(0,6));setServiceDistrict("");setServiceState("");setServicePinStatus("");}} placeholder="6-digit PIN code"/></label>
       <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(servicePin,(d,s)=>{setServiceDistrict(d);setServiceState(s);},setServicePinStatus)}>Check service PIN</button></label>
       <label>District<input value={serviceDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
