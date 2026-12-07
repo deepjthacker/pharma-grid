@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ClipboardList,
   FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck,
@@ -430,6 +430,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
   const [csvRows,setCsvRows] = useState<CsvImportRow[]>([]);
   const [csvFileName,setCsvFileName] = useState("");
   const [csvStatus,setCsvStatus] = useState("");
+  const csvAddedKeys = useRef<Set<string>>(new Set());
   const [cityQuery,setCityQuery] = useState("");
   const [businessCityOther,setBusinessCityOther] = useState("");
   const [claims,setClaims] = useState<DistributorshipClaim[]>([{id:"claim-1",level:"Product",company:"",division:"",brand:"",product:""}]);
@@ -468,9 +469,14 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
   const stageCsvRows = () => {
     const checked=csvRows.some(row=>row.matchStatus);
     const rowsToCheck=checked?csvRows:csvRows.map(row=>({...row,matchedProduct:!!findExactProduct(row.product),directoryMatch:findExactProduct(row.product)?.product,matchStatus:findExactProduct(row.product)?"Already in Pharma Grid · link existing product":"New / not matched · admin review required"}));
-    const valid=rowsToCheck.filter(r=>!r.duplicate&&(r.parentCompany||r.subsidiaryCompany||r.division||r.brand||r.product));
+    const usable=rowsToCheck.filter(r=>!r.duplicate&&(r.parentCompany||r.subsidiaryCompany||r.division||r.brand||r.product));
     const skipped=rowsToCheck.filter(r=>r.duplicate).length;
-    if(!valid.length){setCsvStatus("No usable rows to add.");return;}
+    const keyFor=(r:CsvImportRow)=>[r.parentCompany,r.subsidiaryCompany,r.division,r.brand,r.product].map(normaliseDirectoryText).join("|");
+    const existingClaimKeys=new Set(claims.map(c=>[c.company,c.division,c.brand,c.product].map(normaliseDirectoryText).join("|")));
+    const valid=usable.filter(r=>!csvAddedKeys.current.has(keyFor(r))&&!existingClaimKeys.has([r.subsidiaryCompany||r.parentCompany,r.division,r.brand,r.product].map(normaliseDirectoryText).join("|")));
+    const alreadyAdded=usable.length-valid.length;
+    if(!valid.length){setCsvStatus(alreadyAdded+" row(s) were already added; nothing new was added. "+skipped+" repeated row(s) inside this CSV were skipped.");return;}
+    valid.forEach(r=>csvAddedKeys.current.add(keyFor(r)));
     const matched=valid.filter(r=>r.matchedProduct).length;
     setClaims(current=>[...current,...valid.map((r,i)=>{
       const product=findExactProduct(r.product);
@@ -479,7 +485,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       return {id:"csv-claim-"+Date.now()+"-"+i,level:(r.product?"Product":r.brand?"Brand":r.division?"Division":"Company") as DistributorshipClaim["level"],company:company?.name||r.subsidiaryCompany||r.parentCompany,division:division?.name||product?.division||r.division,brand:r.brand,product:product?.product||r.product,linkedCompanyId:company?.id,linkedDivisionId:division?.id||product?.divisionId,linkedProductId:product?.id};
     })]);
     setCsvRows(rowsToCheck);
-    setCsvStatus(valid.length+" unique distributorship claim(s) added: "+matched+" linked to existing preview products; "+(valid.length-matched)+" new or unmatched claim(s) remain for admin review. "+skipped+" repeated upload row(s) skipped. Existing directory records are not recreated.");
+    setCsvStatus(valid.length+" new distributorship claim(s) added: "+matched+" linked to existing preview products; "+(valid.length-matched)+" new or unmatched claim(s) remain for admin review. "+alreadyAdded+" previously added row(s) skipped; "+skipped+" repeated row(s) inside this CSV skipped. Existing directory records are not recreated.");
   };
   const businessCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!businessState || normalizeStateName(state)===normalizeStateName(businessState)).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
   const lookupPin = async (pin:string, apply:(district:string,state:string)=>void, status:(message:string)=>void) => {
