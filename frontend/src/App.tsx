@@ -218,11 +218,13 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice}:{step:numb
       const result = Array.isArray(payload) ? payload[0] : null;
       const records = result?.Status === "Success" && Array.isArray(result.PostOffice) ? result.PostOffice : [];
       if (!records.length) { apply("",""); status("No location found for this PIN code. Check the number and try again."); return; }
-      const districts = [...new Set(records.map((x:any)=>String(x.District||"").trim()).filter(Boolean))];
-      const states = [...new Set(records.map((x:any)=>String(x.State||"").trim()).filter(Boolean))];
+      const districts: string[] = Array.from(new Set<string>(records.map((x:any):string=>String(x.District||"").trim()).filter((value:string)=>value.length>0)));
+      const states: string[] = Array.from(new Set<string>(records.map((x:any):string=>String(x.State||"").trim()).filter((value:string)=>value.length>0)));
       if (districts.length !== 1 || states.length !== 1) { apply("",""); status("This PIN returned more than one district or state. Please contact Pharma Grid admin for verification."); return; }
-      apply(districts[0],states[0]);
-      status("PIN verified. "+districts[0]+", "+states[0]+".");
+      const district = districts[0] ?? "";
+      const state = states[0] ?? "";
+      apply(district,state);
+      status("PIN verified. "+district+", "+state+".");
     } catch { status("PIN lookup is temporarily unavailable. You can retry later."); }
   };
   return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin preview</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>Manage your business listing</h1><p className="public-lead">Register your business, submit the companies you handle and keep your city coverage up to date.</p><div className="portal-card">
