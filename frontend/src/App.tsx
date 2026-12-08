@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AuthSession, fetchAdminQueue, getAdminRole, loadAuthSession, reviewAdminItem, signInWithEmail, signOut, signUpWithEmail, submitDistributorRegistration } from "./supabase";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ClipboardList,
   FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck,
@@ -7,8 +8,6 @@ import {
 
 type Workspace = "retailer" | "distributor" | "admin";
 type AdminPage = "home" | "applications" | "changes" | "directory" | "imports" | "territories" | "analytics";
-type ReviewRecord = { id:string; name:string; city:string; submitted:string; type:string; contact:string; mobile:string; email:string; address:string; checks:string[]; distributorships?:string[] };
-type DistributorApplication = ReviewRecord;
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean };
 
@@ -184,12 +183,6 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "analytics", label: "Usage insights", icon: Activity }
 ];
 
-const sampleTasks = [
-  { name: "New distributor registration", detail: "Shree Medical Agencies · Mundra", type: "Account approval", status: "Pending" },
-  { name: "Add company coverage", detail: "Aarav Pharma Distributors · Ahmedabad", type: "Listing change", status: "Needs review" },
-  { name: "Update service city", detail: "K P Healthcare · Gandhidham", type: "Territory change", status: "Needs review" }
-];
-
 function parseDistributorCsv(source:string):CsvImportRow[] {
   const rows:string[][]=[]; let row:string[]=[]; let cell=""; let quoted=false;
   for(let i=0;i<source.length;i++){
@@ -214,16 +207,23 @@ function App() {
   const [search, setSearch] = useState("");
   const [searchType, setSearchType] = useState("Everything");
   const [distributorStep, setDistributorStep] = useState(1);
-  const [applications, setApplications] = useState<DistributorApplication[]>([]);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [adminRole, setAdminRole] = useState(false);
+
+  useEffect(() => { loadAuthSession().then(setSession).finally(() => setAuthReady(true)); }, []);
+  useEffect(() => {
+    if (!session) { setAdminRole(false); return; }
+    getAdminRole(session).then(setAdminRole).catch(() => setAdminRole(false));
+  }, [session]);
 
   const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? "Home", [page]);
-  const showNotice = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(""), 4500); };
+  const showNotice = (message: string) => setNotice(message);
+  const changeWorkspace = (next: Workspace) => { setWorkspace(next); setMobileOpen(false); setNotice(""); };
 
-  const changeWorkspace = (next: Workspace) => {
-    setWorkspace(next);
-    setMobileOpen(false);
-    setNotice("");
-  };
+  if (workspace === "admin" && !authReady) return <div className="auth-loading">Connecting securely to Pharma Grid…</div>;
+  if (workspace === "admin" && !session) return <AuthScreen onAuthenticated={setSession} onGoDistributor={() => changeWorkspace("distributor")} />;
+  if (workspace === "admin" && !adminRole) return <AdminAccessPending session={session!} onSignOut={async()=>{await signOut(session);setSession(null);}} />;
 
   return (
     <div className={workspace === "admin" ? "app-shell admin-theme" : "app-shell light-theme"}>
@@ -242,25 +242,24 @@ function App() {
               {adminNav.map(item => {
                 const Icon = item.icon;
                 return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
-                  <Icon size={17} /><span>{item.label}</span>{item.count && <i>{item.count}</i>}
+                  <Icon size={17} /><span>{item.label}</span>
                 </button>;
               })}
             </nav>
             <div className="sidebar-help"><CircleHelp size={17}/><span><b>Need help?</b><small>Each section includes simple steps. You do not need to know coding.</small></span></div>
-            <div className="sidebar-foot"><span className="live-dot"/> Preview workspace · Sample records</div>
+            <div className="sidebar-foot"><span className="live-dot"/> Live database · Admin access</div>
           </aside>
           {mobileOpen && <button className="scrim" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
           <main className="main-area">
             <header className="topbar">
               <button className="menu-button" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle menu">{mobileOpen ? <X/> : <Menu/>}</button>
               <div><div className="crumb">PHARMA GRID / ADMIN</div><h1>{title}</h1></div>
-              <div className="top-right"><span className="preview-pill">DESIGN PREVIEW</span><div className="avatar">A</div></div>
+              <div className="top-right"><span className="preview-pill live-pill">LIVE DATABASE</span><div className="avatar">A</div><button className="text-button" onClick={async()=>{await signOut(session);setSession(null);}}>Sign out</button></div>
             </header>
             <section className="content">
-              <div className="demo-note"><ShieldCheck size={18}/><span><b>Preview mode:</b> This is a working design preview with sample information. Changes are not saved and nothing is published yet.</span></div>
-              {page === "home" && <AdminHome onNavigate={setPage}/>}
-              {page === "applications" && <ReviewPage kind="applications" onNotice={showNotice} newApplications={applications}/>}
-              {page === "changes" && <ReviewPage kind="changes" onNotice={showNotice}/>}
+              {page === "home" && <AdminHome session={session!} onNavigate={setPage}/>}
+              {page === "applications" && <ReviewPage kind="applications" session={session!} onNotice={showNotice}/>}
+              {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
               {page === "imports" && <ImportPage onNotice={showNotice}/>}
               {page === "territories" && <TerritoryPage/>}
@@ -272,31 +271,54 @@ function App() {
       ) : workspace === "retailer" ? (
         <PublicWorkspace search={search} setSearch={setSearch} searchType={searchType} setSearchType={setSearchType} onSwitch={changeWorkspace}/>
       ) : (
-        <DistributorWorkspace step={distributorStep} setStep={setDistributorStep} onSwitch={changeWorkspace} onNotice={showNotice} notice={notice} onSubmitApplication={(application)=>setApplications(current=>[application,...current])}/>
+        <DistributorWorkspace step={distributorStep} setStep={setDistributorStep} onSwitch={changeWorkspace} onNotice={showNotice} notice={notice} session={session} onSessionChange={setSession}/>
       )}
     </div>
   );
 }
 
-function AdminHome({ onNavigate }: { onNavigate: (p: AdminPage) => void }) {
+function AuthScreen({onAuthenticated,onGoDistributor}:{onAuthenticated:(session:AuthSession)=>void;onGoDistributor:()=>void}) {
+  const [email,setEmail]=useState("");
+  const [password,setPassword]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const submit=async()=>{
+    setBusy(true);setError("");
+    try { onAuthenticated(await signInWithEmail(email,password)); }
+    catch(e){setError(e instanceof Error?e.message:"Could not sign in. Check your details and try again.");}
+    finally{setBusy(false);}
+  };
+  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={onGoDistributor}>Distributor portal</button></div></header><main className="portal-content"><p className="eyebrow">SECURE ADMIN ACCESS</p><h1>Administrator sign in</h1><p className="public-lead">Sign in with the administrator account assigned to Pharma Grid.</p><div className="portal-card auth-card"><label>Administrator email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" placeholder="Enter admin email"/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter password"/></label>{error&&<div className="auth-error">{error}</div>}<button className="primary-button login-submit" disabled={busy||!email.trim()||!password} onClick={submit}>{busy?"Signing in…":"Sign in securely"} <ArrowRight size={16}/></button><p className="login-footnote">Administrator access is restricted to accounts explicitly assigned the admin role.</p></div></main></div>;
+}
+
+function AdminAccessPending({session,onSignOut}:{session:AuthSession;onSignOut:()=>void}) {
+  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a></header><main className="portal-content"><p className="eyebrow">ADMIN ACCESS CONTROL</p><h1>Administrator role not assigned</h1><p className="public-lead">You are signed in as {session.user.email||"this account"}, but this account has not been granted the Pharma Grid administrator role.</p><div className="portal-card auth-card"><p>For security, distributor accounts cannot access administrator controls. The project owner must explicitly assign the admin role in the Pharma Grid database.</p><button className="outline-button" onClick={onSignOut}>Sign out</button></div></main></div>;
+}
+
+function AdminHome({session,onNavigate}:{session:AuthSession;onNavigate:(p:AdminPage)=>void}) {
+  const [applications,setApplications]=useState<number|null>(null);
+  const [claims,setClaims]=useState<number|null>(null);
+  useEffect(()=>{
+    Promise.all([fetchAdminQueue(session,"applications"),fetchAdminQueue(session,"claims")])
+      .then(([a,c])=>{setApplications(a.length);setClaims(c.length);})
+      .catch(()=>{setApplications(null);setClaims(null);});
+  },[session]);
   return <>
-    <div className="welcome-row"><div><p className="eyebrow">YOUR DAILY CONTROL CENTRE</p><h2>Good afternoon, Administrator</h2><p className="muted">Here are the important things to manage. Start with the items that need your approval.</p></div><button className="primary-button" onClick={() => onNavigate("applications")}>Review pending work <ArrowRight size={16}/></button></div>
+    <div className="welcome-row"><div><p className="eyebrow">YOUR DAILY CONTROL CENTRE</p><h2>Administrator dashboard</h2><p className="muted">Live approval queues from the Pharma Grid database.</p></div><button className="primary-button" onClick={() => onNavigate("applications")}>Review pending work <ArrowRight size={16}/></button></div>
     <div className="metric-grid">
-      <Metric title="Registrations to review" value="04" note="New distributor accounts" icon={<Users/>}/>
-      <Metric title="Changes to approve" value="12" note="Company, division and city updates" icon={<ClipboardList/>}/>
-      <Metric title="Active distributors" value="—" note="Appears after verified data is loaded" icon={<Building2/>}/>
-      <Metric title="Data issues" value="07" note="Possible duplicates or missing details" icon={<Search/>}/>
+      <Metric title="Distributor accounts pending" value={applications===null?"—":String(applications).padStart(2,"0")} note="Independent account approval" icon={<Users/>}/>
+      <Metric title="Distributorship claims pending" value={claims===null?"—":String(claims).padStart(2,"0")} note="Reviewed one claim at a time" icon={<ClipboardList/>}/>
+      <Metric title="Active distributors" value="—" note="Available after approved data is populated" icon={<Building2/>}/>
+      <Metric title="Directory data issues" value="—" note="Verification tools are next" icon={<Search/>}/>
     </div>
-    <div className="section-heading"><div><h3>Start with these tasks</h3><p className="muted">You can complete each task without using spreadsheets or code.</p></div></div>
+    <div className="section-heading"><div><h3>Approval workflow</h3><p className="muted">Account access and distributorship publication are separate decisions.</p></div></div>
     <div className="task-grid">
-      <TaskCard number="01" title="Approve distributor registrations" text="Check a new distributor's business details before allowing account access." action="Open registrations" onClick={() => onNavigate("applications")} icon={<Users/>}/>
-      <TaskCard number="02" title="Review listing changes" text="Approve or reject company, division, brand and city changes submitted by distributors." action="Review changes" onClick={() => onNavigate("changes")} icon={<ClipboardList/>}/>
-      <TaskCard number="03" title="Add or correct directory data" text="Maintain companies, divisions, brands, products and distributor relationships." action="Manage directory" onClick={() => onNavigate("directory")} icon={<Building2/>}/>
-      <TaskCard number="04" title="Upload an Excel file" text="Bring existing records in, check duplicates and preview before publishing." action="Open imports" onClick={() => onNavigate("imports")} icon={<UploadCloud/>}/>
+      <TaskCard number="01" title="Approve distributor accounts" text="Verify business identity and contact information before granting distributor portal access." action="Open registrations" onClick={() => onNavigate("applications")} icon={<Users/>}/>
+      <TaskCard number="02" title="Approve distributorship claims" text="Review each company, division, brand or product claim separately after account approval." action="Review claims" onClick={() => onNavigate("changes")} icon={<ClipboardList/>}/>
+      <TaskCard number="03" title="Manage directory records" text="Maintain company, subsidiary, division, brand and product records." action="Manage directory" onClick={() => onNavigate("directory")} icon={<Building2/>}/>
+      <TaskCard number="04" title="Review staged imports" text="Uploaded rows remain staged and unverified until an administrator reviews them." action="Open imports" onClick={() => onNavigate("imports")} icon={<UploadCloud/>}/>
     </div>
-    <div className="section-heading"><div><h3>Latest items needing attention</h3><p className="muted">Illustrative examples to show how the review queue will work.</p></div><button className="text-button" onClick={() => onNavigate("changes")}>See all <ArrowRight size={15}/></button></div>
-    <div className="queue-card">{sampleTasks.map((t,i)=><div className="queue-item" key={t.name}><div className="queue-number">0{i+1}</div><div className="queue-main"><b>{t.name}</b><small>{t.detail}</small></div><span className="queue-type">{t.type}</span><span className="status-tag">{t.status}</span><button className="icon-button" onClick={() => onNavigate(i===0 ? "applications" : "changes")} aria-label="Open item"><ChevronRight size={17}/></button></div>)}</div>
-    <div className="principle-strip"><ShieldCheck size={20}/><div><b>Nothing goes public without your approval.</b><p>Distributor account approval and approval of the companies they handle are two separate checks.</p></div></div>
+    <div className="principle-strip"><ShieldCheck size={20}/><div><b>Nothing is published just because an account is approved.</b><p>Every distributorship claim has its own pending, approved, rejected or correction-requested status.</p></div></div>
   </>;
 }
 
@@ -307,55 +329,64 @@ function TaskCard({number,title,text,action,onClick,icon}:{number:string;title:s
   return <article className="task-card"><div className="task-top"><span>{number}</span><i>{icon}</i></div><h3>{title}</h3><p>{text}</p><button onClick={onClick}>{action}<ArrowRight size={15}/></button></article>;
 }
 
-function ReviewPage({kind,onNotice,newApplications=[]}:{kind:"applications"|"changes";onNotice:(s:string)=>void;newApplications?:DistributorApplication[]}) {
+function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";session:AuthSession;onNotice:(s:string)=>void}) {
   const isApps=kind==="applications";
-  const sampleRecords: ReviewRecord[] = isApps ? [
-    {id:"a1",name:"Shree Medical Agencies",city:"Mundra, Kutch",submitted:"Today · 10:42 AM",type:"New distributor account",contact:"Mahesh Patel",mobile:"+91 98765 41021",email:"shreemedical@example.com",address:"Main Bazaar Road, Mundra, Kutch, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]},
-    {id:"a2",name:"Aarav Pharma Distributors",city:"Ahmedabad",submitted:"Yesterday · 4:15 PM",type:"New distributor account",contact:"Nirav Shah",mobile:"+91 98250 12345",email:"aaravpharma@example.com",address:"C.G. Road, Ahmedabad, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]},
-    {id:"a3",name:"K P Healthcare",city:"Gandhidham, Kutch",submitted:"Yesterday · 11:20 AM",type:"New distributor account",contact:"Ketan Parmar",mobile:"+91 99090 45678",email:"kphealthcare@example.com",address:"Sector 8, Gandhidham, Gujarat",checks:["Business identity","Contact mobile","Business address and city","Duplicate account check"]}
-  ] : [
-    {id:"c1",name:"Aarav Pharma Distributors",city:"Ahmedabad",submitted:"Today · 9:30 AM",type:"Company coverage addition",contact:"Nirav Shah",mobile:"+91 98250 12345",email:"aaravpharma@example.com",address:"Ahmedabad, Gujarat",checks:["Company exists in directory","Division selection checked","City coverage checked","No conflicting mapping"]},
-    {id:"c2",name:"K P Healthcare",city:"Gandhidham, Kutch",submitted:"Yesterday · 2:10 PM",type:"Service city update",contact:"Ketan Parmar",mobile:"+91 99090 45678",email:"kphealthcare@example.com",address:"Gandhidham, Gujarat",checks:["City exists in directory","Existing coverage checked","No duplicate mapping"]},
-    {id:"c3",name:"Rajkot Pharma Network",city:"Rajkot",submitted:"2 days ago",type:"Brand listing addition",contact:"Amit Joshi",mobile:"+91 98790 22222",email:"rajkotnetwork@example.com",address:"Rajkot, Gujarat",checks:["Brand identity checked","Company ownership checked","Division relationship checked"]}
-  ];
-  const records: ReviewRecord[] = isApps ? [...newApplications, ...sampleRecords] : sampleRecords;
+  const [records,setRecords]=useState<any[]>([]);
+  const [selectedId,setSelectedId]=useState("");
   const [query,setQuery]=useState("");
-  const [selectedId,setSelectedId]=useState(records[0].id);
   const [note,setNote]=useState("");
-  const selected=records.find(r=>r.id===selectedId) ?? records[0];
-  const filtered=records.filter(r=>(r.name+" "+r.city+" "+r.type).toLowerCase().includes(query.toLowerCase()));
-  const decide=(action:string)=>{
-    if((action==="Request correction" || action==="Reject") && !note.trim()){
-      onNotice("Enter a review note before requesting a correction or rejecting this sample item.");
-      return;
-    }
-    onNotice(action+" is preview only. No account, listing or review note has been saved.");
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const load=async()=>{
+    setLoading(true);setError("");
+    try { const rows=await fetchAdminQueue(session,kind);setRecords(rows);setSelectedId(current=>rows.some((r:any)=>r.id===current)?current:(rows[0]?.id||"")); }
+    catch(e){setError(e instanceof Error?e.message:"Could not load the approval queue.");}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{load();},[session,kind]);
+  const filtered=records.filter(row=>{
+    const a=row.distributor_accounts||{};
+    return [a.legal_business_name,a.business_city_name,a.business_district_name,row.requested_name,row.scope].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase());
+  });
+  const selected=records.find(row=>row.id===selectedId)||filtered[0];
+  const business=selected?.distributor_accounts||{};
+  const decide=async(decision:"approved"|"rejected"|"correction_requested")=>{
+    if(!selected)return;
+    if((decision==="rejected"||decision==="correction_requested")&&!note.trim()){onNotice("Add a review note before rejecting or requesting a correction.");return;}
+    setBusy(true);setError("");
+    try { await reviewAdminItem(session,kind,selected.id,decision,note.trim());onNotice(isApps?"Distributor account review saved.":"Distributorship claim review saved.");setNote("");await load(); }
+    catch(e){setError(e instanceof Error?e.message:"The review could not be saved.");}
+    finally{setBusy(false);}
   };
   return <>
-    <div className="page-intro"><p className="eyebrow">{isApps?"ACCOUNT ACCESS":"DIRECTORY PUBLISHING"}</p><h2>{isApps?"Distributor registrations":"Changes waiting for approval"}</h2><p className="muted">{isApps?"Verify business details before granting portal access.":"Check every requested update before it reaches the public directory."}</p></div>
-    <div className="how-card"><b>{isApps?"Account approval is separate from listing approval":"Existing public information stays unchanged until a change is approved"}</b><p>{isApps?"Approving an account only gives the distributor portal access. Their company, division, brand and city listings require separate approval.":"An active distributor account does not automatically approve a distributorship or territory change."}</p></div>
-    <div className="review-toolbar"><div className="search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor or city"/></div><span className="result-count">{filtered.length} of {records.length} sample items</span></div>
+    <div className="page-intro"><p className="eyebrow">{isApps?"ACCOUNT ACCESS":"DISTRIBUTORSHIP APPROVAL"}</p><h2>{isApps?"Distributor registrations":"Individual distributorship claims"}</h2><p className="muted">{isApps?"Approve the distributor account separately from every distributorship claim.":"Only claims belonging to approved distributor accounts appear here. Each claim is decided independently."}</p></div>
+    <div className="how-card"><b>{isApps?"Approving an account does not approve any distributorship":"A claim can be approved only after its distributor account is approved"}</b><p>{isApps?"This grants access to the distributor portal. Company, division, brand and product claims remain pending until separately reviewed.":"Approving a company claim does not approve its divisions, brands or products. Only the exact submitted scope is approved."}</p></div>
+    <div className="review-toolbar"><div className="search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor, company or city"/></div><span className="result-count">{loading?"Loading…":filtered.length+" pending"}</span></div>
+    {error&&<div className="auth-error">{error}</div>}
     <div className="review-workspace">
-      <div className="review-list-panel"><div className="list-panel-heading"><b>Waiting for review</b><span>{records.length} sample</span></div>
-        {filtered.map(r=><button className={"review-select-card "+(selected.id===r.id?"chosen":"")} key={r.id} onClick={()=>{setSelectedId(r.id);setNote("");}}>
-          <span className="review-avatar">{r.name.slice(0,1)}</span><span className="review-select-main"><b>{r.name}</b><small>{r.city}</small><small>{r.type}</small></span><span className="status-tag">Pending</span>
-        </button>)}
-        {filtered.length===0&&<div className="empty-list">No sample items match this search.</div>}
+      <div className="review-list-panel"><div className="list-panel-heading"><b>Pending review</b><span>{records.length}</span></div>
+        {filtered.map(row=>{const a=row.distributor_accounts||{};return <button className={"review-select-card "+(selected?.id===row.id?"chosen":"")} key={row.id} onClick={()=>{setSelectedId(row.id);setNote("");}}>
+          <span className="review-avatar">{(a.legal_business_name||row.requested_name||"?").slice(0,1)}</span><span className="review-select-main"><b>{a.legal_business_name||"Distributor"}</b><small>{isApps?"Account registration":row.scope+" claim · "+row.requested_name}</small><small>{[a.business_city_name,a.business_district_name,a.business_state_name].filter(Boolean).join(", ")||"Location not provided"}</small></span><span className="status-tag">Pending</span>
+        </button>;})}
+        {!loading&&filtered.length===0&&<div className="empty-list">No pending {isApps?"distributor registrations":"claims"} found.</div>}
       </div>
       <div className="review-detail-panel">
-        <div className="detail-header"><div><p className="eyebrow">SELECTED SUBMISSION</p><h3>{selected.name}</h3><span className="detail-subtitle">{selected.type} · {selected.submitted}</span></div><span className="status-tag">Pending review</span></div>
-        <div className="detail-section"><h4>Business and contact information</h4><div className="detail-grid">
-          <div><small>Contact person</small><b>{selected.contact}</b></div><div><small>Mobile number</small><b>{selected.mobile}</b></div>
-          <div><small>Email address</small><b>{selected.email}</b></div><div><small>City</small><b>{selected.city}</b></div>
-          <div className="wide"><small>Business address</small><b>{selected.address}</b></div>
-        </div></div>
-        {selected.distributorships?.length ? <div className="detail-section"><h4>Submitted distributorship claims</h4>{selected.distributorships.map((item,i)=><div className="submitted-line" key={"claim-"+i}><b>Claim {i+1}</b><span>{item}</span></div>)}</div> : null}
-        <div className="detail-section"><h4>Administrator verification checklist</h4><div className="checklist">{selected.checks.map(item=><div key={item}><span className="check-empty"/> {item}</div>)}</div><p className="checklist-hint">Illustrative checklist only. The real verification process will be connected later.</p></div>
-        <div className="decision-area"><label htmlFor="decision-note">Review note <span>(required for correction or rejection)</span></label><textarea id="decision-note" value={note} onChange={e=>setNote(e.target.value)} placeholder="Record what you checked or what needs correction…"/><div className="decision-actions"><button className="outline-button" onClick={()=>decide("Reject")}>Reject</button><button className="outline-button" onClick={()=>decide("Request correction")}>Request correction</button><button className="primary-button small" onClick={()=>decide(isApps?"Approve account":"Approve change")}>{isApps?"Approve account":"Approve change"}</button></div><p className="decision-footnote">Preview only. These actions do not approve, reject, notify or publish anything.</p></div>
+        {!selected?<div className="empty-list">Select a pending item to review its details.</div>:<>
+          <div className="detail-header"><div><p className="eyebrow">SELECTED SUBMISSION</p><h3>{isApps?business.legal_business_name:rowName(selected)}</h3><span className="detail-subtitle">{isApps?"Distributor account application":"Individual "+selected.scope+" claim"} · {new Date(selected.submitted_at).toLocaleString("en-IN")}</span></div><span className="status-tag">Pending review</span></div>
+          {isApps?<div className="detail-section"><h4>Business and contact information</h4><div className="detail-grid">
+            <div><small>Contact person</small><b>{business.contact_person||"—"}</b></div><div><small>Mobile number</small><b>{business.contact_mobile||"—"}</b></div>
+            <div><small>Login email</small><b>{business.login_email||"—"}</b></div><div><small>Business PIN</small><b>{business.business_pincode||"—"}</b></div>
+            <div><small>City / town</small><b>{business.business_city_name||"—"}</b></div><div><small>District / state</small><b>{[business.business_district_name,business.business_state_name].filter(Boolean).join(", ")||"—"}</b></div>
+            <div className="wide"><small>Business address</small><b>{business.business_address||"—"}</b></div>
+          </div></div>:<div className="detail-section"><h4>Claim details</h4><div className="detail-grid"><div><small>Claim scope</small><b>{selected.scope}</b></div><div><small>Requested record</small><b>{selected.requested_name}</b></div><div className="wide"><small>Parent company / hierarchy supplied</small><b>{selected.requested_parent_name||"Not supplied"}</b></div><div className="wide"><small>Distributor</small><b>{business.legal_business_name||"—"}</b></div></div></div>}
+          <div className="detail-section"><h4>Administrator decision</h4><label className="review-note-label">Review note <span>(required for correction or rejection)</span><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Record what you checked or what needs correction…"/></label><div className="decision-actions"><button className="outline-button" disabled={busy} onClick={()=>decide("rejected")}>Reject</button><button className="outline-button" disabled={busy} onClick={()=>decide("correction_requested")}>Request correction</button><button className="primary-button small" disabled={busy} onClick={()=>decide("approved")}>{busy?"Saving…":isApps?"Approve account":"Approve this claim"}</button></div><p className="decision-footnote">This decision is saved in the database and recorded in the audit log.</p></div>
+        </>}
       </div>
     </div>
   </>;
 }
+function rowName(row:any){return row.requested_name||"Distributorship claim";}
 
 function DirectoryPage({onNotice}:{onNotice:(s:string)=>void}) {
   return <><div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Keep your directory organised</h2><p className="muted">Manage each type of information separately. The system connects them behind the scenes.</p><div className="how-card"><b>Preview directory data loaded</b><p>Vicco Laboratories · 5 divisions · 27 products. This is temporary test data for checking distributor manual-entry suggestions; it is not yet a verified or permanent database import.</p></div></div>
@@ -421,9 +452,14 @@ const INDIA_CITIES_BY_STATE: Record<string,string[]> = {
   "West Bengal":["Kolkata","Howrah","Durgapur","Asansol","Siliguri","Bardhaman","Kharagpur","Haldia","Malda","Jalpaiguri","Darjeeling","Krishnanagar","Berhampore"]
 };
 
-function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApplication}:{step:number;setStep:(n:number)=>void;onSwitch:(w:Workspace)=>void;onNotice:(s:string)=>void;notice:string;onSubmitApplication:(application:DistributorApplication)=>void}) {
+function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onSessionChange}:{step:number;setStep:(n:number)=>void;onSwitch:(w:Workspace)=>void;onNotice:(s:string)=>void;notice:string;session:AuthSession|null;onSessionChange:(session:AuthSession|null)=>void}) {
   const [whatsappSameAsMobile,setWhatsappSameAsMobile] = useState(true);
   const [portalMode,setPortalMode] = useState<"register"|"login">("register");
+  const [authEmail,setAuthEmail] = useState("");
+  const [authPassword,setAuthPassword] = useState("");
+  const [authBusy,setAuthBusy] = useState(false);
+  const [authMessage,setAuthMessage] = useState("");
+  const [authError,setAuthError] = useState("");
   const [form,setForm] = useState({businessName:"",gstin:"",drugLicence:"",contact:"",mobile:"",whatsapp:"",email:"",address:""});
   const updateForm = (key:keyof typeof form,value:string) => setForm(current=>({...current,[key]:value}));
   const [applicationSubmitted,setApplicationSubmitted] = useState(false);
@@ -507,9 +543,10 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       status("PIN verified. "+district+", "+state+".");
     } catch { status("PIN lookup is temporarily unavailable. You can retry later."); }
   };
+  if(!session) return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin sign in</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>{portalMode==="register"?"Create your distributor login":"Welcome back"}</h1><p className="public-lead">A secure login is required before submitting or managing a distributor registration.</p><div className="portal-card auth-card"><div className="portal-mode-switch"><button className={portalMode==="register"?"active":""} onClick={()=>{setPortalMode("register");setAuthError("");setAuthMessage("");}}>Create account</button><button className={portalMode==="login"?"active":""} onClick={()=>{setPortalMode("login");setAuthError("");setAuthMessage("");}}>Already registered? Log in</button></div><label>Business login email *<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} autoComplete="email" placeholder="Enter your email address"/></label><label>Password *<input type="password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} autoComplete={portalMode==="register"?"new-password":"current-password"} placeholder={portalMode==="register"?"Create a strong password":"Enter your password"}/></label>{authError&&<div className="auth-error">{authError}</div>}{authMessage&&<div className="auth-message">{authMessage}</div>}<button className="primary-button login-submit" disabled={authBusy||!authEmail.trim()||authPassword.length<8} onClick={async()=>{setAuthBusy(true);setAuthError("");setAuthMessage("");try{if(portalMode==="register"){const result=await signUpWithEmail(authEmail,authPassword);if(result.session){onSessionChange(result.session);setForm(current=>({...current,email:result.session!.user.email||authEmail}));setAuthMessage("Account created. Continue with your distributor business registration.");}else{setPortalMode("login");setAuthMessage("Account created. Check your email for the confirmation link, then return here and log in.");}}else{const next=await signInWithEmail(authEmail,authPassword);onSessionChange(next);setForm(current=>({...current,email:next.user.email||authEmail}));}}catch(e){setAuthError(e instanceof Error?e.message:"Authentication failed. Please try again.");}finally{setAuthBusy(false);}}}>{authBusy?"Please wait…":portalMode==="register"?"Create secure account":"Log in"} <ArrowRight size={16}/></button><p className="login-footnote">Use an email address you can access. Account registration and distributorship approvals are handled separately.</p></div></main></div>;
   return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("retailer")}>Retailer search</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin preview</button></div></header><main className="portal-content"><p className="eyebrow">DISTRIBUTOR PORTAL</p><h1>Manage your business listing</h1><p className="public-lead">Register your business and submit the companies, divisions, brands and products you are authorised to distribute.</p><div className="portal-card">
-    <div className="portal-mode-switch"><button className={portalMode==="register"?"active":""} onClick={()=>setPortalMode("register")}>New distributor registration</button><button className={portalMode==="login"?"active":""} onClick={()=>setPortalMode("login")}>Already registered? Log in</button></div>
-    {portalMode==="login"?<div className="distributor-login-panel"><h2>Distributor login</h2><p>Sign in to manage your existing Pharma Grid business profile and submitted listings.</p><label>Registered mobile number<input type="tel" placeholder="Enter registered mobile number"/></label><label>Password<input type="password" placeholder="Enter your password"/></label><button className="login-forgot" onClick={()=>onNotice("Password recovery will use a secure OTP sent to the registered mobile number after account services are connected.")}>Forgot password?</button><button className="primary-button login-submit" onClick={()=>onNotice("Login is a design preview only. Secure account authentication will be connected before launch.")}>Log in <ArrowRight size={16}/></button><p className="login-footnote">New to Pharma Grid? <button onClick={()=>{setPortalMode("register");setStep(1);}}>Register your business</button></p></div>:<>
+    <div className="auth-signed-in"><span>Signed in as <b>{session.user.email}</b></span><button onClick={async()=>{await signOut(session);onSessionChange(null);}}>Sign out</button></div>
+    <>
     <div className="portal-progress"><span>Step {step} of 3</span><div><i style={{width:(step/3*100)+"%"}}/></div></div>{step===1?<><h2>Business information</h2><p>Tell us how retailers can identify and contact your business.</p><div className="form-grid">
       <label>Business / firm name *<input required value={form.businessName} onChange={e=>updateForm("businessName",e.target.value)} placeholder="Enter registered business or firm name"/></label>
       <label>GSTIN<input value={form.gstin} onChange={e=>updateForm("gstin",e.target.value.toUpperCase().replace(/[^0-9A-Z]/g,"").slice(0,15))} placeholder="15-character GST identification number" maxLength={15}/></label>
@@ -518,7 +555,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
       <label>Mobile number *<input required type="tel" value={form.mobile} onChange={e=>updateForm("mobile",e.target.value.replace(/[^0-9+]/g,"").slice(0,13))} placeholder="+91 10-digit mobile number"/></label>
       <label>WhatsApp number<input type="tel" value={whatsappSameAsMobile?form.mobile:form.whatsapp} onChange={e=>updateForm("whatsapp",e.target.value.replace(/[^0-9+]/g,"").slice(0,13))} placeholder={whatsappSameAsMobile?"Same as mobile number":"+91 10-digit WhatsApp number"} disabled={whatsappSameAsMobile}/></label>
       <label className="form-check-label"><input type="checkbox" checked={whatsappSameAsMobile} onChange={e=>setWhatsappSameAsMobile(e.target.checked)}/> WhatsApp number is the same as mobile number</label>
-      <label>Email address<input type="email" value={form.email} onChange={e=>updateForm("email",e.target.value)} placeholder="Business email address"/></label>
+      <label>Login / business email *<input type="email" value={session.user.email||form.email} readOnly/></label>
       <label>Business address *<input required value={form.address} onChange={e=>updateForm("address",e.target.value)} placeholder="Shop / office address"/></label>
       <label>6-digit PIN code *<input inputMode="numeric" maxLength={6} value={businessPin} onChange={e=>{setBusinessPin(e.target.value.replace(/\D/g,"").slice(0,6));setBusinessDistrict("");setBusinessState("");setPinStatus("");}} placeholder="Enter business PIN code"/></label>
       <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(businessPin,(d,s)=>{setBusinessDistrict(d);setBusinessState(s);},setPinStatus)}>Check PIN code</button></label>
@@ -577,10 +614,23 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,onSubmitApp
     }}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={()=>{
       if(applicationSubmitted){onNotice("This registration has already been submitted in this preview session.");return;}
       const city=cityQuery==="Other / not listed"?businessCityOther:cityQuery;
-      const claimSummary=claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · "));
-      onSubmitApplication({id:"app-"+Date.now(),name:form.businessName.trim(),city:city+", "+businessDistrict+", "+businessState,submitted:"Just now",type:"New distributor account",contact:form.contact.trim(),mobile:form.mobile,email:form.email||"Not provided",address:form.address+", "+city+", "+businessDistrict+", "+businessState+" · PIN "+businessPin,distributorships:claimSummary,checks:["Business identity","Drug licence / GSTIN details","Contact mobile","Business address and PIN","Company / division / brand / product claims"]});
-      setApplicationSubmitted(true);
-      onNotice("Registration added to the Admin review queue in this preview. No login has been activated and nothing is public.");
-    }}>Submit for review</button>}</div>{notice&&<div className="inline-notice">{notice}</div>}</>}</div></main></div>;
+      setAuthBusy(true);
+      try {
+        await submitDistributorRegistration(session,{
+          legal_business_name:form.businessName.trim(),gstin:form.gstin.trim(),drug_license_number:form.drugLicence.trim(),
+          contact_person:form.contact.trim(),login_email:session.user.email||form.email,contact_mobile:form.mobile.trim(),
+          business_address:form.address.trim(),business_pincode:businessPin,business_city_name:city,
+          business_district_name:businessDistrict,business_state_name:businessState
+        },{
+          display_name:form.businessName.trim(),public_phone:form.mobile.trim(),
+          public_whatsapp:whatsappSameAsMobile?form.mobile.trim():form.whatsapp.trim(),
+          public_email:session.user.email||form.email,public_address:form.address.trim()
+        },claims.map(c=>({level:c.level.toLowerCase(),company:c.company,division:c.division,brand:c.brand,product:c.product})));
+        setApplicationSubmitted(true);
+        onNotice("Registration saved successfully. Your distributor account is pending admin approval. Each distributorship claim is also pending separate review.");
+      } catch(e) {
+        onNotice(e instanceof Error?e.message:"Registration could not be saved. Please review the fields and try again.");
+      } finally { setAuthBusy(false); }
+    }} disabled={authBusy||applicationSubmitted}>{authBusy?"Submitting securely…":applicationSubmitted?"Submitted for review":"Submit for review"}</button>}</div>{notice&&<div className="inline-notice">{notice}</div>}</div></main></div>;
 }
 export default App;
