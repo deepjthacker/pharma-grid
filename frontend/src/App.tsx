@@ -356,7 +356,7 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
     if(!selected)return;
     if((decision==="rejected"||decision==="correction_requested")&&!note.trim()){onNotice("Add a review note before rejecting or requesting a correction.");return;}
     setBusy(true);setError("");
-    try { await reviewAdminItem(session,kind,selected.id,decision,note.trim());onNotice(isApps?"Distributor account review saved.":"Distributorship claim review saved.");setNote("");await load(); }
+    try { await reviewAdminItem(session,kind,isApps?selected.account_id:selected.id,decision,note.trim());onNotice(isApps?"Distributor account review saved.":"Distributorship claim review saved.");setNote("");await load(); }
     catch(e){setError(e instanceof Error?e.message:"The review could not be saved.");}
     finally{setBusy(false);}
   };
