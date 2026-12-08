@@ -263,7 +263,7 @@ function App() {
               {page === "home" && <AdminHome session={session!} onNavigate={setPage}/>}
               {page === "applications" && <ReviewPage kind="applications" session={session!} onNotice={showNotice}/>}
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
-              {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/ >}
+              {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
               {page === "imports" && <ImportPage onNotice={showNotice}/>}
               {page === "territories" && <TerritoryPage/>}
