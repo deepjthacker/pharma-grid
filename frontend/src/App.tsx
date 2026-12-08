@@ -611,7 +611,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
         if(!claimsValid){onNotice("Add at least one company and complete the required fields for the selected distributorship level.");return;}
       }
       setStep(step+1);
-    }}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={()=>{
+    }}>Continue <ArrowRight size={16}/></button>:<button className="primary-button" onClick={async()=>{
       if(applicationSubmitted){onNotice("This registration has already been submitted in this preview session.");return;}
       const city=cityQuery==="Other / not listed"?businessCityOther:cityQuery;
       setAuthBusy(true);
