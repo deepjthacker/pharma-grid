@@ -19,7 +19,7 @@ export async function loadAuthSession():Promise<AuthSession|null>{
   try{const stored=JSON.parse(raw) as AuthSession;if(stored.expires_at>Math.floor(Date.now()/1000)+60)return stored;const data=await authRequest("token?grant_type=refresh_token",{refresh_token:stored.refresh_token});const next=toSession(data);saveSession(next);return next;}catch{saveSession(null);return null;}
 }
 export async function signUpWithEmail(email:string,password:string){
-  const data=await authRequest("signup",{email:email.trim().toLowerCase(),password});
+  const data=await authRequest("signup",{email:email.trim().toLowerCase(),password,options:{emailRedirectTo:"https://deepjthacker.github.io/pharma-grid/app/"}});
   const session=toSession(data.session||data);saveSession(session);return{session,needsEmailConfirmation:!session};
 }
 export async function signInWithEmail(email:string,password:string){
@@ -42,7 +42,7 @@ export async function submitDistributorRegistration(session:AuthSession,account:
 }
 export async function fetchAdminQueue(session:AuthSession,kind:"applications"|"claims"){
   const path=kind==="applications"
-    ?"distributor_applications?select=id,account_id,status,submitted_at,distributor_accounts(legal_business_name,contact_person,contact_mobile,login_email,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status)&status=eq.pending&order=submitted_at.desc"
+    ?"distributor_applications?select=id,account_id,status,submitted_at,distributor_accounts(legal_business_name,contact_person,contact_mobile,login_email,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status)&status=in.(pending,correction_requested)&order=submitted_at.desc"
     :"distributorship_claims?select=id,account_id,scope,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.desc";
   return apiRequest(path,session);
 }
