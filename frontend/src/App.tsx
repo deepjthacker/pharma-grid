@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchAdminQueue, getAdminRole, loadAuthSession, reviewAdminItem, signInWithEmail, signOut, signUpWithEmail, submitDistributorRegistration } from "./supabase";
+import { fetchAdminQueue, fetchProductMatchingData, getAdminRole, loadAuthSession, reviewAdminItem, reviewProductMatch, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, submitDistributorRegistration } from "./supabase";
+import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession } from "./supabase";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ClipboardList,
@@ -8,7 +9,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "applications" | "changes" | "directory" | "imports" | "territories" | "analytics";
+type AdminPage = "home" | "applications" | "changes" | "matches" | "directory" | "imports" | "territories" | "analytics";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean };
 
@@ -178,6 +179,7 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "home", label: "Home", icon: LayoutDashboard },
   { id: "applications", label: "Distributor registrations", icon: Users, count: "Needs review" },
   { id: "changes", label: "Changes to approve", icon: ClipboardList, count: "Review first" },
+  { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
   { id: "imports", label: "Import spreadsheet", icon: FileSpreadsheet },
   { id: "territories", label: "Cities & coverage", icon: MapPin },
@@ -261,6 +263,7 @@ function App() {
               {page === "home" && <AdminHome session={session!} onNavigate={setPage}/>}
               {page === "applications" && <ReviewPage kind="applications" session={session!} onNotice={showNotice}/>}
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
+              {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/ >}
               {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
               {page === "imports" && <ImportPage onNotice={showNotice}/>}
               {page === "territories" && <TerritoryPage/>}
@@ -318,6 +321,7 @@ function AdminHome({session,onNavigate}:{session:AuthSession;onNavigate:(p:Admin
       <TaskCard number="02" title="Approve distributorship claims" text="Review each company, division, brand or product claim separately after account approval." action="Review claims" onClick={() => onNavigate("changes")} icon={<ClipboardList/>}/>
       <TaskCard number="03" title="Manage directory records" text="Maintain company, subsidiary, division, brand and product records." action="Manage directory" onClick={() => onNavigate("directory")} icon={<Building2/>}/>
       <TaskCard number="04" title="Review staged imports" text="Uploaded rows remain staged and unverified until an administrator reviews them." action="Open imports" onClick={() => onNavigate("imports")} icon={<UploadCloud/>}/>
+      <TaskCard number="05" title="Match products and prevent duplicates" text="Compare submitted products with verified master records before approving claims." action="Open product matching" onClick={() => onNavigate("matches")} icon={<PackageSearch/>}/>
     </div>
     <div className="principle-strip"><ShieldCheck size={20}/><div><b>Nothing is published just because an account is approved.</b><p>Every distributorship claim has its own pending, approved, rejected or correction-requested status.</p></div></div>
   </>;
@@ -388,6 +392,143 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
   </>;
 }
 function rowName(row:any){return row.requested_name||"Distributorship claim";}
+
+
+function ProductMatchingPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
+  const [data,setData]=useState<any>({claims:[],companies:[],products:[],aliases:[],reviews:[],candidates:[]});
+  const [selectedId,setSelectedId]=useState("");
+  const [query,setQuery]=useState("");
+  const [note,setNote]=useState("");
+  const [addAlias,setAddAlias]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState("");
+  const [error,setError]=useState("");
+  const load=async()=>{
+    setLoading(true);setError("");
+    try {
+      const raw=await fetchProductMatchingData(session);
+      const candidates=(raw.products||[]).map((p:any)=>({
+        id:p.id,name:p.name,companyId:p.company_id,companyName:(raw.companies||[]).find((c:any)=>c.id===p.company_id)?.name||"",
+        verificationStatus:p.verification_status,
+        attributes:{
+          strengths:p.strength_value!==null&&p.strength_value!==undefined?[String(p.strength_value)+(p.strength_unit||"")]:[],
+          dosageForm:p.dosage_form||undefined,releaseType:p.release_type||undefined,
+          composition:p.composition||undefined,productVariant:p.product_variant||undefined
+        }
+      }));
+      const aliases=(raw.aliases||[]).map((a:any)=>({productId:a.product_id,name:a.alias_name,companyId:a.company_id}));
+      const companyFor=(claim:any)=>(raw.companies||[]).find((c:any)=>normaliseDirectoryText(c.name)===normaliseDirectoryText(String(claim.requested_parent_name||"").split("·")[0].trim()));
+      const generated:any[]=[];
+      for(const claim of raw.claims||[]){
+        if(claim.product_id)continue;
+        const company=companyFor(claim);
+        if(!company)continue;
+        const matches=findProductMatches({name:claim.requested_name,companyId:company.id},candidates.filter((p:any)=>p.companyId===company.id),aliases,5);
+        for(const match of matches){
+          generated.push({
+            claim_id:claim.id,candidate_product_id:match.candidate.id,submitted_product_name:claim.requested_name,
+            match_level:match.result.level,confidence:match.result.confidence,match_reason:match.result.reason,status:"pending_review"
+          });
+        }
+      }
+      const unique=new Map<string,any>();
+      for(const item of generated)unique.set([item.claim_id,item.candidate_product_id,item.match_level].join(":"),item);
+      const inserted=unique.size?await saveProductMatchReviews(session,[...unique.values()]):[];
+      const reviews=[...(raw.reviews||[]),...(Array.isArray(inserted)?inserted:[])];
+      setData({...raw,candidates,reviews});
+      setSelectedId(current=>(raw.claims||[]).some((c:any)=>c.id===current)?current:((raw.claims||[])[0]?.id||""));
+    } catch(e){setError(e instanceof Error?e.message:"Could not load the product matching queue.");}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{load();},[session]);
+  const filtered=(data.claims||[]).filter((claim:any)=>{
+    const text=[claim.requested_name,claim.requested_parent_name,claim.distributor_accounts?.legal_business_name].filter(Boolean).join(" ").toLowerCase();
+    return text.includes(query.toLowerCase());
+  });
+  const selected=(data.claims||[]).find((c:any)=>c.id===selectedId)||filtered[0];
+  const companyName=selected?String(selected.requested_parent_name||"").split("·")[0].trim():"";
+  const company=selected?(data.companies||[]).find((c:any)=>normaliseDirectoryText(c.name)===normaliseDirectoryText(companyName)):null;
+  const companyProducts=(data.candidates||[]).filter((p:any)=>company&&p.companyId===company.id);
+  const productMap=new Map((data.candidates||[]).map((p:any)=>[p.id,p]));
+  const selectedReviews=(data.reviews||[]).filter((r:any)=>selected&&r.claim_id===selected.id);
+  const pendingReviews=(data.reviews||[]).filter((r:any)=>r.status==="pending_review").length;
+  const linkedClaims=(data.claims||[]).filter((c:any)=>!!c.product_id).length;
+  const decide=async(review:any,decision:"approved_match"|"marked_separate"|"correction_requested")=>{
+    if(decision==="correction_requested"&&!note.trim()){onNotice("Add a note before requesting a correction.");return;}
+    setBusy(review.id);setError("");
+    try {
+      await reviewProductMatch(session,review.id,decision,note.trim(),decision==="approved_match"&&addAlias);
+      onNotice(decision==="approved_match"?"Product link saved. The distributorship claim remains pending its separate approval.":decision==="marked_separate"?"Candidate marked as a separate product.":"Correction requested for this product match.");
+      setNote("");setAddAlias(false);await load();
+    } catch(e){setError(e instanceof Error?e.message:"The product match decision could not be saved.");}
+    finally{setBusy("");}
+  };
+  const claimStatus=(claim:any)=>{
+    if(claim.product_id)return "Matched · claim pending";
+    const c=companyForName(claim,data.companies||[]);
+    if(!c)return "Company not in directory";
+    const open=(data.reviews||[]).some((r:any)=>r.claim_id===claim.id&&r.status==="pending_review");
+    return open?"Candidates found":"New / no safe match";
+  };
+  return <>
+    <div className="page-intro"><p className="eyebrow">PRODUCT IDENTITY CONTROL</p><h2>Product matching & duplicate prevention</h2><p className="muted">Review candidate products before linking a distributor claim. A match decision never approves the distributorship claim itself.</p></div>
+    <div className="metric-grid match-metric-grid">
+      <Metric title="Pending product claims" value={String((data.claims||[]).length)} note="Individual product claims" icon={<ClipboardList/>}/>
+      <Metric title="Verified products available" value={String((data.candidates||[]).length)} note="Only verified master records" icon={<PackageSearch/>}/>
+      <Metric title="Candidate reviews pending" value={String(pendingReviews)} note="Administrator confirmation required" icon={<Search/>}/>
+      <Metric title="Already linked" value={String(linkedClaims)} note="Claim approval remains separate" icon={<CheckCircle2/>}/>
+    </div>
+    <div className="how-card"><b>Matching safety rules</b><p>Strength, dosage form, release type, composition and product variant conflicts prevent a merge. Pack-size differences are retained as separate pack configurations. Similar names are suggestions only; they are never automatically merged.</p></div>
+    {error&&<div className="auth-error">{error}</div>}
+    <div className="review-toolbar"><div className="search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search product, company or distributor"/></div><span className="result-count">{loading?"Loading…":filtered.length+" claims"}</span><button className="outline-button" disabled={loading||!!busy} onClick={load}>Refresh matching</button></div>
+    <div className="review-workspace product-match-workspace">
+      <div className="review-list-panel"><div className="list-panel-heading"><b>Pending product claims</b><span>{filtered.length}</span></div>
+        {filtered.map((claim:any)=><button className={"review-select-card "+(selected?.id===claim.id?"chosen":"")} key={claim.id} onClick={()=>{setSelectedId(claim.id);setNote("");setAddAlias(false);}}>
+          <span className="review-avatar">{(claim.requested_name||"?").slice(0,1)}</span><span className="review-select-main"><b>{claim.requested_name}</b><small>{String(claim.requested_parent_name||"Company not supplied").replace(" · "," / ")}</small><small>{claim.distributor_accounts?.legal_business_name||"Distributor"}</small></span><span className="status-tag">{claimStatus(claim)}</span>
+        </button>)}
+        {!loading&&filtered.length===0&&<div className="empty-list">No pending product claims found.</div>}
+      </div>
+      <div className="review-detail-panel">
+        {!selected?<div className="empty-list">Select a product claim to inspect matching candidates.</div>:<>
+          <div className="detail-header"><div><p className="eyebrow">PRODUCT SUBMISSION</p><h3>{selected.requested_name}</h3><span className="detail-subtitle">{selected.requested_parent_name||"Company context not supplied"}</span></div><span className="status-tag">{claimStatus(selected)}</span></div>
+          <div className="detail-section"><h4>Submitted claim context</h4><div className="detail-grid">
+            <div><small>Manufacturer / company</small><b>{companyName||"—"}</b></div>
+            <div><small>Division context</small><b>{String(selected.requested_parent_name||"").split("·")[1]?.trim()||"Not supplied"}</b></div>
+            <div><small>Distributor</small><b>{selected.distributor_accounts?.legal_business_name||"—"}</b></div>
+            <div><small>Submitted</small><b>{selected.submitted_at?new Date(selected.submitted_at).toLocaleDateString("en-IN"):"—"}</b></div>
+          </div></div>
+          {selected.product_id&&<div className="match-empty-state match-linked-state"><CheckCircle2 size={18}/><div><b>Product record already linked</b><p>This product claim is still pending its separate distributorship approval.</p></div></div>}
+          {!selected.product_id&&!company&&<div className="match-empty-state"><Building2 size={20}/><div><b>Company not found in the Pharma Grid master directory</b><p>Do not match this product against another manufacturer. Add or verify the company record first.</p></div></div>}
+          {!selected.product_id&&company&&companyProducts.length===0&&<div className="match-empty-state"><PackageSearch size={20}/><div><b>No verified products are available for this company yet</b><p>The submitted product stays pending. Import or verify the company’s master product records before attempting a link.</p></div></div>}
+          {!selected.product_id&&company&&companyProducts.length>0&&selectedReviews.length===0&&<div className="match-empty-state"><Search size={20}/><div><b>No safe candidate found</b><p>Treat this as a new product draft for later verification. Do not create or publish a duplicate automatically.</p></div></div>}
+          {selectedReviews.map((review:any)=>{
+            const candidate:any=productMap.get(review.candidate_product_id);
+            if(!candidate)return null;
+            const identity=parseProductIdentity(candidate.name,candidate.attributes);
+            const detail=[identity.strengths.join(" + "),identity.dosageForm,identity.releaseType].filter(Boolean).join(" · ");
+            const isDistinct=review.match_level==="distinct_product";
+            return <article className="match-result-card" key={review.id}>
+              <div className="match-result-top"><div><span className={"match-level "+review.match_level}>{review.match_level.replace(/_/g," ")}</span><h4>{candidate.name}</h4><small>{candidate.companyName||companyName} · Verified master product</small></div><strong>{review.confidence}%</strong></div>
+              {detail&&<p className="match-identity-detail">{detail}</p>}
+              <p className="match-reason">{review.match_reason}</p>
+              {review.status!=="pending_review"?<div className="match-reviewed-status">Review saved: {review.status.replace(/_/g," ")}{review.admin_note?" · "+review.admin_note:""}</div>:<div className="match-result-actions">
+                {!isDistinct&&<button className="primary-button small" disabled={!!busy} onClick={()=>decide(review,"approved_match")}>{busy===review.id?"Saving…":"Confirm & link product"}</button>}
+                <button className="outline-button" disabled={!!busy} onClick={()=>decide(review,"marked_separate")}>Keep separate</button>
+                <button className="outline-button" disabled={!!busy} onClick={()=>decide(review,"correction_requested")}>Request correction</button>
+              </div>}
+            </article>;
+          })}
+          {selectedReviews.some((r:any)=>r.status==="pending_review"&&r.match_level!=="distinct_product")&&<label className="match-alias-option"><input type="checkbox" checked={addAlias} onChange={e=>setAddAlias(e.target.checked)}/> Save the submitted name as a verified alias when confirming this link</label>}
+          <div className="detail-section"><label className="review-note-label">Administrator note <span>(required when requesting correction)</span><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Add evidence or explain what needs correction…"/></label></div>
+        </>}
+      </div>
+    </div>
+  </>;
+}
+function companyForName(claim:any,companies:any[]){
+  const name=String(claim.requested_parent_name||"").split("·")[0].trim();
+  return companies.find((c:any)=>normaliseDirectoryText(c.name)===normaliseDirectoryText(name));
+}
 
 function DirectoryPage({onNotice}:{onNotice:(s:string)=>void}) {
   return <><div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Keep your directory organised</h2><p className="muted">Manage each type of information separately. The system connects them behind the scenes.</p><div className="how-card"><b>Preview directory data loaded</b><p>Vicco Laboratories · 5 divisions · 27 products. This is temporary test data for checking distributor manual-entry suggestions; it is not yet a verified or permanent database import.</p></div></div>

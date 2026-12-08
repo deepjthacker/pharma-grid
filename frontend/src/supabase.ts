@@ -29,14 +29,14 @@ export async function signInWithEmail(email:string,password:string){
 export async function signOut(session:AuthSession|null){
   try{if(session)await fetch(`${SUPABASE_URL}/auth/v1/logout`,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`}});}finally{saveSession(null);}
 }
-async function apiRequest(path:string,session:AuthSession,method="GET",body?:unknown){
+async function apiRequest(path:string,session:AuthSession,method="GET",body?:unknown,prefer?:string){
   let activeSession=session;
   if(session.expires_at<=Math.floor(Date.now()/1000)+60){
     const refreshed=await loadAuthSession();
     if(!refreshed)throw new Error("Your session has expired. Please sign in again.");
     activeSession=refreshed;
   }
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json",...(method==="POST"?{Prefer:"return=representation"}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json",...(method==="POST"?{Prefer:prefer||"return=representation"}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const data=await response.json().catch(()=>null);if(!response.ok)throw new Error(data?.message||data?.hint||data?.details||"Database request failed");return data;
 }
 export async function getAdminRole(session:AuthSession):Promise<boolean>{
@@ -51,6 +51,28 @@ export async function fetchAdminQueue(session:AuthSession,kind:"applications"|"c
     ?"distributor_applications?select=id,account_id,status,submitted_at,distributor_accounts(legal_business_name,contact_person,contact_mobile,login_email,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status)&status=in.(pending,correction_requested)&order=submitted_at.desc"
     :"distributorship_claims?select=id,account_id,scope,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.desc";
   return apiRequest(path,session);
+}
+
+export async function fetchProductMatchingData(session:AuthSession){
+  const claims=await apiRequest("distributorship_claims?select=id,account_id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&scope=eq.product&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.asc&limit=500",session);
+  const allCompanies=await apiRequest("companies?select=id,name,normalized_name&limit=3000",session);
+  const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const requestedNames=[...new Set((claims||[]).map((c:any)=>String(c.requested_parent_name||"").split("·")[0].trim()).filter(Boolean))];
+  const companies=(allCompanies||[]).filter((c:any)=>requestedNames.some((n:string)=>norm(n)===norm(c.name)||norm(n)===norm(c.normalized_name)));
+  const companyIds=companies.map((c:any)=>c.id);
+  const products=companyIds.length?await apiRequest("products?select=id,name,company_id,subsidiary_company_id,division_id,brand_id,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,verification_status&company_id=in.("+companyIds.join(",")+")&verification_status=eq.verified&limit=5000",session):[];
+  const productIds=(products||[]).map((p:any)=>p.id);
+  const aliases=productIds.length?await apiRequest("product_aliases?select=id,product_id,company_id,alias_name,normalized_alias&verification_status=eq.verified&product_id=in.("+productIds.join(",")+")&limit=10000",session):[];
+  const claimIds=(claims||[]).map((c:any)=>c.id);
+  const reviews=claimIds.length?await apiRequest("product_match_reviews?select=id,claim_id,candidate_product_id,submitted_product_name,match_level,confidence,match_reason,status,admin_note,created_at,reviewed_at&claim_id=in.("+claimIds.join(",")+")&limit=10000",session):[];
+  return {claims:claims||[],companies,products:products||[],aliases:aliases||[],reviews:reviews||[]};
+}
+export async function saveProductMatchReviews(session:AuthSession,rows:Array<Record<string,unknown>>){
+  if(!rows.length)return [];
+  return apiRequest("product_match_reviews?on_conflict=claim_id,candidate_product_id,match_level",session,"POST",rows,"resolution=ignore-duplicates,return=representation");
+}
+export async function reviewProductMatch(session:AuthSession,reviewId:string,decision:"approved_match"|"marked_separate"|"correction_requested"|"dismissed",note:string,addAlias:boolean){
+  return apiRequest("rpc/admin_review_product_match",session,"POST",{p_review_id:reviewId,p_decision:decision,p_note:note||null,p_add_alias:addAlias});
 }
 export async function reviewAdminItem(session:AuthSession,kind:"applications"|"claims",id:string,decision:"approved"|"rejected"|"correction_requested",note:string){
   const fn=kind==="applications"?"admin_review_distributor_account":"admin_review_distributorship_claim";
