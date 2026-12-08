@@ -1,0 +1,103 @@
+const FORMS = [
+ ["oral_solution",/\b(oral\s+solution|solution)\b/i],["tablet",/\b(tablets?|tabs?)\b/i],
+ ["capsule",/\b(capsules?|caps?)\b/i],["injection",/\b(injections?|inj)\b/i],["syrup",/\b(syrups?)\b/i],
+ ["suspension",/\b(suspensions?)\b/i],["drops",/\b(drops?)\b/i],["cream",/\b(creams?)\b/i],
+ ["ointment",/\b(ointments?)\b/i],["gel",/\b(gels?)\b/i],["lotion",/\b(lotions?)\b/i],
+ ["face_wash",/\b(face\s*wash|facewash)\b/i],["shampoo",/\b(shampoos?)\b/i],["soap",/\b(soaps?)\b/i],
+ ["oil",/\b(oils?)\b/i],["powder",/\b(powders?)\b/i],["granules",/\b(granules?)\b/i],
+ ["lozenge",/\b(lozenges?)\b/i],["spray",/\b(sprays?)\b/i],["serum",/\b(serums?)\b/i],
+ ["mask",/\b(masks?)\b/i],["paste",/\b(pastes?)\b/i],["bar",/\b(bars?)\b/i],["sachet",/\b(sachets?)\b/i]
+];
+const RELEASES=[
+ ["extended_release",/\b(xr|er|extended\s+release)\b/i],["sustained_release",/\b(sr|sustained\s+release)\b/i],
+ ["controlled_release",/\b(cr|controlled\s+release)\b/i],["modified_release",/\b(mr|modified\s+release)\b/i],
+ ["delayed_release",/\b(dr|delayed\s+release)\b/i],["enteric_coated",/\b(ec|enteric\s+coated)\b/i],
+ ["immediate_release",/\b(ir|immediate\s+release)\b/i]
+];
+export function normalizeProductText(value=""){
+ return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+ .replace(/&/g," and ").replace(/[×]/g," x ")
+ .replace(/(\d+(?:\.\d+)?)\s+(mcg|μg|ug|mg|gm|g|iu|units?|ml|l)\b/gi,"$1$2")
+ .replace(/[^a-z0-9.%/+-]+/g," ").replace(/\btablets\b/g,"tablet").replace(/\bcapsules\b/g,"capsule")
+ .replace(/\bsoaps\b/g,"soap").replace(/\boils\b/g,"oil").replace(/\bcreams\b/g,"cream")
+ .replace(/\bshampoos\b/g,"shampoo").replace(/\bdrops\b/g,"drop").replace(/\s+/g," ").trim();
+}
+function canonicalStrength(value,unit){
+ const n=Number(value),u=unit.toLowerCase().replace("μ","u");
+ if(u==="gm"||u==="g")return String(Number((n*1000).toFixed(6)))+"mg";
+ if(u==="mcg"||u==="ug")return String(Number((n/1000).toFixed(9)))+"mg";
+ if(u==="mg")return String(Number(n.toFixed(6)))+"mg";
+ if(u==="iu")return String(n)+"iu";
+ if(u.startsWith("unit"))return String(n)+"units";
+ return String(n)+u;
+}
+function extractPack(text){
+ const s=normalizeProductText(text),multi=s.match(/\b(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(mcg|ug|μg|mg|gm|g|ml|l)\b/),
+ count=s.match(/\bpack of\s*(\d+)\b/),trailing=s.match(/\b(\d+(?:\.\d+)?)\s*(mcg|ug|μg|mg|gm|g|ml|l)\s*$/);
+ if(multi)return{unitsPerPack:Number(multi[1]),quantity:Number(multi[2]),unit:multi[3],label:multi[1]+" x "+multi[2]+" "+multi[3]};
+ if(count){const size=s.match(/\b(\d+(?:\.\d+)?)\s*(mcg|ug|μg|mg|gm|g|ml|l)\s*$/);
+ return{unitsPerPack:Number(count[1]),quantity:size?Number(size[1]):null,unit:size?size[2]:null,label:"pack of "+count[1]+(size?" "+size[1]+" "+size[2]:"")};}
+ return trailing?{unitsPerPack:1,quantity:Number(trailing[1]),unit:trailing[2],label:trailing[1]+" "+trailing[2]}:null;
+}
+function extractStrengths(text,formMatch){
+ const s=normalizeProductText(text).replace(/\bpack of\s*\d+\b/g," ").replace(/\b\d+\s*x\s*\d+(?:\.\d+)?\s*(?:mcg|ug|μg|mg|gm|g|ml|l)\b/g," ");
+ const found=[],re=/(\d+(?:\.\d+)?)\s*(mcg|μg|ug|mg|g|iu|units?)(?:\s*\/\s*(\d+(?:\.\d+)?)\s*(ml|l))?\b/gi;
+ for(const m of s.matchAll(re)){const base=canonicalStrength(m[1],m[2]);found.push(m[3]?base+"/"+Number(m[3])+m[4].toLowerCase():base);}
+ if(!found.length&&formMatch){const before=s.slice(0,formMatch.index),nums=[...before.matchAll(/\b(\d+(?:\.\d+)?)\b/g)];
+ if(nums.length===1&&!/\b(in|of|no|pack)\s*$/i.test(before.slice(0,nums[0].index)))found.push(String(Number(nums[0][1]))+"[unit-unspecified]");}
+ return [...new Set(found)].sort();
+}
+export function parseProductIdentity(name="",supplied={}){
+ const original=String(name).trim(),normalized=normalizeProductText(original);
+ const formMatch=FORMS.map(([form,re])=>{const m=re.exec(normalized);return m?{form,index:m.index}:null;}).filter(Boolean).sort((a,b)=>a.index-b.index)[0]||null;
+ const release=RELEASES.find(([,re])=>re.test(normalized)),pack=extractPack(original),strengths=extractStrengths(original,formMatch);
+ let base=normalized.replace(/\bpack of\s*\d+\b/g," ");
+ if(pack?.unitsPerPack>1&&pack.quantity!==null)base=base.replace(/\b\d+(?:\.\d+)?\s*(?:mcg|ug|μg|mg|gm|g|ml|l)\s*$/i," ");
+ base=base.replace(/\b\d+\s*x\s*\d+(?:\.\d+)?\s*(?:mcg|ug|μg|mg|gm|g|ml|l)\b/g," ");
+ if(pack?.label)base=base.replace(normalizeProductText(pack.label)," ");
+ base=base.replace(/\b\d+(?:\.\d+)?\s*(?:mcg|μg|ug|mg|g|iu|units?)\b/gi," ");
+ if(strengths.some(x=>x.includes("[unit-unspecified]"))){const n=strengths[0].replace("[unit-unspecified]","");base=base.replace(new RegExp("\\b"+n.replace(".","\\.")+"\\b")," ");}
+ for(const [,re] of FORMS)base=base.replace(re," ");
+ for(const [,re] of RELEASES)base=base.replace(re," ");
+ base=base.replace(/\b(usp|ip|bp)\b/g," ").replace(/\s+/g," ").trim();
+ return{original,normalized,baseName:normalizeProductText(base),
+ strengths:supplied.strengths?.length?[...supplied.strengths].map(normalizeProductText).sort():strengths,
+ dosageForm:supplied.dosageForm||formMatch?.form||null,releaseType:supplied.releaseType||release?.[0]||null,
+ composition:supplied.composition?normalizeProductText(supplied.composition):null,
+ productVariant:supplied.productVariant?normalizeProductText(supplied.productVariant):null,pack};
+}
+function tokenSimilarity(a,b){
+ const aa=new Set(normalizeProductText(a).split(" ").filter(Boolean)),bb=new Set(normalizeProductText(b).split(" ").filter(Boolean));
+ if(!aa.size||!bb.size)return 0;const common=[...aa].filter(x=>bb.has(x)).length;return 2*common/(aa.size+bb.size);
+}
+function identityConflicts(a,b){
+ const out=[];
+ if(a.strengths.length&&b.strengths.length&&a.strengths.join("|")!==b.strengths.join("|"))out.push("Different strength(s)");
+ if(a.dosageForm&&b.dosageForm&&a.dosageForm!==b.dosageForm)out.push("Different dosage forms");
+ if(a.releaseType!==b.releaseType&&(a.releaseType||b.releaseType))out.push("Different release types or missing release confirmation");
+ if(a.composition&&b.composition&&a.composition!==b.composition)out.push("Different composition");
+ if(a.productVariant&&b.productVariant&&a.productVariant!==b.productVariant)out.push("Different product variants");
+ return out;
+}
+export function compareProducts(submitted,candidate,verifiedAliases=[]){
+ const company=submitted.companyId||null,candidateCompany=candidate.companyId||null;
+ if(!company||!candidateCompany)return{level:"insufficient_context",confidence:0,reason:"Company/manufacturer context is missing; do not link on name alone.",candidateId:candidate.id};
+ if(company!==candidateCompany)return{level:"no_match",confidence:0,reason:"Company context differs; records are not linked.",candidateId:candidate.id};
+ const a=parseProductIdentity(submitted.name,submitted.attributes||{}),b=parseProductIdentity(candidate.name,candidate.attributes||{}),conflicts=identityConflicts(a,b);
+ const alias=verifiedAliases.some(x=>x.productId===candidate.id&&normalizeProductText(x.name)===a.normalized&&(!x.companyId||x.companyId===company));
+ if(alias&&!conflicts.length)return{level:"verified_alias",confidence:100,reason:"Submitted name matches an administrator-verified alias for this product.",candidateId:candidate.id};
+ const similarity=tokenSimilarity(a.baseName,b.baseName);
+ if(conflicts.length)return{level:"distinct_product",confidence:Math.max(85,Math.round(similarity*100)),reason:conflicts.join("; ")+". Keep as a separate product.",candidateId:candidate.id};
+ if(a.normalized===b.normalized||(a.baseName&&a.baseName===b.baseName&&a.strengths.join("|")===b.strengths.join("|")&&a.dosageForm===b.dosageForm&&a.releaseType===b.releaseType&&JSON.stringify(a.pack)===JSON.stringify(b.pack)))
+ return{level:"exact_identity",confidence:100,reason:"Same normalized product identity and company; strength, dosage form and release details do not conflict.",candidateId:candidate.id};
+ if(a.baseName&&a.baseName===b.baseName&&(a.pack||b.pack)&&JSON.stringify(a.pack)!==JSON.stringify(b.pack))
+ return{level:"possible_match",confidence:96,reason:"Base product identity appears the same; pack configuration differs and must be stored separately.",candidateId:candidate.id,packDifference:true};
+ if(similarity>=0.55)return{level:"possible_match",confidence:Math.round(similarity*100),reason:"Names are similar within the same company, but identity is not proven. Administrator confirmation is required.",candidateId:candidate.id};
+ return{level:"no_match",confidence:Math.round(similarity*100),reason:"Insufficient identity similarity to suggest a match.",candidateId:candidate.id};
+}
+export function findProductMatches(submitted,candidates,aliases=[],limit=5){
+ const priority={exact_identity:0,verified_alias:1,distinct_product:2,possible_match:3};
+ return candidates.map(candidate=>({candidate,result:compareProducts(submitted,candidate,aliases)}))
+ .filter(x=>["exact_identity","verified_alias","possible_match","distinct_product"].includes(x.result.level))
+ .sort((a,b)=>(priority[a.result.level]-priority[b.result.level])||(b.result.confidence-a.result.confidence)).slice(0,limit);
+}
