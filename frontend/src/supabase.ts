@@ -57,7 +57,7 @@ export async function fetchProductMatchingData(session:AuthSession){
   const claims=await apiRequest("distributorship_claims?select=id,account_id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&scope=eq.product&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.asc&limit=500",session);
   const allCompanies=await apiRequest("companies?select=id,name,normalized_name&limit=3000",session);
   const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-  const requestedNames=[...new Set((claims||[]).map((c:any)=>String(c.requested_parent_name||"").split("·")[0].trim()).filter(Boolean))];
+  const requestedNames:string[]=[...new Set<string>((claims||[]).map((c:any)=>String(c.requested_parent_name||"").split("·")[0].trim()).filter((v:string)=>Boolean(v)))];
   const companies=(allCompanies||[]).filter((c:any)=>requestedNames.some((n:string)=>norm(n)===norm(c.name)||norm(n)===norm(c.normalized_name)));
   const companyIds=companies.map((c:any)=>c.id);
   const products=companyIds.length?await apiRequest("products?select=id,name,company_id,subsidiary_company_id,division_id,brand_id,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,verification_status&company_id=in.("+companyIds.join(",")+")&verification_status=eq.verified&limit=5000",session):[];
