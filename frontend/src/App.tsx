@@ -462,6 +462,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [authMessage,setAuthMessage] = useState("");
   const [authError,setAuthError] = useState("");
   const [form,setForm] = useState({businessName:"",gstin:"",drugLicence:"",contact:"",mobile:"",whatsapp:"",email:"",address:""});
+  const [publicEmail,setPublicEmail] = useState("");
   const updateForm = (key:keyof typeof form,value:string) => setForm(current=>({...current,[key]:value}));
   const [applicationSubmitted,setApplicationSubmitted] = useState(false);
   const [csvRows,setCsvRows] = useState<CsvImportRow[]>([]);
@@ -555,7 +556,8 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
       <label>Mobile number *<input required type="tel" value={form.mobile} onChange={e=>updateForm("mobile",e.target.value.replace(/[^0-9+]/g,"").slice(0,13))} placeholder="+91 10-digit mobile number"/></label>
       <label>WhatsApp number<input type="tel" value={whatsappSameAsMobile?form.mobile:form.whatsapp} onChange={e=>updateForm("whatsapp",e.target.value.replace(/[^0-9+]/g,"").slice(0,13))} placeholder={whatsappSameAsMobile?"Same as mobile number":"+91 10-digit WhatsApp number"} disabled={whatsappSameAsMobile}/></label>
       <label className="form-check-label"><input type="checkbox" checked={whatsappSameAsMobile} onChange={e=>setWhatsappSameAsMobile(e.target.checked)}/> WhatsApp number is the same as mobile number</label>
-      <label>Login / business email *<input type="email" value={session.user.email||form.email} readOnly/></label>
+      <label>Login email *<input type="email" value={session.user.email||form.email} readOnly/></label>
+      <label>Public contact email (optional)<input type="email" value={publicEmail} onChange={e=>setPublicEmail(e.target.value)} placeholder="Shown on your public listing only if provided"/></label>
       <label>Business address *<input required value={form.address} onChange={e=>updateForm("address",e.target.value)} placeholder="Shop / office address"/></label>
       <label>6-digit PIN code *<input inputMode="numeric" maxLength={6} value={businessPin} onChange={e=>{setBusinessPin(e.target.value.replace(/\D/g,"").slice(0,6));setBusinessDistrict("");setBusinessState("");setPinStatus("");}} placeholder="Enter business PIN code"/></label>
       <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" onClick={()=>lookupPin(businessPin,(d,s)=>{setBusinessDistrict(d);setBusinessState(s);},setPinStatus)}>Check PIN code</button></label>
@@ -624,7 +626,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
         },{
           display_name:form.businessName.trim(),public_phone:form.mobile.trim(),
           public_whatsapp:whatsappSameAsMobile?form.mobile.trim():form.whatsapp.trim(),
-          public_email:session.user.email||form.email,public_address:form.address.trim()
+          public_email:publicEmail.trim(),public_address:form.address.trim()
         },claims.map(c=>({level:c.level.toLowerCase(),company:c.company,division:c.division,brand:c.brand,product:c.product})));
         setApplicationSubmitted(true);
         onNotice("Registration saved successfully. Your distributor account is pending admin approval. Each distributorship claim is also pending separate review.");
