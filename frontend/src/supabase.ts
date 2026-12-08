@@ -19,7 +19,7 @@ export async function loadAuthSession():Promise<AuthSession|null>{
   try{const stored=JSON.parse(raw) as AuthSession;if(stored.expires_at>Math.floor(Date.now()/1000)+60)return stored;const data=await authRequest("token?grant_type=refresh_token",{refresh_token:stored.refresh_token});const next=toSession(data);saveSession(next);return next;}catch{saveSession(null);return null;}
 }
 export async function signUpWithEmail(email:string,password:string){
-  const data=await authRequest("signup",{email:email.trim().toLowerCase(),password,options:{emailRedirectTo:"https://deepjthacker.github.io/pharma-grid/app/"}});
+  const data=await authRequest("signup?redirect_to="+encodeURIComponent("https://deepjthacker.github.io/pharma-grid/app/"),{email:email.trim().toLowerCase(),password});
   const session=toSession(data.session||data);saveSession(session);return{session,needsEmailConfirmation:!session};
 }
 export async function signInWithEmail(email:string,password:string){
@@ -30,7 +30,13 @@ export async function signOut(session:AuthSession|null){
   try{if(session)await fetch(`${SUPABASE_URL}/auth/v1/logout`,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`}});}finally{saveSession(null);}
 }
 async function apiRequest(path:string,session:AuthSession,method="GET",body?:unknown){
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json",...(method==="POST"?{Prefer:"return=representation"}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  let activeSession=session;
+  if(session.expires_at<=Math.floor(Date.now()/1000)+60){
+    const refreshed=await loadAuthSession();
+    if(!refreshed)throw new Error("Your session has expired. Please sign in again.");
+    activeSession=refreshed;
+  }
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json",...(method==="POST"?{Prefer:"return=representation"}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const data=await response.json().catch(()=>null);if(!response.ok)throw new Error(data?.message||data?.hint||data?.details||"Database request failed");return data;
 }
 export async function getAdminRole(session:AuthSession):Promise<boolean>{
