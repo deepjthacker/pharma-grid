@@ -608,7 +608,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
       const saved=await saveAdminProduct(session,selectedId||null,payload);
       const productId=selectedId||saved.id;
       if(!productId)throw new Error("The product was saved but its record ID was not returned. Reload the product list before editing packs.");
-      await saveProductIdentityNotes(session,productId,form.identity_notes);
+      await saveProductIdentityNotes(session,productId,form.identity_notes,form.verification_status);
       for(const p of packs){
         if(!p.pack_description.trim())continue;
         const packPayload={product_id:productId,pack_description:p.pack_description.trim(),normalized_pack:p.pack_description.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," "),pack_quantity:p.pack_quantity.trim()?Number(p.pack_quantity):null,pack_unit:p.pack_unit.trim()||null,verification_status:p.verification_status};
