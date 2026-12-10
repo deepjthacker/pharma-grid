@@ -115,3 +115,32 @@ export async function saveAdminPackVariant(session:AuthSession,id:string|null,pa
 export async function addAdminProductAlias(session:AuthSession,productId:string,companyId:string|null,alias:string){
   return apiRequest("product_aliases",session,"POST",{product_id:productId,company_id:companyId,alias_name:alias,normalized_alias:alias.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," "),source:"admin_review",verification_status:"pending_review",created_by:session.user.id});
 }
+
+
+export type CatalogueImportRow = {
+  row_number:number;
+  product_name:string;
+  company_name:string;
+  division_name:string;
+  brand_name:string;
+  generic_name:string;
+  strength:string;
+  dosage_form:string;
+  pack_size:string;
+  duplicate_source:boolean;
+};
+export async function createCatalogueImportBatch(session:AuthSession,fileName:string,fileHash:string,totalRows:number){
+  return apiRequest("rpc/admin_create_catalogue_import_batch",session,"POST",{p_file_name:fileName,p_file_sha256:fileHash,p_total_rows:totalRows});
+}
+export async function stageCatalogueImportRows(session:AuthSession,batchId:string,rows:CatalogueImportRow[]){
+  return apiRequest("rpc/admin_stage_catalogue_import_rows",session,"POST",{p_batch_id:batchId,p_rows:rows});
+}
+export async function finishCatalogueImportStaging(session:AuthSession,batchId:string){
+  return apiRequest("rpc/admin_finish_catalogue_import_staging",session,"POST",{p_batch_id:batchId});
+}
+export async function processCatalogueImportChunk(session:AuthSession,batchId:string,limit=1000){
+  return apiRequest("rpc/admin_process_catalogue_import_chunk",session,"POST",{p_batch_id:batchId,p_limit:limit});
+}
+export async function fetchCatalogueImportBatches(session:AuthSession){
+  return apiRequest("admin_catalogue_import_batches?select=id,file_name,total_rows,staged_rows,imported_rows,skipped_rows,status,created_at,completed_at&order=created_at.desc&limit=10",session);
+}
