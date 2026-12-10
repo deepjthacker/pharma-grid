@@ -36,7 +36,7 @@ async function apiRequest(path:string,session:AuthSession,method="GET",body?:unk
     if(!refreshed)throw new Error("Your session has expired. Please sign in again.");
     activeSession=refreshed;
   }
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json",...(method==="POST"?{Prefer:prefer||"return=representation"}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json",...((method==="POST"||method==="PATCH")?{Prefer:prefer||"return=representation"}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const data=await response.json().catch(()=>null);if(!response.ok)throw new Error(data?.message||data?.hint||data?.details||"Database request failed");return data;
 }
 export async function getAdminRole(session:AuthSession):Promise<boolean>{
@@ -78,4 +78,40 @@ export async function reviewAdminItem(session:AuthSession,kind:"applications"|"c
   const fn=kind==="applications"?"admin_review_distributor_account":"admin_review_distributorship_claim";
   const idKey=kind==="applications"?"p_account_id":"p_claim_id";
   return apiRequest(`rpc/${fn}`,session,"POST",{[idKey]:id,p_decision:decision,p_note:note||null});
+}
+
+export async function fetchProductEditorOptions(session:AuthSession,table:"companies"|"subsidiary_companies"|"divisions"|"brands"){
+  const fields=table==="companies"?"id,name":table==="subsidiary_companies"?"id,name,parent_company_id":table==="divisions"?"id,name,company_id,subsidiary_company_id":"id,name,company_id,division_id";
+  return apiRequest(table+"?select="+fields+"&order=name.asc&limit=5000",session);
+}
+export async function fetchAdminProducts(session:AuthSession,query:string){
+  const fields="id,name,normalized_name,company_id,subsidiary_company_id,division_id,brand_id,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,is_published,verification_status";
+  const filter=query.trim()?"&name=ilike.*"+encodeURIComponent(query.trim())+"*":"";
+  const order=query.trim()?"&order=name.asc":"&order=created_at.desc";
+  return apiRequest("products?select="+fields+filter+order+"&limit=50",session);
+}
+export async function fetchProductEditorDetails(session:AuthSession,productId:string){
+  const id=encodeURIComponent(productId);
+  const [identity,packs,aliases]=await Promise.all([
+    apiRequest("product_identity_attributes?select=identity_notes,verification_status&product_id=eq."+id,session),
+    apiRequest("product_pack_variants?select=id,pack_description,normalized_pack,pack_quantity,pack_unit,verification_status&product_id=eq."+id+"&order=created_at.asc",session),
+    apiRequest("product_aliases?select=id,alias_name,verification_status&product_id=eq."+id+"&order=created_at.asc",session)
+  ]);
+  return {identity:identity?.[0]||null,packs:packs||[],aliases:aliases||[]};
+}
+export async function saveAdminProduct(session:AuthSession,id:string|null,payload:Record<string,unknown>){
+  if(id){await apiRequest("products?id=eq."+encodeURIComponent(id),session,"PATCH",payload);return {id};}
+  const rows=await apiRequest("products",session,"POST",payload);
+  return Array.isArray(rows)?rows[0]:rows;
+}
+export async function saveProductIdentityNotes(session:AuthSession,productId:string,notes:string,productStatus:string){
+  const status=productStatus==="pending"?"pending_review":productStatus;
+  return apiRequest("product_identity_attributes?on_conflict=product_id",session,"POST",{product_id:productId,identity_notes:notes.trim()||null,verification_status:status},"resolution=merge-duplicates,return=representation");
+}
+export async function saveAdminPackVariant(session:AuthSession,id:string|null,payload:Record<string,unknown>){
+  if(id){await apiRequest("product_pack_variants?id=eq."+encodeURIComponent(id),session,"PATCH",{...payload,updated_at:new Date().toISOString()});return {id};}
+  return apiRequest("product_pack_variants",session,"POST",payload);
+}
+export async function addAdminProductAlias(session:AuthSession,productId:string,companyId:string|null,alias:string){
+  return apiRequest("product_aliases",session,"POST",{product_id:productId,company_id:companyId,alias_name:alias,normalized_alias:alias.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," "),source:"admin_review",verification_status:"pending_review",created_by:session.user.id});
 }
