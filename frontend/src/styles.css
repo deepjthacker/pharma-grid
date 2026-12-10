@@ -236,3 +236,39 @@
 .product-form-actions{display:flex;gap:8px;flex-wrap:wrap;padding:14px}
 @media(max-width:900px){.product-admin-layout{grid-template-columns:1fr}.product-admin-editor:not(.open){display:none}.product-admin-editor.open{display:block}.pack-edit-row{grid-template-columns:repeat(2,minmax(0,1fr))}.remove-pack-button{justify-self:start}}
 @media(max-width:560px){.product-admin-toolbar{align-items:stretch}.product-admin-search{min-width:0}.product-admin-toolbar>.primary-button{justify-content:center}.product-form-grid{grid-template-columns:1fr}.product-form-grid .wide-field{grid-column:auto}.product-admin-row{gap:6px}.product-status{font-size:6px}}
+
+
+/* Initial master catalogue import */
+.catalogue-import-page{display:grid;gap:16px}
+.catalogue-import-card,.catalogue-history{padding:18px;border:1px solid #dce6ed;border-radius:13px;background:#fff}
+.catalogue-import-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.catalogue-import-head>div{display:flex;align-items:center;gap:11px}
+.catalogue-import-head b,.catalogue-import-head small{display:block}
+.catalogue-import-head b{font-size:12px;color:#23445b}.catalogue-import-head small{margin-top:4px;color:#8193a2;font-size:9px}
+.catalogue-import-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#eaf5f4;color:#188b8c}
+.catalogue-file-picker{display:inline-flex;align-items:center;gap:9px;padding:12px 15px;border:1px dashed #83b7b5;border-radius:9px;background:#f6fbfa;color:#167f82;font-size:10px;font-weight:800;cursor:pointer}
+.catalogue-file-picker input{max-width:210px;font-size:9px}
+.catalogue-file-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0;padding:10px 12px;border-radius:8px;background:#f5f8fa;color:#36566c;font-size:10px}
+.catalogue-file-meta span{color:#8093a1}
+.catalogue-status{margin:12px 0;padding:10px 12px;border-radius:8px;background:#eff6f7;color:#426477;font-size:10px;line-height:1.5}
+.catalogue-summary-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:15px 0}
+.catalogue-summary-grid>div{display:grid;gap:4px;padding:11px;border:1px solid #e5edf1;border-radius:8px;background:#fbfdfe}
+.catalogue-summary-grid b{font-size:17px;color:#183b55}.catalogue-summary-grid span{font-size:8px;color:#8092a1;line-height:1.35}
+.catalogue-summary-grid.compact{grid-template-columns:repeat(4,minmax(0,1fr))}
+.catalogue-meta-line{margin:8px 0 14px;color:#708696;font-size:9px;line-height:1.5}
+.catalogue-preview-wrap{margin-top:12px}.catalogue-preview-wrap>b{display:block;margin-bottom:7px;color:#2c4b60;font-size:10px}
+.catalogue-preview-wrap .csv-table-wrap table{min-width:680px}
+.catalogue-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.catalogue-progress{display:flex;align-items:center;gap:10px;margin:14px 0;color:#168b8b;font-size:9px;font-weight:800}
+.catalogue-progress>div{height:7px;flex:1;overflow:hidden;border-radius:20px;background:#eaf0f3}
+.catalogue-progress i{display:block;height:100%;border-radius:20px;background:#25969e;transition:width .2s}
+.catalogue-review-panel{margin-top:16px;padding:15px;border:1px solid #cfe3e1;border-radius:10px;background:#f7fbfa}
+.catalogue-review-panel h3{margin:0 0 9px;color:#24475d;font-size:13px}
+.catalogue-review-panel p{margin:12px 0;color:#617a8b;font-size:9px;line-height:1.6}
+.catalogue-history .section-heading{margin:0 0 12px}
+.catalogue-history-list{display:grid;gap:7px}
+.catalogue-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 11px;border:1px solid #e8eef2;border-radius:8px}
+.catalogue-history-row b,.catalogue-history-row small{display:block}.catalogue-history-row b{color:#35556a;font-size:10px}.catalogue-history-row small{margin-top:4px;color:#8092a1;font-size:8px;line-height:1.5}
+.catalogue-batch-status{padding:5px 7px;border-radius:6px;background:#edf2f5;color:#617687;font-size:8px;font-weight:800;text-transform:uppercase;white-space:nowrap}
+.catalogue-batch-status.completed{background:#e8f6ef;color:#17765f}.catalogue-batch-status.failed{background:#fff0ee;color:#a34337}.catalogue-batch-status.importing{background:#fff6e8;color:#94661e}
+@media(max-width:760px){.catalogue-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.catalogue-summary-grid.compact{grid-template-columns:repeat(2,minmax(0,1fr))}.catalogue-import-card,.catalogue-history{padding:13px}}
