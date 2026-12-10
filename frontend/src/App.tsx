@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchAdminQueue, fetchProductMatchingData, getAdminRole, loadAuthSession, reviewAdminItem, reviewProductMatch, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, fetchAdminProducts, fetchAdminQueue, fetchProductEditorDetails, fetchProductEditorOptions, fetchProductMatchingData, getAdminRole, loadAuthSession, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession } from "./supabase";
 import {
@@ -543,7 +543,7 @@ function DirectoryPage({onNotice}:{onNotice:(s:string)=>void}) {
 
 function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
   type ProductRow={id:string;name:string;company_id:string|null;subsidiary_company_id:string|null;division_id:string|null;brand_id:string|null;composition:string|null;strength_value:number|null;strength_unit:string|null;dosage_form:string|null;release_type:string|null;product_variant:string|null;is_published:boolean;verification_status:string};
-  type Option={id:string;name:string;company_id?:string|null;subsidiary_company_id?:string|null;parent_company_id?:string|null};
+  type Option={id:string;name:string;company_id?:string|null;subsidiary_company_id?:string|null;parent_company_id?:string|null;division_id?:string|null};
   type Pack={id?:string;pack_description:string;normalized_pack:string;pack_quantity:string;pack_unit:string;verification_status:string};
   const emptyForm=()=>({name:"",company_id:"",subsidiary_company_id:"",division_id:"",brand_id:"",composition:"",strength_value:"",strength_unit:"",dosage_form:"",release_type:"",product_variant:"",verification_status:"unverified",is_published:false,identity_notes:""});
   const [products,setProducts]=useState<ProductRow[]>([]);
