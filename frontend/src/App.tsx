@@ -4,12 +4,12 @@ import { findProductMatches, parseProductIdentity } from "./productMatching.mjs"
 import type { AuthSession } from "./supabase";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ClipboardList,
-  FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck,
+  FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck, Package, Plus, Save, RefreshCw, Pencil, Trash2,
   Users, UploadCloud, CircleHelp, Menu, X
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "applications" | "changes" | "matches" | "directory" | "imports" | "territories" | "analytics";
+type AdminPage = "home" | "applications" | "changes" | "matches" | "directory" | "products" | "imports" | "territories" | "analytics";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean };
 
@@ -181,6 +181,7 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "changes", label: "Changes to approve", icon: ClipboardList, count: "Review first" },
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
+  { id: "products", label: "Product management", icon: Package },
   { id: "imports", label: "Import spreadsheet", icon: FileSpreadsheet },
   { id: "territories", label: "Cities & coverage", icon: MapPin },
   { id: "analytics", label: "Usage insights", icon: Activity }
@@ -265,6 +266,7 @@ function App() {
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
+              {page === "products" && <ProductManagementPage session={session!} onNotice={showNotice}/>} 
               {page === "imports" && <ImportPage onNotice={showNotice}/>}
               {page === "territories" && <TerritoryPage/>}
               {page === "analytics" && <AnalyticsPage/>}
@@ -531,12 +533,135 @@ function companyForName(claim:any,companies:any[]){
 }
 
 function DirectoryPage({onNotice}:{onNotice:(s:string)=>void}) {
-  return <><div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Keep your directory organised</h2><p className="muted">Manage each type of information separately. The system connects them behind the scenes.</p><div className="how-card"><b>Preview directory data loaded</b><p>Vicco Laboratories · 5 divisions · 27 products. This is temporary test data for checking distributor manual-entry suggestions; it is not yet a verified or permanent database import.</p></div></div>
+  return <><div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Manage the Pharma Grid directory</h2><p className="muted">Maintain the company hierarchy and product master. Product editing is available in its own workspace.</p></div>
     <div className="directory-grid">
-      {[["Companies","Parent company names and official details",Building2],["Divisions","Separate divisions under a company",Building2],["Brands","Brand names linked to their company or division",ShieldCheck],["Products","Product names, strengths and pack details",PackageSearch],["Distributors","Business profiles and public contact details",Users],["Distributor coverage","Which distributor handles what in each city",MapPin]].map(([name,desc,Icon])=>{const I=Icon as typeof Building2;return <button className="directory-tile" key={name as string} onClick={()=>onNotice((name as string)+" management will be connected to the approved database in the next build.")}><I/><span><b>{name as string}</b><small>{desc as string}</small></span><ChevronRight/></button>})}
+      {[[ "Companies","Parent company names and official details",Building2 ],[ "Divisions","Separate divisions under a company",Building2 ],[ "Brands","Brand names linked to their company or division",ShieldCheck ],[ "Products","Edit product identity, composition, strength, dosage form and packs",PackageSearch ],[ "Distributors","Business profiles and public contact details",Users ],[ "Distributor coverage","Which distributor handles what in each city",MapPin ]].map(([name,desc,Icon])=>{const I=Icon as typeof Building2;return <button className="directory-tile" key={name as string} onClick={()=>onNotice((name as string)==="Products"?"Open Product management from the left navigation to add or edit products.":(name as string)+" management will be expanded in a separate directory workspace.")}><I/><span><b>{name as string}</b><small>{desc as string}</small></span><ChevronRight/></button>})}
     </div>
-    <div className="how-card"><b>Recommended order for adding new information</b><p>Company → Division (if applicable) → Brand / Product → Distributor → City coverage. This prevents duplicate records and incorrect distributor matches.</p></div>
+    <div className="how-card"><b>Recommended order for adding new information</b><p>Company → Subsidiary → Division → Brand → Product. You can save incomplete product records as unverified drafts and complete them later.</p></div>
   </>;
+}
+
+function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
+  type ProductRow={id:string;name:string;company_id:string|null;subsidiary_company_id:string|null;division_id:string|null;brand_id:string|null;composition:string|null;strength_value:number|null;strength_unit:string|null;dosage_form:string|null;release_type:string|null;product_variant:string|null;is_published:boolean;verification_status:string};
+  type Option={id:string;name:string;company_id?:string|null;subsidiary_company_id?:string|null;parent_company_id?:string|null};
+  type Pack={id?:string;pack_description:string;normalized_pack:string;pack_quantity:string;pack_unit:string;verification_status:string};
+  const emptyForm=()=>({name:"",company_id:"",subsidiary_company_id:"",division_id:"",brand_id:"",composition:"",strength_value:"",strength_unit:"",dosage_form:"",release_type:"",product_variant:"",verification_status:"unverified",is_published:false,identity_notes:""});
+  const [products,setProducts]=useState<ProductRow[]>([]);
+  const [companies,setCompanies]=useState<Option[]>([]);
+  const [subsidiaries,setSubsidiaries]=useState<Option[]>([]);
+  const [divisions,setDivisions]=useState<Option[]>([]);
+  const [brands,setBrands]=useState<Option[]>([]);
+  const [form,setForm]=useState(emptyForm);
+  const [selectedId,setSelectedId]=useState("");
+  const [search,setSearch]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  const [packs,setPacks]=useState<Pack[]>([]);
+  const [aliases,setAliases]=useState<any[]>([]);
+  const [newAlias,setNewAlias]=useState("");
+  const [editorOpen,setEditorOpen]=useState(false);
+  const [detailLoading,setDetailLoading]=useState(false);
+  const setField=(key:keyof ReturnType<typeof emptyForm>,value:string|boolean)=>setForm(old=>({...old,[key]:value}));
+  const loadOptions=async()=>{
+    const [c,s,d,b]=await Promise.all([
+      fetchProductEditorOptions(session,"companies"),fetchProductEditorOptions(session,"subsidiary_companies"),
+      fetchProductEditorOptions(session,"divisions"),fetchProductEditorOptions(session,"brands")
+    ]);
+    setCompanies(c||[]);setSubsidiaries(s||[]);setDivisions(d||[]);setBrands(b||[]);
+  };
+  const loadProducts=async(term=search)=>{
+    setLoading(true);setError("");
+    try{setProducts(await fetchAdminProducts(session,term));}
+    catch(e){setError(e instanceof Error?e.message:"Could not load product records.");}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{loadOptions().then(()=>loadProducts("")).catch(e=>{setError(e instanceof Error?e.message:"Could not load directory options.");setLoading(false);});},[session]);
+  const openNew=()=>{setSelectedId("");setForm(emptyForm());setPacks([]);setAliases([]);setNewAlias("");setError("");setEditorOpen(true);};
+  const openProduct=async(product:ProductRow)=>{
+    setSelectedId(product.id);setForm({...emptyForm(),name:product.name,company_id:product.company_id||"",subsidiary_company_id:product.subsidiary_company_id||"",division_id:product.division_id||"",brand_id:product.brand_id||"",composition:product.composition||"",strength_value:product.strength_value===null?"":String(product.strength_value),strength_unit:product.strength_unit||"",dosage_form:product.dosage_form||"",release_type:product.release_type||"",product_variant:product.product_variant||"",verification_status:product.verification_status||"unverified",is_published:!!product.is_published});
+    setEditorOpen(true);setDetailLoading(true);setError("");
+    try{
+      const detail=await fetchProductEditorDetails(session,product.id);
+      setPacks((detail.packs||[]).map((p:any)=>({id:p.id,pack_description:p.pack_description,normalized_pack:p.normalized_pack,pack_quantity:p.pack_quantity===null?"":String(p.pack_quantity),pack_unit:p.pack_unit||"",verification_status:p.verification_status})));
+      setAliases(detail.aliases||[]);
+      setField("identity_notes",detail.identity?.identity_notes||"");
+    }catch(e){setError(e instanceof Error?e.message:"Could not load product details.");}
+    finally{setDetailLoading(false);}
+  };
+  const addPack=()=>setPacks(old=>[...old,{pack_description:"",normalized_pack:"",pack_quantity:"",pack_unit:"",verification_status:"unverified"}]);
+  const updatePack=(index:number,key:keyof Pack,value:string)=>setPacks(old=>old.map((p,i)=>i===index?{...p,[key]:value}:p));
+  const removePack=(index:number)=>setPacks(old=>old.filter((_,i)=>i!==index));
+  const save=async()=>{
+    if(!form.name.trim()){setError("Enter the product name before saving.");return;}
+    if(form.is_published&&form.verification_status!=="verified"){setError("A product can only be published after its verification status is set to Verified.");return;}
+    if(form.is_published&&!form.company_id){setError("Select the parent company before publishing a product.");return;}
+    setSaving(true);setError("");
+    try{
+      const payload={
+        name:form.name.trim(),normalized_name:form.name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," "),
+        company_id:form.company_id||null,subsidiary_company_id:form.subsidiary_company_id||null,division_id:form.division_id||null,brand_id:form.brand_id||null,
+        composition:form.composition.trim()||null,strength_value:form.strength_value.trim()?Number(form.strength_value):null,strength_unit:form.strength_unit.trim()||null,
+        dosage_form:form.dosage_form.trim()||null,release_type:form.release_type.trim()||null,product_variant:form.product_variant.trim()||null,
+        verification_status:form.verification_status,is_published:form.is_published
+      };
+      const saved=await saveAdminProduct(session,selectedId||null,payload);
+      const productId=selectedId||saved.id;
+      if(!productId)throw new Error("The product was saved but its record ID was not returned. Reload the product list before editing packs.");
+      await saveProductIdentityNotes(session,productId,form.identity_notes);
+      for(const p of packs){
+        if(!p.pack_description.trim())continue;
+        const packPayload={product_id:productId,pack_description:p.pack_description.trim(),normalized_pack:p.pack_description.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," "),pack_quantity:p.pack_quantity.trim()?Number(p.pack_quantity):null,pack_unit:p.pack_unit.trim()||null,verification_status:p.verification_status};
+        await saveAdminPackVariant(session,p.id||null,packPayload);
+      }
+      if(newAlias.trim()){
+        await addAdminProductAlias(session,productId,form.company_id||null,newAlias.trim());
+      }
+      setSelectedId(productId);setNewAlias("");await loadProducts(search);await onNotice(selectedId?"Product details updated.":"New product draft created.");
+      const latest=(await fetchAdminProducts(session,search)).find((p:ProductRow)=>p.id===productId);
+      if(latest)await openProduct(latest);
+    }catch(e){setError(e instanceof Error?e.message:"Product could not be saved. Check the fields and try again.");}
+    finally{setSaving(false);}
+  };
+  const filteredSubsidiaries=subsidiaries.filter(x=>!form.company_id||x.parent_company_id===form.company_id);
+  const filteredDivisions=divisions.filter(x=>(!form.company_id||x.company_id===form.company_id)&&(!form.subsidiary_company_id||x.subsidiary_company_id===form.subsidiary_company_id));
+  const filteredBrands=brands.filter(x=>(!form.company_id||x.company_id===form.company_id)&&(!form.division_id||x.division_id===form.division_id));
+  return <div className="product-admin-page">
+    <div className="page-intro"><p className="eyebrow">PRODUCT MASTER CONTROL</p><h2>Product management</h2><p className="muted">Search, add and correct product records whenever you receive better information. Unfinished records can remain private drafts while work on the rest of Pharma Grid continues.</p></div>
+    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")loadProducts(search);}} placeholder="Search product name…"/><button className="outline-button" onClick={()=>loadProducts(search)}><RefreshCw size={14}/> Search</button></div><button className="primary-button" onClick={openNew}><Plus size={16}/> Add product</button></div>
+    {error&&<div className="auth-error">{error}</div>}
+    <div className="product-admin-layout">
+      <section className="product-admin-list"><div className="product-admin-list-head"><b>Product records</b><span>{loading?"Loading…":products.length+" shown"}</span></div>
+        {loading?<div className="product-admin-empty">Loading product records…</div>:products.length===0?<div className="product-admin-empty"><PackageSearch size={24}/><b>No matching products</b><span>Add a product or try another search. You can start with an incomplete draft.</span></div>:products.map(p=><button key={p.id} className={"product-admin-row "+(selectedId===p.id?"selected":"")} onClick={()=>openProduct(p)}><span className="product-admin-row-icon"><Package size={16}/></span><span className="product-admin-row-main"><b>{p.name}</b><small>{companies.find(c=>c.id===p.company_id)?.name||"Company not linked"} · {p.dosage_form||"Form not entered"} · {p.strength_value!==null?p.strength_value+" "+(p.strength_unit||""):"Strength not entered"}</small></span><span className={"product-status "+p.verification_status}>{p.verification_status}</span><ChevronRight size={15}/></button>)}
+      </section>
+      <section className={"product-admin-editor "+(editorOpen?"open":"")}><div className="product-admin-editor-head"><div><p className="eyebrow">{selectedId?"EDIT MASTER RECORD":"NEW MASTER RECORD"}</p><h3>{selectedId?"Edit product details":"Add a product"}</h3></div><button className="outline-button" onClick={()=>setEditorOpen(false)}>Close</button></div>
+        {!editorOpen?<div className="product-admin-empty"><Pencil size={23}/><b>Select a product to edit</b><span>Or use “Add product” to create a draft record.</span></div>:detailLoading?<div className="product-admin-empty">Loading product details…</div>:<>
+          <div className="product-form-section"><h4>Company and brand identity</h4><div className="product-form-grid">
+            <label>Product name *<input value={form.name} onChange={e=>setField("name",e.target.value)} placeholder="e.g. Atorva 20 Tablet"/></label>
+            <label>Parent company<select value={form.company_id} onChange={e=>{setField("company_id",e.target.value);setField("subsidiary_company_id","");setField("division_id","");setField("brand_id","");}}><option value="">Not linked yet</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <label>Subsidiary company<select value={form.subsidiary_company_id} onChange={e=>setField("subsidiary_company_id",e.target.value)}><option value="">None / not known</option>{filteredSubsidiaries.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <label>Division<select value={form.division_id} onChange={e=>setField("division_id",e.target.value)}><option value="">None / not known</option>{filteredDivisions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <label>Brand<select value={form.brand_id} onChange={e=>setField("brand_id",e.target.value)}><option value="">None / not known</option>{filteredBrands.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+          </div></div>
+          <div className="product-form-section"><h4>Product identity and medicine details</h4><div className="product-form-grid">
+            <label>Composition / active ingredients<textarea value={form.composition} onChange={e=>setField("composition",e.target.value)} placeholder="Enter full composition and strengths"/></label>
+            <label>Strength value<input value={form.strength_value} onChange={e=>setField("strength_value",e.target.value)} inputMode="decimal" placeholder="e.g. 20"/></label>
+            <label>Strength unit<input value={form.strength_unit} onChange={e=>setField("strength_unit",e.target.value)} placeholder="mg, mcg, IU, %, mg/ml…"/></label>
+            <label>Dosage form<input value={form.dosage_form} onChange={e=>setField("dosage_form",e.target.value)} placeholder="Tablet, capsule, syrup, injection…"/></label>
+            <label>Release type<input value={form.release_type} onChange={e=>setField("release_type",e.target.value)} placeholder="IR, SR, CR, ER, DR…"/></label>
+            <label>Product variant<input value={form.product_variant} onChange={e=>setField("product_variant",e.target.value)} placeholder="Flavour, sugar-free, paediatric…"/></label>
+            <label className="wide-field">Identity notes<textarea value={form.identity_notes} onChange={e=>setField("identity_notes",e.target.value)} placeholder="Evidence, source, clarification or identity notes"/></label>
+          </div></div>
+          <div className="product-form-section"><div className="product-form-section-title"><h4>Pack sizes and configurations</h4><button className="outline-button" onClick={addPack}><Plus size={14}/> Add pack</button></div><p className="product-form-help">Pack size is kept separate from product identity. A 10-tablet strip and a 15-tablet strip can belong to the same product.</p>
+            {packs.length===0?<div className="product-form-help">No pack configuration entered yet.</div>:packs.map((p,i)=><div className="pack-edit-row" key={p.id||"new-"+i}><label>Pack description<input value={p.pack_description} onChange={e=>updatePack(i,"pack_description",e.target.value)} placeholder="e.g. 10 tablets / 1 x 10 strip"/></label><label>Quantity<input value={p.pack_quantity} onChange={e=>updatePack(i,"pack_quantity",e.target.value)} inputMode="decimal" placeholder="10"/></label><label>Unit<input value={p.pack_unit} onChange={e=>updatePack(i,"pack_unit",e.target.value)} placeholder="tablets, ml, g, vials"/></label><label>Verification<select value={p.verification_status} onChange={e=>updatePack(i,"verification_status",e.target.value)}><option value="unverified">Unverified</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>{!p.id&&<button className="remove-pack-button" onClick={()=>removePack(i)} aria-label="Remove unsaved pack"><Trash2 size={14}/></button>}</div>)}
+          </div>
+          <div className="product-form-section"><h4>Alternative names and aliases</h4><p className="product-form-help">Use aliases for spelling or naming variations of the same product only. Do not use aliases for different strengths, forms or compositions.</p>{aliases.map(a=><div className="alias-existing" key={a.id}>{a.alias_name}<span>{a.verification_status}</span></div>)}<div className="alias-add-row"><input value={newAlias} onChange={e=>setNewAlias(e.target.value)} placeholder="Add an alternative product name"/><span>New aliases are saved as pending review.</span></div></div>
+          <div className="product-form-section product-publish-section"><h4>Verification and publication</h4><div className="product-form-grid"><label>Verification status<select value={form.verification_status} onChange={e=>setField("verification_status",e.target.value)}><option value="unverified">Unverified draft</option><option value="pending">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><label className="publish-check"><input type="checkbox" checked={form.is_published} onChange={e=>setField("is_published",e.target.checked)}/> Publish in public directory</label></div><p className="product-form-help">Publishing requires a verified product and a linked parent company. Saving an unverified draft does not make it visible to retailers.</p></div>
+          <div className="product-form-actions"><button className="primary-button" onClick={save} disabled={saving}><Save size={15}/>{saving?"Saving…":"Save product details"}</button><button className="outline-button" onClick={()=>{setForm(emptyForm());setPacks([]);setAliases([]);setSelectedId("");setEditorOpen(false);}}>Cancel</button></div>
+        </>}
+      </section>
+    </div>
+  </div>;
 }
 
 function ImportPage({onNotice}:{onNotice:(s:string)=>void}) {
