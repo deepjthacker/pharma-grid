@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addAdminProductAlias, fetchAdminProducts, fetchAdminQueue, fetchProductEditorDetails, fetchProductEditorOptions, fetchProductMatchingData, getAdminRole, loadAuthSession, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchProductEditorDetails, fetchProductEditorOptions, fetchProductMatchingData, finishCatalogueImportStaging, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
-import type { AuthSession } from "./supabase";
+import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ClipboardList,
   FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck, Package, Plus, Save, RefreshCw, Pencil, Trash2,
@@ -267,7 +267,7 @@ function App() {
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
               {page === "products" && <ProductManagementPage session={session!} onNotice={showNotice}/>} 
-              {page === "imports" && <ImportPage onNotice={showNotice}/>}
+              {page === "imports" && <ImportPage session={session!} onNotice={showNotice}/>}
               {page === "territories" && <TerritoryPage/>}
               {page === "analytics" && <AnalyticsPage/>}
               {notice && <div className="inline-notice"><CheckCircle2 size={17}/>{notice}</div>}
@@ -542,10 +542,10 @@ function DirectoryPage({onNotice}:{onNotice:(s:string)=>void}) {
 }
 
 function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
-  type ProductRow={id:string;name:string;company_id:string|null;subsidiary_company_id:string|null;division_id:string|null;brand_id:string|null;composition:string|null;strength_value:number|null;strength_unit:string|null;dosage_form:string|null;release_type:string|null;product_variant:string|null;is_published:boolean;verification_status:string};
+  type ProductRow={id:string;name:string;company_id:string|null;subsidiary_company_id:string|null;division_id:string|null;brand_id:string|null;generic_name:string|null;strength_text:string|null;composition:string|null;strength_value:number|null;strength_unit:string|null;dosage_form:string|null;release_type:string|null;product_variant:string|null;is_published:boolean;verification_status:string};
   type Option={id:string;name:string;company_id?:string|null;subsidiary_company_id?:string|null;parent_company_id?:string|null;division_id?:string|null};
   type Pack={id?:string;pack_description:string;normalized_pack:string;pack_quantity:string;pack_unit:string;verification_status:string};
-  const emptyForm=()=>({name:"",company_id:"",subsidiary_company_id:"",division_id:"",brand_id:"",composition:"",strength_value:"",strength_unit:"",dosage_form:"",release_type:"",product_variant:"",verification_status:"unverified",is_published:false,identity_notes:""});
+  const emptyForm=()=>({name:"",company_id:"",subsidiary_company_id:"",division_id:"",brand_id:"",generic_name:"",strength_text:"",composition:"",strength_value:"",strength_unit:"",dosage_form:"",release_type:"",product_variant:"",verification_status:"unverified",is_published:false,identity_notes:""});
   const [products,setProducts]=useState<ProductRow[]>([]);
   const [companies,setCompanies]=useState<Option[]>([]);
   const [subsidiaries,setSubsidiaries]=useState<Option[]>([]);
@@ -579,7 +579,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   useEffect(()=>{loadOptions().then(()=>loadProducts("")).catch(e=>{setError(e instanceof Error?e.message:"Could not load directory options.");setLoading(false);});},[session]);
   const openNew=()=>{setSelectedId("");setForm(emptyForm());setPacks([]);setAliases([]);setNewAlias("");setError("");setEditorOpen(true);};
   const openProduct=async(product:ProductRow)=>{
-    setSelectedId(product.id);setForm({...emptyForm(),name:product.name,company_id:product.company_id||"",subsidiary_company_id:product.subsidiary_company_id||"",division_id:product.division_id||"",brand_id:product.brand_id||"",composition:product.composition||"",strength_value:product.strength_value===null?"":String(product.strength_value),strength_unit:product.strength_unit||"",dosage_form:product.dosage_form||"",release_type:product.release_type||"",product_variant:product.product_variant||"",verification_status:product.verification_status||"unverified",is_published:!!product.is_published});
+    setSelectedId(product.id);setForm({...emptyForm(),name:product.name,company_id:product.company_id||"",subsidiary_company_id:product.subsidiary_company_id||"",division_id:product.division_id||"",brand_id:product.brand_id||"",generic_name:product.generic_name||"",strength_text:product.strength_text||"",composition:product.composition||"",strength_value:product.strength_value===null?"":String(product.strength_value),strength_unit:product.strength_unit||"",dosage_form:product.dosage_form||"",release_type:product.release_type||"",product_variant:product.product_variant||"",verification_status:product.verification_status||"unverified",is_published:!!product.is_published});
     setEditorOpen(true);setDetailLoading(true);setError("");
     try{
       const detail=await fetchProductEditorDetails(session,product.id);
@@ -644,7 +644,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
             <label>Brand<select value={form.brand_id} onChange={e=>setField("brand_id",e.target.value)}><option value="">None / not known</option>{filteredBrands.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
           </div></div>
           <div className="product-form-section"><h4>Product identity and medicine details</h4><div className="product-form-grid">
-            <label>Composition / active ingredients<textarea value={form.composition} onChange={e=>setField("composition",e.target.value)} placeholder="Enter full composition and strengths"/></label>
+            <label>Generic name<input value={form.generic_name} onChange={e=>setField("generic_name",e.target.value)} placeholder="Generic / molecule name"/></label>\n            <label>Strength (as written)<input value={form.strength_text} onChange={e=>setField("strength_text",e.target.value)} placeholder="e.g. 500 mg + 125 mg"/></label>\n            <label>Composition / active ingredients<textarea value={form.composition} onChange={e=>setField("composition",e.target.value)} placeholder="Enter full composition and strengths"/></label>
             <label>Strength value<input value={form.strength_value} onChange={e=>setField("strength_value",e.target.value)} inputMode="decimal" placeholder="e.g. 20"/></label>
             <label>Strength unit<input value={form.strength_unit} onChange={e=>setField("strength_unit",e.target.value)} placeholder="mg, mcg, IU, %, mg/ml…"/></label>
             <label>Dosage form<input value={form.dosage_form} onChange={e=>setField("dosage_form",e.target.value)} placeholder="Tablet, capsule, syrup, injection…"/></label>
@@ -664,13 +664,158 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   </div>;
 }
 
-function ImportPage({onNotice}:{onNotice:(s:string)=>void}) {
-  return <><div className="page-intro"><p className="eyebrow">BULK DATA ENTRY</p><h2>Import your existing information</h2><p className="muted">Upload a spreadsheet and let Pharma Grid guide you through checking it before anything is published.</p></div>
-    <div className="upload-panel"><div className="upload-icon"><UploadCloud size={28}/></div><h3>Choose an Excel or CSV file</h3><p>Supported in the planned workflow: .xlsx, .xls and .csv. PDF catalogues can be added in a later step.</p><button className="primary-button" onClick={()=>onNotice("File uploads are not connected yet. We will enable them after the secure import and review process is ready.")}>Choose file <ArrowRight size={16}/></button><small>Your file will be checked first. It will not publish automatically.</small></div>
-    <div className="steps-grid">{["Upload file","Match columns","Check duplicates","Preview changes","Approve & publish"].map((s,i)=><div className="mini-step" key={s}><span>{i+1}</span><b>{s}</b></div>)}</div>
-    <div className="how-card"><b>Important</b><p>Imported or unverified data will stay private until you review and approve it. Similar company or product names will be suggested for matching, not merged automatically.</p></div>
-  </>;
+type CatalogueCsvRecord = Omit<CatalogueImportRow,"duplicate_source">;
+function parseCatalogueCsv(source:string):CatalogueCsvRecord[] {
+  const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;}
+    else if(ch==='"'){quoted=!quoted;}
+    else if(ch===","&&!quoted){row.push(cell.trim());cell="";}
+    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v))matrix.push(row);row=[];cell="";}
+    else cell+=ch;
+  }
+  row.push(cell.trim());if(row.some(v=>v))matrix.push(row);
+  if(quoted)throw new Error("The CSV contains an unfinished quoted field. Please re-save it as UTF-8 CSV.");
+  if(matrix.length<2)throw new Error("The CSV must contain a header and at least one product row.");
+  const headers=matrix[0].map(v=>v.toLowerCase().trim().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""));
+  const aliases:Record<string,string[]> = {
+    product_name:["product_name","product","name"],
+    company_name:["company_name","company","manufacturer","manufacturer_name"],
+    division_name:["division_name","division"],
+    brand_name:["brand_name","brand"],
+    generic_name:["generic_name","generic","molecule"],
+    strength:["strength","strength_text"],
+    dosage_form:["dosage_form","form","type"],
+    pack_size:["pack_size","pack_size_label","pack","pack_size_description"]
+  };
+  const indexes:Record<string,number>={};
+  Object.entries(aliases).forEach(([field,names])=>{indexes[field]=headers.findIndex(h=>names.includes(h));});
+  if(indexes.product_name<0||indexes.company_name<0)throw new Error("Required columns not found. The CSV must include product_name and company_name.");
+  return matrix.slice(1).map((values,index)=>{
+    const get=(key:string)=>{const at=indexes[key];return at>=0?String(values[at]||"").trim():"";};
+    return {row_number:index+2,product_name:get("product_name"),company_name:get("company_name"),division_name:get("division_name"),brand_name:get("brand_name"),generic_name:get("generic_name"),strength:get("strength"),dosage_form:get("dosage_form"),pack_size:get("pack_size")};
+  });
 }
+const catalogueKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"");
+async function sha256File(file:File){
+  const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
+  const [file,setFile]=useState<File|null>(null);
+  const [rows,setRows]=useState<CatalogueCsvRecord[]>([]);
+  const [preview,setPreview]=useState<any>(null);
+  const [batchId,setBatchId]=useState("");
+  const [batchStatus,setBatchStatus]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [progress,setProgress]=useState(0);
+  const [status,setStatus]=useState("");
+  const [error,setError]=useState("");
+  const [history,setHistory]=useState<any[]>([]);
+  const [historyLoading,setHistoryLoading]=useState(true);
+  const refreshHistory=async()=>{try{setHistory(await fetchCatalogueImportBatches(session)||[]);}catch(e){setError(e instanceof Error?e.message:"Could not load import history.");}finally{setHistoryLoading(false);}};
+  useEffect(()=>{refreshHistory();},[session]);
+  const analyzed=useMemo(()=>{
+    const seen=new Set<string>();let duplicate=0,invalid=0;
+    const marked=rows.map(r=>{
+      const company=catalogueKey(r.company_name),product=catalogueKey(r.product_name);
+      if(!company||!product){invalid++;return {...r,duplicate_source:false};}
+      const key=company+"|"+product;const isDuplicate=seen.has(key);if(isDuplicate)duplicate++;else seen.add(key);
+      return {...r,duplicate_source:isDuplicate};
+    });
+    const uniqueCompanies=new Set(marked.filter(r=>r.company_name.trim()).map(r=>catalogueKey(r.company_name))).size;
+    const divisions=new Set(marked.filter(r=>r.company_name.trim()&&r.division_name.trim()).map(r=>catalogueKey(r.company_name)+"|"+catalogueKey(r.division_name))).size;
+    const brands=new Set(marked.filter(r=>r.company_name.trim()&&r.brand_name.trim()).map(r=>catalogueKey(r.company_name)+"|"+catalogueKey(r.brand_name))).size;
+    return {marked,duplicate,invalid,uniqueCompanies,divisions,brands,valid:rows.length-duplicate-invalid};
+  },[rows]);
+  const selectFile=async(next?:File)=>{
+    if(!next)return;
+    setError("");setPreview(null);setBatchId("");setBatchStatus("");setProgress(0);setStatus("");
+    if(!next.name.toLowerCase().endsWith(".csv")){setFile(null);setRows([]);setError("Please upload the Pharma Grid CSV template. Excel files are not enabled in this import screen yet.");return;}
+    if(next.size>50*1024*1024){setFile(null);setRows([]);setError("This CSV is larger than the 50 MB upload limit.");return;}
+    try{const parsed=parseCatalogueCsv(await next.text());setFile(next);setRows(parsed);setStatus(parsed.length.toLocaleString()+" rows read. Review the summary before staging.");}
+    catch(e){setFile(null);setRows([]);setError(e instanceof Error?e.message:"Could not read this CSV file.");}
+  };
+  const downloadTemplate=()=>{
+    const csv="product_name,company_name,division_name,brand_name,generic_name,strength,dosage_form,pack_size\nExample 500 mg Tablet,Example Pharma Ltd,General Division,Example Brand,Example molecule,500 mg,Tablet,10 tablets";
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="pharma-grid-catalogue-template.csv";link.click();URL.revokeObjectURL(url);
+  };
+  const stageFile=async()=>{
+    if(!file||!analyzed.marked.length)return;
+    setBusy(true);setError("");setProgress(0);
+    try{
+      setStatus("Checking file fingerprint and creating a protected import batch…");
+      const hash=await sha256File(file);
+      const batch:any=await createCatalogueImportBatch(session,file.name,hash,rows.length);
+      const id=String(batch.batch_id||"");if(!id)throw new Error("The database did not return an import batch ID.");
+      setBatchId(id);setBatchStatus(batch.status||"staging");
+      if(!batch.created&&batch.status==="completed"){setStatus("This exact file was already imported. The existing batch is shown below; no duplicate import was started.");await refreshHistory();return;}
+      if(!batch.created&&["ready","importing"].includes(batch.status)){setPreview({staged_rows:batch.staged_rows,valid_rows:Math.max(0,Number(batch.staged_rows)-analyzed.invalid-analyzed.duplicate),invalid_rows:analyzed.invalid,duplicate_rows:analyzed.duplicate});setStatus("This file already has a staged batch. You can continue importing that batch.");return;}
+      const marked=analyzed.marked;
+      const chunks:CatalogueImportRow[][]=[];
+      for(let i=0;i<marked.length;i+=500)chunks.push(marked.slice(i,i+500).map(r=>({...r})));
+      setStatus("Staging "+rows.length.toLocaleString()+" rows securely. No catalogue products are being created yet.");
+      for(let i=0;i<chunks.length;i+=3){
+        await Promise.all(chunks.slice(i,i+3).map(chunk=>stageCatalogueImportRows(session,id,chunk)));
+        setProgress(Math.min(100,Math.round(Math.min(i+3,chunks.length)/chunks.length*100)));
+      }
+      const result:any=await finishCatalogueImportStaging(session,id);
+      setPreview(result);setBatchStatus("ready");
+      setStatus("File validation and staging completed. Review the counts below, then choose Start catalogue import.");
+      await refreshHistory();
+    }catch(e){setError(e instanceof Error?e.message:"The file could not be staged. You can retry the same file safely.");setStatus("Staging stopped. Re-select the same file and retry; already staged rows will not be duplicated.");}
+    finally{setBusy(false);}
+  };
+  const runImport=async()=>{
+    if(!batchId||!preview)return;
+    setBusy(true);setError("");setProgress(0);
+    try{
+      let remaining=Number(preview.valid_rows||0);let imported=0;let skipped=0;
+      setBatchStatus("importing");setStatus("Creating unpublished company, division, brand and product records in controlled batches…");
+      for(let attempt=0;attempt<200&&remaining>0;attempt++){
+        const result:any=await processCatalogueImportChunk(session,batchId,1000);
+        imported+=Number(result.inserted_this_chunk||0);skipped+=Number(result.skipped_this_chunk||0);
+        remaining=Number(result.remaining_rows||0);
+        const total=Number(preview.staged_rows||rows.length||1);
+        const finished=Number(preview.invalid_rows||0)+Number(preview.duplicate_rows||0)+imported+skipped;
+        setProgress(Math.min(100,Math.round(finished/total*100)));
+        setStatus("Imported "+imported.toLocaleString()+" products; "+remaining.toLocaleString()+" valid rows remaining. Source duplicates and invalid rows are kept out of the product master.");
+        if(result.status==="completed")break;
+      }
+      if(remaining>0)throw new Error("The import is still in progress. You can safely continue it from this same batch.");
+      setBatchStatus("completed");setProgress(100);setStatus("Import completed. "+imported.toLocaleString()+" products created; "+skipped.toLocaleString()+" already-existing product-company combinations skipped.");
+      await refreshHistory();onNotice("Catalogue import completed. All imported records remain unpublished and unverified.");
+    }catch(e){setError(e instanceof Error?e.message:"Catalogue import stopped. You can continue the same batch safely.");}
+    finally{setBusy(false);}
+  };
+  const readyToImport=!!batchId&&!!preview&&["ready","importing"].includes(batchStatus);
+  return <div className="catalogue-import-page">
+    <div className="page-intro"><p className="eyebrow">INITIAL MASTER CATALOGUE</p><h2>Bulk product catalogue import</h2><p className="muted">Upload the 8-column Pharma Grid catalogue CSV. The system checks repeated product-company pairs, stages the file, and imports in controlled batches. Nothing is published automatically.</p></div>
+    <div className="catalogue-import-card">
+      <div className="catalogue-import-head"><div><span className="catalogue-import-icon"><FileSpreadsheet size={20}/></span><div><b>Upload catalogue CSV</b><small>Required: product_name and company_name · Optional: division, brand and product details</small></div></div><button className="outline-button" onClick={downloadTemplate}>Download CSV template</button></div>
+      <label className="catalogue-file-picker"><UploadCloud size={18}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>selectFile(e.target.files?.[0])}/></label>
+      {file&&<div className="catalogue-file-meta"><b>{file.name}</b><span>{rows.length.toLocaleString()} data rows · {(file.size/1024/1024).toFixed(2)} MB</span></div>}
+      {error&&<div className="auth-error">{error}</div>}
+      {status&&<div className="catalogue-status">{status}</div>}
+      {file&&rows.length>0&&<><div className="catalogue-summary-grid">
+        <div><b>{rows.length.toLocaleString()}</b><span>Source rows</span></div><div><b>{analyzed.uniqueCompanies.toLocaleString()}</b><span>Distinct companies</span></div><div><b>{analyzed.valid.toLocaleString()}</b><span>Unique valid product rows</span></div><div><b>{analyzed.duplicate.toLocaleString()}</b><span>Repeated company-product rows</span></div><div><b>{analyzed.invalid.toLocaleString()}</b><span>Missing required fields</span></div>
+      </div>
+      <div className="catalogue-meta-line">Also detected: {analyzed.divisions.toLocaleString()} distinct company-division pairs and {analyzed.brands.toLocaleString()} company-brand pairs. Same product names under different companies remain separate.</div>
+      <div className="catalogue-preview-wrap"><b>First 8 rows preview</b><div className="csv-table-wrap"><table><thead><tr><th>Row</th><th>Product</th><th>Company</th><th>Division</th><th>Brand</th><th>Status</th></tr></thead><tbody>{analyzed.marked.slice(0,8).map(r=><tr key={r.row_number}><td>{r.row_number}</td><td>{r.product_name||"—"}</td><td>{r.company_name||"—"}</td><td>{r.division_name||"—"}</td><td>{r.brand_name||"—"}</td><td>{!r.product_name.trim()||!r.company_name.trim()?"Missing required field":r.duplicate_source?"Repeated in file":"Ready"}</td></tr>)}</tbody></table></div></div>
+      <div className="catalogue-actions"><button className="primary-button" onClick={stageFile} disabled={busy||analyzed.valid<1}><UploadCloud size={15}/>{busy&&batchStatus==="staging"?"Staging…":"Validate & stage file"}</button><button className="outline-button" onClick={()=>{setFile(null);setRows([]);setPreview(null);setBatchId("");setBatchStatus("");setStatus("");setError("");}} disabled={busy}>Clear selection</button></div></>}
+      {busy&&<div className="catalogue-progress"><div><i style={{width:progress+"%"}}/></div><span>{progress}%</span></div>}
+      {preview&&<div className="catalogue-review-panel"><h3>Import validation summary</h3><div className="catalogue-summary-grid compact"><div><b>{Number(preview.staged_rows||0).toLocaleString()}</b><span>Rows staged</span></div><div><b>{Number(preview.valid_rows||0).toLocaleString()}</b><span>Valid rows to import</span></div><div><b>{Number(preview.duplicate_rows||0).toLocaleString()}</b><span>Repeated source rows</span></div><div><b>{Number(preview.invalid_rows||0).toLocaleString()}</b><span>Invalid rows</span></div></div><p>All created records will have verification status <b>Unverified</b> and public visibility <b>Off</b>. Product strength, dosage form, generic name and pack details are only saved when supplied in the CSV.</p>
+        {readyToImport?<button className="primary-button" onClick={runImport} disabled={busy}><Package size={15}/>{batchStatus==="importing"?"Continue catalogue import":"Start catalogue import"}</button>:batchStatus==="completed"?<div className="auth-message">This batch is already completed.</div>:null}
+      </div>}
+    </div>
+    <div className="catalogue-history"><div className="section-heading"><div><h3>Recent import batches</h3><p className="muted">Each file is fingerprinted to prevent accidental repeat imports.</p></div><button className="outline-button" onClick={refreshHistory}><RefreshCw size={14}/> Refresh</button></div>
+      {historyLoading?<p className="muted">Loading import history…</p>:history.length===0?<p className="muted">No catalogue import batches yet.</p>:<div className="catalogue-history-list">{history.map(b=><div className="catalogue-history-row" key={b.id}><div><b>{b.file_name}</b><small>{new Date(b.created_at).toLocaleString()} · {Number(b.total_rows).toLocaleString()} rows · {Number(b.imported_rows).toLocaleString()} imported · {Number(b.skipped_rows).toLocaleString()} existing duplicates skipped</small></div><span className={"catalogue-batch-status "+b.status}>{b.status}</span></div>)}</div>}
+    </div>
+    <div className="how-card"><b>Import safety rules</b><p>Exact repeated product-company pairs in the source are skipped. The same product name under different companies is kept separate. Existing products are checked again in the database. Imported records remain unpublished and unverified until you edit and approve them in Product Management.</p></div>
+  </div>;
+}
+
 function TerritoryPage(){return <><div className="page-intro"><p className="eyebrow">SERVICE AREA MANAGEMENT</p><h2>Manage city-wise coverage</h2><p className="muted">Choose the cities where each distributor serves retailers. We can expand this to districts and states later.</p></div><div className="territory-layout"><div className="territory-card"><MapPin/><h3>Start with cities</h3><p>Each approved distributor can be linked to one or more cities. Different distributors can handle the same company in different cities.</p></div><div className="territory-card"><Building2/><h3>Keep location separate</h3><p>A company's registered address is not the same as a distributor's service territory. Pharma Grid will keep these separate.</p></div></div></>}
 function AnalyticsPage(){return <><div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE</p><h2>Understand what retailers need</h2><p className="muted">These insights will use real search and directory activity after launch.</p></div><div className="metric-grid"><Metric title="Total searches" value="—" note="Will use real search events" icon={<Search/>}/><Metric title="No-result searches" value="—" note="Find missing directory data" icon={<Activity/>}/><Metric title="City coverage" value="—" note="Measure service availability" icon={<MapPin/>}/><Metric title="Data freshness" value="—" note="Track last confirmation" icon={<ShieldCheck/>}/></div><div className="how-card"><b>No invented analytics</b><p>We will display actual searches, common missing results, city-wise demand and distributor data freshness—not sample numbers presented as real performance.</p></div></>}
 
