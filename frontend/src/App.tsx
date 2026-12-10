@@ -697,7 +697,7 @@ function parseCatalogueCsv(source:string):CatalogueCsvRecord[] {
     return {row_number:index+2,product_name:get("product_name"),company_name:get("company_name"),division_name:get("division_name"),brand_name:get("brand_name"),generic_name:get("generic_name"),strength:get("strength"),dosage_form:get("dosage_form"),pack_size:get("pack_size")};
   });
 }
-const catalogueKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"");
+const catalogueKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ");
 async function sha256File(file:File){
   const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
   return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -794,7 +794,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     <div className="page-intro"><p className="eyebrow">INITIAL MASTER CATALOGUE</p><h2>Bulk product catalogue import</h2><p className="muted">Upload the 8-column Pharma Grid catalogue CSV. The system checks repeated product-company pairs, stages the file, and imports in controlled batches. Nothing is published automatically.</p></div>
     <div className="catalogue-import-card">
       <div className="catalogue-import-head"><div><span className="catalogue-import-icon"><FileSpreadsheet size={20}/></span><div><b>Upload catalogue CSV</b><small>Required: product_name and company_name · Optional: division, brand and product details</small></div></div><button className="outline-button" onClick={downloadTemplate}>Download CSV template</button></div>
-      <label className="catalogue-file-picker"><UploadCloud size={18}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>selectFile(e.target.files?.[0])}/></label>
+      <label className="catalogue-file-picker"><UploadCloud size={18}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const selected=e.target.files?.[0];if(selected)selectFile(selected);e.target.value="";}}/></label>
       {file&&<div className="catalogue-file-meta"><b>{file.name}</b><span>{rows.length.toLocaleString()} data rows · {(file.size/1024/1024).toFixed(2)} MB</span></div>}
       {error&&<div className="auth-error">{error}</div>}
       {status&&<div className="catalogue-status">{status}</div>}
