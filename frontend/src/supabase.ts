@@ -85,7 +85,7 @@ export async function fetchProductEditorOptions(session:AuthSession,table:"compa
   return apiRequest(table+"?select="+fields+"&order=name.asc&limit=5000",session);
 }
 export async function fetchAdminProducts(session:AuthSession,query:string){
-  const fields="id,name,normalized_name,company_id,subsidiary_company_id,division_id,brand_id,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,is_published,verification_status";
+  const fields="id,name,normalized_name,company_id,subsidiary_company_id,division_id,brand_id,generic_name,strength_text,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,is_published,verification_status";
   const filter=query.trim()?"&name=ilike.*"+encodeURIComponent(query.trim())+"*":"";
   const order=query.trim()?"&order=name.asc":"&order=created_at.desc";
   return apiRequest("products?select="+fields+filter+order+"&limit=50",session);
