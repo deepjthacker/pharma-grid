@@ -601,7 +601,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
       const payload={
         name:form.name.trim(),normalized_name:form.name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," "),
         company_id:form.company_id||null,subsidiary_company_id:form.subsidiary_company_id||null,division_id:form.division_id||null,brand_id:form.brand_id||null,
-        composition:form.composition.trim()||null,strength_value:form.strength_value.trim()?Number(form.strength_value):null,strength_unit:form.strength_unit.trim()||null,
+        generic_name:form.generic_name.trim()||null,strength_text:form.strength_text.trim()||null,composition:form.composition.trim()||null,strength_value:form.strength_value.trim()?Number(form.strength_value):null,strength_unit:form.strength_unit.trim()||null,
         dosage_form:form.dosage_form.trim()||null,release_type:form.release_type.trim()||null,product_variant:form.product_variant.trim()||null,
         verification_status:form.verification_status,is_published:form.is_published
       };
