@@ -121,8 +121,8 @@ export async function fetchAdminProducts(session:AuthSession,query:string){
   return apiRequest("products?select="+fields+filter+order+"&limit=50",session);
 }
 const publicReadSession:AuthSession={access_token:SUPABASE_PUBLISHABLE_KEY,refresh_token:"",expires_at:Math.floor(Date.now()/1000)+86400,user:{id:"public"}};
-export type IngredientOption={id:string;name:string;normalized_name:string;chemical_form:string|null;verification_status:string};
-export type ProductIngredientRow={id?:string;ingredient_id:string;ingredient_name?:string;ingredient_status?:string;strength_value:number|null;strength_unit:string;salt_form:string;strength_basis:string;sort_order:number;verification_status:string;source_note:string};
+export type IngredientOption={id:string;name:string;normalized_name:string;chemical_form?:string|null;verification_status:string};
+export type ProductIngredientRow={id?:string;ingredient_id:string;ingredient_name?:string;ingredient_status?:string;strength_value:number|null;strength_unit:string;salt_form?:string;strength_basis?:string;sort_order:number;verification_status:string;source_note:string};
 export async function fetchIngredientMaster(session:AuthSession){
   return apiRequest("active_ingredients?select=id,name,normalized_name,chemical_form,verification_status&order=name.asc&limit=2000",session) as Promise<IngredientOption[]>;
 }
