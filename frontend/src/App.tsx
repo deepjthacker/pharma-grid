@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -894,10 +894,22 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     }catch(e){setError(e instanceof Error?e.message:"The file could not be staged. You can retry the same file safely.");setStatus("Staging stopped. Re-select the same file and retry; already staged rows will not be duplicated.");}
     finally{setBusy(false);}
   };
-  const resumeBatch=(batch:any)=>{
-    setBatchId(String(batch.id));setBatchStatus(String(batch.status||"importing"));
-    setPreview({staged_rows:Number(batch.total_rows||batch.staged_rows||0),valid_rows:1,invalid_rows:0,duplicate_rows:0});
-    setError("");setStatus("Resuming the existing batch. Previously imported rows will not be processed again.");
+  const resumeBatch=async(batch:any)=>{
+    setBusy(true);setError("");setProgress(0);
+    try{
+      const id=String(batch.id);
+      const counts=await fetchCatalogueImportRowCounts(session,id);
+      const total=Number(batch.total_rows||batch.staged_rows||0);
+      const pending=Number(counts.staged||0);
+      const importedCount=Number(counts.imported||batch.imported_rows||0);
+      const skippedCount=Number(counts.duplicate_existing||batch.skipped_rows||0);
+      const excludedCount=Number(counts.duplicate_source||0)+Number(counts.invalid||0);
+      setBatchId(id);setBatchStatus(String(batch.status||"importing"));
+      setPreview({staged_rows:total,valid_rows:pending,invalid_rows:Number(counts.invalid||0),duplicate_rows:Number(counts.duplicate_source||0),matched_rows:skippedCount});
+      setStatus("Resuming the existing batch: "+importedCount.toLocaleString()+" already imported; "+pending.toLocaleString()+" rows remain to process. Previously imported rows will not be processed again.");
+      if(excludedCount>0)setStatus("Resuming the existing batch: "+importedCount.toLocaleString()+" already imported; "+pending.toLocaleString()+" rows remain; "+excludedCount.toLocaleString()+" excluded source / invalid rows.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not refresh the existing batch counts.");}
+    finally{setBusy(false);}
   };
   const runImport=async()=>{
     if(!batchId||!preview)return;
@@ -918,7 +930,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
         const result:any=await processCatalogueImportChunk(session,batchId,safeRowsPerRequest);
         imported+=Number(result.inserted_this_chunk||0);skipped+=Number(result.skipped_this_chunk||0);
         remaining=Number(result.remaining_rows||0);chunksDone++;
-        const total=Number(preview.staged_rows||rows.length||1);
+        const total=Number(preview.valid_rows||preview.staged_rows||rows.length||1);
         setProgress(Math.min(99,Math.round((total-remaining)/total*100)));
         setStatus("This click: "+imported.toLocaleString()+" products imported; "+remaining.toLocaleString()+" rows still waiting ("+Math.min(targetRowsPerClick,chunksDone*safeRowsPerRequest).toLocaleString()+" of 5,000 rows processed).");
         if(result.status==="completed"){completed=true;break;}
