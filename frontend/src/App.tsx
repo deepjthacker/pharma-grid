@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { CatalogueCsvRecord } from "./catalogueCsvParser";
 import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchProductEditorDetails, fetchProductEditorOptions, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
@@ -664,54 +665,17 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   </div>;
 }
 
-type CatalogueCsvRecord = Omit<CatalogueImportRow,"duplicate_source">;
-function parseCatalogueCsv(source:string):CatalogueCsvRecord[] {
-  const aliases:Record<string,string[]> = {
-    product_name:["product_name","product","name"],
-    company_name:["company_name","company","manufacturer","manufacturer_name"],
-    division_name:["division_name","division"],
-    brand_name:["brand_name","brand"],
-    generic_name:["generic_name","generic","molecule"],
-    composition:["composition","ingredients","active_ingredients"],
-    release_type:["release_type","release","release_form"],
-    product_variant:["product_variant","variant"],
-    strength:["strength","strength_text"],
-    dosage_form:["dosage_form","form","type"],
-    pack_size:["pack_size","pack_size_label","pack","pack_size_description"]
-  };
-  const records:CatalogueCsvRecord[]=[];
-  let values:string[]=[];let cell="";let quoted=false;let firstRow=true;let headers:string[]=[];let rowNumber=1;
-  const pushRow=()=>{
-    values.push(cell.trim());cell="";
-    if(values.some(v=>v.trim())){
-      if(firstRow){
-        headers=values.map(v=>v.toLowerCase().trim().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""));
-        firstRow=false;
-      }else{
-        const indexes:Record<string,number>={};
-        Object.entries(aliases).forEach(([field,names])=>{indexes[field]=headers.findIndex(h=>names.includes(h));});
-        if(indexes.product_name<0||indexes.company_name<0)throw new Error("Required columns not found. The CSV must include product_name and company_name.");
-        const get=(key:string)=>{const at=indexes[key];return at>=0?String(values[at]||"").trim():"";};
-        records.push({row_number:rowNumber,product_name:get("product_name"),company_name:get("company_name"),division_name:get("division_name"),brand_name:get("brand_name"),generic_name:get("generic_name"),composition:get("composition"),release_type:get("release_type"),product_variant:get("product_variant"),strength:get("strength"),dosage_form:get("dosage_form"),pack_size:get("pack_size")});
-      }
-      rowNumber++;
-    }
-    values=[];
-  };
-  for(let i=0;i<source.length;i++){
-    const ch=source[i];
-    if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;}
-    else if(ch==='"'){quoted=!quoted;}
-    else if(ch===","&&!quoted){values.push(cell.trim());cell="";}
-    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;pushRow();}
-    else cell+=ch;
-  }
-  if(quoted)throw new Error("The CSV contains an unfinished quoted field. Please re-save it as UTF-8 CSV.");
-  if(cell.length||values.length)pushRow();
-  if(firstRow||records.length===0)throw new Error("The CSV must contain a header and at least one product row.");
-  if(headers.indexOf("product_name")<0&&!headers.some(h=>aliases.product_name.includes(h)))throw new Error("Required columns not found. The CSV must include product_name and company_name.");
-  if(headers.indexOf("company_name")<0&&!headers.some(h=>aliases.company_name.includes(h)))throw new Error("Required columns not found. The CSV must include product_name and company_name.");
-  return records;
+async function parseCatalogueCsvInWorker(file:File):Promise<CatalogueCsvRecord[]> {
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL("./catalogueCsv.worker.ts",import.meta.url),{type:"module"});
+    worker.onmessage=(event:MessageEvent<{ok:boolean;rows?:CatalogueCsvRecord[];error?:string}>)=>{
+      worker.terminate();
+      if(event.data?.ok&&event.data.rows)resolve(event.data.rows);
+      else reject(new Error(event.data?.error||"Could not read this CSV file."));
+    };
+    worker.onerror=()=>{worker.terminate();reject(new Error("The CSV parser stopped unexpectedly. Please try the file again."));};
+    worker.postMessage(file);
+  });
 }
 const catalogueKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ");
 const catalogueCompanyKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
@@ -813,7 +777,8 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     if(next.size>50*1024*1024){setFile(null);setRows([]);setError("This CSV is larger than the 50 MB upload limit.");return;}
     setBusy(true);setProgress(0);
     try{
-      const parsed=parseCatalogueCsv(await next.text());setFile(next);setRows(parsed);
+      setStatus("Reading and checking the CSV in a background worker…");
+      const parsed=await parseCatalogueCsvInWorker(next);setFile(next);setRows(parsed);
       setStatus(parsed.length.toLocaleString()+" rows read. Checking existing product matches and company records…");
       const [companyOptions]=await Promise.all([fetchProductEditorOptions(session,"companies")]);
       setKnownCompanies(companyOptions||[]);
