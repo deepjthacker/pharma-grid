@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, previewCompositionImport, importProductCompositions, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
-import type { AuthSession, CatalogueImportRow } from "./supabase";
+import type { AuthSession, CatalogueImportRow, CompositionCsvRow } from "./supabase";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ClipboardList,
   FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck, Package, Plus, Save, RefreshCw, Pencil, Trash2,
@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "applications" | "changes" | "matches" | "directory" | "products" | "imports" | "territories" | "analytics";
+type AdminPage = "home" | "applications" | "changes" | "matches" | "directory" | "products" | "composition" | "imports" | "territories" | "analytics";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean };
 
@@ -204,7 +204,22 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
   return (header?rows.slice(1):rows).map((v,i)=>({id:"csv-"+i+"-"+Date.now(),parentCompany:v[0]||"",subsidiaryCompany:v[1]||"",division:v[2]||"",brand:v[3]||"",product:v[4]||"",duplicate:false}));
 }
 
-function App() {
+
+type CompositionPreviewGroup={group_key:string;product_id:string|null;product_name:string;company_name:string;matched_product_name:string|null;matched_company_name:string|null;row_count:number;first_row:number;existing_components:number;status:"ready"|"has_existing"|"unmatched"|"ambiguous"|"invalid"|"imported";reason:string;csv_dosage_form:string|null;csv_release_type:string|null;csv_product_variant:string|null};
+function parseCompositionCsv(source:string):CompositionCsvRow[]{
+  const input=source.replace(/^\\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
+  row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("The CSV must contain a header row and at least one composition row.");
+  const headers=matrix[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
+  const aliases:Record<string,string[]>={product_id:["productid","productuuid"],product_name:["productname","product"],company_name:["companyname","company","parentcompany"],ingredient_name:["ingredientname","activeingredient","ingredient","molecule"],strength_value:["strengthvalue","strength","amount"],strength_unit:["strengthunit","unit"],salt_form:["saltform","chemicalform","salt"],strength_basis:["strengthbasis","basis"],dosage_form:["dosageform","form"],release_type:["releasetype","release"],product_variant:["productvariant","variant"],source_note:["sourcenote","source","reference"],component_order:["componentorder","order"]};
+  const indexes:Record<string,number>={};for(const [key,names] of Object.entries(aliases))indexes[key]=headers.findIndex(h=>names.includes(h));
+  for(const key of ["product_name","company_name","ingredient_name","strength_value","strength_unit"])if(indexes[key]<0)throw new Error("Missing required CSV column: "+key+". Download the template for the exact column names.");
+  const get=(cells:string[],key:string)=>indexes[key]>=0?(cells[indexes[key]]||"").trim():"";
+  return matrix.slice(1).map((cells,i)=>({product_id:get(cells,"product_id"),product_name:get(cells,"product_name"),company_name:get(cells,"company_name"),ingredient_name:get(cells,"ingredient_name"),strength_value:get(cells,"strength_value"),strength_unit:get(cells,"strength_unit"),salt_form:get(cells,"salt_form"),strength_basis:get(cells,"strength_basis")||"per unit",dosage_form:get(cells,"dosage_form"),release_type:get(cells,"release_type"),product_variant:get(cells,"product_variant"),source_note:get(cells,"source_note"),component_order:Number(get(cells,"component_order"))||i+1,row_number:i+2})).filter(r=>r.product_name||r.ingredient_name||r.strength_value);
+}
+const compositionGroupKey=(r:CompositionCsvRow)=>r.product_id.trim()?"id:"+r.product_id.trim():"name:"+r.company_name.toLowerCase().replace(/[^a-z0-9]/g,"")+":"+r.product_name.toLowerCase().replace(/[^a-z0-9]/g,"");
+function compositionChunks(rows:CompositionCsvRow[],maxRows=450){const grouped=new Map<string,CompositionCsvRow[]>();for(const row of rows){const key=compositionGroupKey(row);grouped.set(key,[...(grouped.get(key)||[]),row]);}const chunks:CompositionCsvRow[][]=[];let current:CompositionCsvRow[]=[];for(const group of grouped.values()){if(current.length&&current.length+group.length>maxRows){chunks.push(current);current=[];}current.push(...group);}if(current.length)chunks.push(current);return chunks;}
+\nfunction App() {
   const [workspace, setWorkspace] = useState<Workspace>("admin");
   const [page, setPage] = useState<AdminPage>("home");
   const [mobileOpen, setMobileOpen] = useState(false);
