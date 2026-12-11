@@ -703,8 +703,10 @@ async function sha256File(file:File){
   return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
+  type ReviewRow = CatalogueCsvRecord & { category:string; selected:boolean; related:CatalogueCsvRecord[]; reason:string };
   const [file,setFile]=useState<File|null>(null);
   const [rows,setRows]=useState<CatalogueCsvRecord[]>([]);
+  const [reviewRows,setReviewRows]=useState<ReviewRow[]>([]);
   const [preview,setPreview]=useState<any>(null);
   const [batchId,setBatchId]=useState("");
   const [batchStatus,setBatchStatus]=useState("");
@@ -714,10 +716,13 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   const [error,setError]=useState("");
   const [history,setHistory]=useState<any[]>([]);
   const [historyLoading,setHistoryLoading]=useState(true);
+  const [reviewSearch,setReviewSearch]=useState("");
+  const [reviewTab,setReviewTab]=useState("new");
+  const [showAll,setShowAll]=useState(false);
   const refreshHistory=async()=>{try{setHistory(await fetchCatalogueImportBatches(session)||[]);}catch(e){setError(e instanceof Error?e.message:"Could not load import history.");}finally{setHistoryLoading(false);}};
   useEffect(()=>{refreshHistory();},[session]);
   const analyzed=useMemo(()=>{
-    const seen=new Set<string>();let duplicate=0,invalid=0;
+    const seen=new Set<string>();const firstByBase=new Map<string,CatalogueCsvRecord>();let duplicate=0,invalid=0;
     const marked=rows.map(r=>{
       const company=catalogueKey(r.company_name),product=catalogueKey(r.product_name);
       if(!company||!product){invalid++;return {...r,duplicate_source:false};}
@@ -727,14 +732,41 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     const uniqueCompanies=new Set(marked.filter(r=>r.company_name.trim()).map(r=>catalogueKey(r.company_name))).size;
     const divisions=new Set(marked.filter(r=>r.company_name.trim()&&r.division_name.trim()).map(r=>catalogueKey(r.company_name)+"|"+catalogueKey(r.division_name))).size;
     const brands=new Set(marked.filter(r=>r.company_name.trim()&&r.brand_name.trim()).map(r=>catalogueKey(r.company_name)+"|"+catalogueKey(r.brand_name))).size;
-    return {marked,duplicate,invalid,uniqueCompanies,divisions,brands,valid:rows.length-duplicate-invalid};
+    const firstCompanyRows=new Set<string>();
+    const withCategories=marked.map(r=>{
+      if(!r.product_name.trim()||!r.company_name.trim())return {...r,category:"invalid",selected:false,related:[],reason:"Required product or company name is missing."} as ReviewRow;
+      if(r.duplicate_source)return {...r,category:"duplicate",selected:false,related:[],reason:"Same product and company already appeared earlier in this CSV."} as ReviewRow;
+      const identity=parseProductIdentity(r.product_name,{strengths:r.strength?[r.strength]:[],dosageForm:r.dosage_form||undefined});
+      const baseKey=catalogueKey(r.company_name)+"|"+identity.baseName;
+      const related=firstByBase.has(baseKey)?[firstByBase.get(baseKey)!]:[];
+      if(!firstByBase.has(baseKey))firstByBase.set(baseKey,r);
+      const isFirstCompany=!firstCompanyRows.has(catalogueKey(r.company_name));
+      firstCompanyRows.add(catalogueKey(r.company_name));
+      if(related.length){
+        const other=parseProductIdentity(related[0].product_name,{strengths:related[0].strength?[related[0].strength]:[],dosageForm:related[0].dosage_form||undefined});
+        const sameIdentity=identity.strengths.join("|")===other.strengths.join("|")&&identity.dosageForm===other.dosageForm&&identity.releaseType===other.releaseType;
+        return {...r,category:sameIdentity?"possible":"variant",selected:sameIdentity?false:true,related,reason:sameIdentity?"Similar base name and identity detected. Confirm whether this is the same product or a separate catalogue entry.":"Similar base name, but strength/form/release differs. Kept selected as a separate product variant."} as ReviewRow;
+      }
+      return {...r,category:isFirstCompany?"new_company":"new_product",selected:true,related:[],reason:isFirstCompany?"New company and product in this file. Selected automatically.":"New product under a company already listed in this file. Selected automatically."} as ReviewRow;
+    });
+    return {marked,withCategories,duplicate,invalid,uniqueCompanies,divisions,brands,valid:rows.length-duplicate-invalid};
   },[rows]);
+  useEffect(()=>{setReviewRows(analyzed.withCategories);},[analyzed.withCategories]);
+  const counts=useMemo(()=>({
+    new:reviewRows.filter(r=>r.category==="new_company"||r.category==="new_product").length,
+    possible:reviewRows.filter(r=>r.category==="possible").length,
+    variants:reviewRows.filter(r=>r.category==="variant").length,
+    duplicates:reviewRows.filter(r=>r.category==="duplicate").length,
+    invalid:reviewRows.filter(r=>r.category==="invalid").length,
+    selected:reviewRows.filter(r=>r.selected).length
+  }),[reviewRows]);
+  const updateSelected=(rowNumber:number,selected:boolean)=>setReviewRows(old=>old.map(r=>r.row_number===rowNumber?{...r,selected}:r));
   const selectFile=async(next?:File)=>{
     if(!next)return;
-    setError("");setPreview(null);setBatchId("");setBatchStatus("");setProgress(0);setStatus("");
-    if(!next.name.toLowerCase().endsWith(".csv")){setFile(null);setRows([]);setError("Please upload the Pharma Grid CSV template. Excel files are not enabled in this import screen yet.");return;}
+    setError("");setPreview(null);setBatchId("");setBatchStatus("");setProgress(0);setStatus("");setReviewRows([]);
+    if(!next.name.toLowerCase().endsWith(".csv")){setFile(null);setRows([]);setError("Please upload a CSV file. Excel files are not enabled in this import screen yet.");return;}
     if(next.size>50*1024*1024){setFile(null);setRows([]);setError("This CSV is larger than the 50 MB upload limit.");return;}
-    try{const parsed=parseCatalogueCsv(await next.text());setFile(next);setRows(parsed);setStatus(parsed.length.toLocaleString()+" rows read. Review the summary before staging.");}
+    try{const parsed=parseCatalogueCsv(await next.text());setFile(next);setRows(parsed);setStatus(parsed.length.toLocaleString()+" rows read. The review groups are being prepared.");}
     catch(e){setFile(null);setRows([]);setError(e instanceof Error?e.message:"Could not read this CSV file.");}
   };
   const downloadTemplate=()=>{
@@ -742,7 +774,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="pharma-grid-catalogue-template.csv";link.click();URL.revokeObjectURL(url);
   };
   const stageFile=async()=>{
-    if(!file||!analyzed.marked.length)return;
+    if(!file||!reviewRows.length)return;
     setBusy(true);setError("");setProgress(0);
     try{
       setStatus("Checking file fingerprint and creating a protected import batch…");
@@ -750,19 +782,19 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       const batch:any=await createCatalogueImportBatch(session,file.name,hash,rows.length);
       const id=String(batch.batch_id||"");if(!id)throw new Error("The database did not return an import batch ID.");
       setBatchId(id);setBatchStatus(batch.status||"staging");
-      if(!batch.created&&batch.status==="completed"){setStatus("This exact file was already imported. The existing batch is shown below; no duplicate import was started.");await refreshHistory();return;}
-      if(!batch.created&&["ready","importing"].includes(batch.status)){setPreview({staged_rows:batch.staged_rows,valid_rows:Math.max(0,Number(batch.staged_rows)-analyzed.invalid-analyzed.duplicate),invalid_rows:analyzed.invalid,duplicate_rows:analyzed.duplicate});setStatus("This file already has a staged batch. You can continue importing that batch.");return;}
-      const marked=analyzed.marked;
+      if(!batch.created&&batch.status==="completed"){setStatus("This exact file was already imported. No duplicate import was started.");await refreshHistory();return;}
+      if(!batch.created&&["ready","importing"].includes(batch.status)){setPreview({staged_rows:batch.staged_rows,valid_rows:Math.max(0,Number(batch.staged_rows)-counts.invalid-counts.duplicates),invalid_rows:counts.invalid,duplicate_rows:counts.duplicates});setStatus("This file already has a staged batch. Continue from the existing batch; review selections cannot be changed after staging.");return;}
+      const marked=reviewRows.map(r=>({...r,duplicate_source:!r.selected}));
       const chunks:CatalogueImportRow[][]=[];
       for(let i=0;i<marked.length;i+=500)chunks.push(marked.slice(i,i+500).map(r=>({...r})));
-      setStatus("Staging "+rows.length.toLocaleString()+" rows securely. No catalogue products are being created yet.");
+      setStatus("Staging "+rows.length.toLocaleString()+" reviewed rows. Only selected rows will be imported.");
       for(let i=0;i<chunks.length;i+=3){
         await Promise.all(chunks.slice(i,i+3).map(chunk=>stageCatalogueImportRows(session,id,chunk)));
         setProgress(Math.min(100,Math.round(Math.min(i+3,chunks.length)/chunks.length*100)));
       }
       const result:any=await finishCatalogueImportStaging(session,id);
       setPreview(result);setBatchStatus("ready");
-      setStatus("File validation and staging completed. Review the counts below, then choose Start catalogue import.");
+      setStatus("Review selections staged. Unselected rows and invalid rows will not create products.");
       await refreshHistory();
     }catch(e){setError(e instanceof Error?e.message:"The file could not be staged. You can retry the same file safely.");setStatus("Staging stopped. Re-select the same file and retry; already staged rows will not be duplicated.");}
     finally{setBusy(false);}
@@ -780,42 +812,67 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
         const total=Number(preview.staged_rows||rows.length||1);
         const finished=Number(preview.invalid_rows||0)+Number(preview.duplicate_rows||0)+imported+skipped;
         setProgress(Math.min(100,Math.round(finished/total*100)));
-        setStatus("Imported "+imported.toLocaleString()+" products; "+remaining.toLocaleString()+" valid rows remaining. Source duplicates and invalid rows are kept out of the product master.");
+        setStatus("Imported "+imported.toLocaleString()+" products; "+remaining.toLocaleString()+" selected rows remaining.");
         if(result.status==="completed")break;
       }
       if(remaining>0)throw new Error("The import is still in progress. You can safely continue it from this same batch.");
-      setBatchStatus("completed");setProgress(100);setStatus("Import completed. "+imported.toLocaleString()+" products created; "+skipped.toLocaleString()+" already-existing product-company combinations skipped.");
+      setBatchStatus("completed");setProgress(100);setStatus("Import completed. "+imported.toLocaleString()+" products created; "+skipped.toLocaleString()+" existing product-company combinations skipped.");
       await refreshHistory();onNotice("Catalogue import completed. All imported records remain unpublished and unverified.");
     }catch(e){setError(e instanceof Error?e.message:"Catalogue import stopped. You can continue the same batch safely.");}
     finally{setBusy(false);}
   };
   const readyToImport=!!batchId&&!!preview&&["ready","importing"].includes(batchStatus);
+  const tabRows=reviewRows.filter(r=>{
+    const match=!reviewSearch||[r.product_name,r.company_name,r.division_name,r.brand_name].some(v=>v.toLowerCase().includes(reviewSearch.toLowerCase()));
+    const tab=reviewTab==="new"?(r.category==="new_company"||r.category==="new_product"):reviewTab==="possible"?(r.category==="possible"||r.category==="variant"):reviewTab==="duplicates"?r.category==="duplicate":reviewTab==="invalid"?r.category==="invalid":true;
+    return match&&tab;
+  });
+  const shownRows=showAll?tabRows:tabRows.slice(0,100);
   return <div className="catalogue-import-page">
-    <div className="page-intro"><p className="eyebrow">PRODUCT MASTER · BULK UPLOAD</p><h2>Bulk upload products</h2><p className="muted">Upload your complete product catalogue in one CSV file, review the validation report, and import it in controlled batches. This is the dedicated product bulk-upload workspace for Pharma Grid.</p></div>
+    <div className="page-intro"><p className="eyebrow">PRODUCT MASTER · BULK UPLOAD</p><h2>Bulk upload products</h2><p className="muted">Upload a catalogue, review new records and possible duplicates separately, confirm which rows should be imported, then run the import. Nothing is published automatically.</p></div>
     <div className="catalogue-import-card">
       <div className="catalogue-import-head"><div><span className="catalogue-import-icon"><FileSpreadsheet size={20}/></span><div><b>Upload catalogue CSV</b><small>Required: product_name and company_name · Optional: division, brand and product details</small></div></div><button className="outline-button" onClick={downloadTemplate}>Download CSV template</button></div>
       <label className="catalogue-file-picker"><UploadCloud size={18}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const selected=e.target.files?.[0];if(selected)selectFile(selected);e.target.value="";}}/></label>
       {file&&<div className="catalogue-file-meta"><b>{file.name}</b><span>{rows.length.toLocaleString()} data rows · {(file.size/1024/1024).toFixed(2)} MB</span></div>}
       {error&&<div className="auth-error">{error}</div>}
       {status&&<div className="catalogue-status">{status}</div>}
-      {file&&rows.length>0&&<><div className="catalogue-summary-grid">
-        <div><b>{rows.length.toLocaleString()}</b><span>Source rows</span></div><div><b>{analyzed.uniqueCompanies.toLocaleString()}</b><span>Distinct companies</span></div><div><b>{analyzed.valid.toLocaleString()}</b><span>Unique valid product rows</span></div><div><b>{analyzed.duplicate.toLocaleString()}</b><span>Repeated company-product rows</span></div><div><b>{analyzed.invalid.toLocaleString()}</b><span>Missing required fields</span></div>
-      </div>
-      <div className="catalogue-meta-line">Also detected: {analyzed.divisions.toLocaleString()} distinct company-division pairs and {analyzed.brands.toLocaleString()} company-brand pairs. Same product names under different companies remain separate.</div>
-      <div className="catalogue-preview-wrap"><b>First 8 rows preview</b><div className="csv-table-wrap"><table><thead><tr><th>Row</th><th>Product</th><th>Company</th><th>Division</th><th>Brand</th><th>Status</th></tr></thead><tbody>{analyzed.marked.slice(0,8).map(r=><tr key={r.row_number}><td>{r.row_number}</td><td>{r.product_name||"—"}</td><td>{r.company_name||"—"}</td><td>{r.division_name||"—"}</td><td>{r.brand_name||"—"}</td><td>{!r.product_name.trim()||!r.company_name.trim()?"Missing required field":r.duplicate_source?"Repeated in file":"Ready"}</td></tr>)}</tbody></table></div></div>
-      <div className="catalogue-actions"><button className="primary-button" onClick={stageFile} disabled={busy||analyzed.valid<1}><UploadCloud size={15}/>{busy&&batchStatus==="staging"?"Staging…":"Validate & stage file"}</button><button className="outline-button" onClick={()=>{setFile(null);setRows([]);setPreview(null);setBatchId("");setBatchStatus("");setStatus("");setError("");}} disabled={busy}>Clear selection</button></div></>}
+      {file&&rows.length>0&&<>
+        <div className="catalogue-summary-grid">
+          <div><b>{rows.length.toLocaleString()}</b><span>Source rows</span></div><div><b>{analyzed.uniqueCompanies.toLocaleString()}</b><span>Companies in file</span></div><div><b>{counts.new.toLocaleString()}</b><span>New products / companies</span></div><div><b>{counts.possible.toLocaleString()}</b><span>Possible matches</span></div><div><b>{counts.duplicates.toLocaleString()}</b><span>Repeated rows</span></div>
+        </div>
+        <div className="catalogue-meta-line">Identity review keeps different strengths, dosage forms and release types separate. Similar names are suggestions only; they are not automatically merged. Current matching checks the uploaded file itself. Existing master-catalogue matching will be added as a separate review source before large-scale imports.</div>
+        <div className="catalogue-review-workspace">
+          <div className="catalogue-review-tabs">
+            <button className={reviewTab==="new"?"active":""} onClick={()=>{setReviewTab("new");setShowAll(false);}}>New records <b>{counts.new}</b></button>
+            <button className={reviewTab==="possible"?"active":""} onClick={()=>{setReviewTab("possible");setShowAll(false);}}>Possible matches / variants <b>{counts.possible+counts.variants}</b></button>
+            <button className={reviewTab==="duplicates"?"active":""} onClick={()=>{setReviewTab("duplicates");setShowAll(false);}}>Duplicates <b>{counts.duplicates}</b></button>
+            <button className={reviewTab==="invalid"?"active":""} onClick={()=>{setReviewTab("invalid");setShowAll(false);}}>Incomplete <b>{counts.invalid}</b></button>
+          </div>
+          <div className="catalogue-review-toolbar"><input value={reviewSearch} onChange={e=>setReviewSearch(e.target.value)} placeholder="Search product, company, division or brand…"/><span>{counts.selected.toLocaleString()} selected for import</span></div>
+          {reviewTab==="new"&&<p className="catalogue-review-note">New products and companies are selected automatically. Untick any row you do not want to import.</p>}
+          {reviewTab==="possible"&&<p className="catalogue-review-note">Possible matches are unselected until you confirm them. Similar strengths/forms are shown as separate variants and remain selected by default.</p>}
+          {reviewTab==="duplicates"&&<p className="catalogue-review-note">Repeated product-company rows are unselected by default. The first occurrence remains in the new-record group.</p>}
+          <div className="catalogue-review-list">{shownRows.map(r=><div className={"catalogue-review-row "+(r.category==="duplicate"?"is-duplicate":r.category==="possible"?"is-possible":"")} key={r.row_number}>
+            <label className="catalogue-review-check"><input type="checkbox" checked={r.selected} disabled={r.category==="invalid"||r.category==="duplicate"} onChange={e=>updateSelected(r.row_number,e.target.checked)}/></label>
+            <div className="catalogue-review-main"><b>{r.product_name||"Missing product name"}</b><span>{r.company_name||"Missing company"}{r.division_name?" · "+r.division_name:""}{r.brand_name?" · "+r.brand_name:""}</span><small>CSV row {r.row_number} · {r.reason}</small>{r.related.length>0&&<small className="catalogue-related">Similar entry: {r.related[0].product_name} ({r.related[0].strength||"strength not supplied"}). Different strength/form records remain separate.</small>}</div>
+            <span className={"catalogue-row-tag "+r.category}>{r.category==="new_company"?"New company + product":r.category==="new_product"?"New product":r.category==="possible"?"Possible match":r.category==="variant"?"Separate variant":r.category==="duplicate"?"Duplicate": "Incomplete"}</span>
+          </div>)}</div>
+          {tabRows.length>100&&!showAll&&<button className="outline-button catalogue-show-more" onClick={()=>setShowAll(true)}>Show all {tabRows.length.toLocaleString()} rows in this group</button>}
+          {showAll&&tabRows.length>100&&<button className="outline-button catalogue-show-more" onClick={()=>setShowAll(false)}>Show first 100 rows</button>}
+        </div>
+        <div className="catalogue-actions"><button className="primary-button" onClick={stageFile} disabled={busy||counts.selected<1}><UploadCloud size={15}/>{busy&&batchStatus==="staging"?"Staging…":"Stage selected rows"}</button><button className="outline-button" onClick={()=>{setFile(null);setRows([]);setReviewRows([]);setPreview(null);setBatchId("");setBatchStatus("");setStatus("");setError("");}} disabled={busy}>Clear selection</button></div>
+      </>}
       {busy&&<div className="catalogue-progress"><div><i style={{width:progress+"%"}}/></div><span>{progress}%</span></div>}
-      {preview&&<div className="catalogue-review-panel"><h3>Import validation summary</h3><div className="catalogue-summary-grid compact"><div><b>{Number(preview.staged_rows||0).toLocaleString()}</b><span>Rows staged</span></div><div><b>{Number(preview.valid_rows||0).toLocaleString()}</b><span>Valid rows to import</span></div><div><b>{Number(preview.duplicate_rows||0).toLocaleString()}</b><span>Repeated source rows</span></div><div><b>{Number(preview.invalid_rows||0).toLocaleString()}</b><span>Invalid rows</span></div></div><p>All created records will have verification status <b>Unverified</b> and public visibility <b>Off</b>. Product strength, dosage form, generic name and pack details are only saved when supplied in the CSV.</p>
+      {preview&&<div className="catalogue-review-panel"><h3>Import validation summary</h3><div className="catalogue-summary-grid compact"><div><b>{Number(preview.staged_rows||0).toLocaleString()}</b><span>Rows staged</span></div><div><b>{Number(preview.valid_rows||0).toLocaleString()}</b><span>Selected rows to import</span></div><div><b>{Number(preview.duplicate_rows||0).toLocaleString()}</b><span>Excluded / duplicate rows</span></div><div><b>{Number(preview.invalid_rows||0).toLocaleString()}</b><span>Invalid rows</span></div></div><p>Created records will have verification status <b>Unverified</b> and public visibility <b>Off</b>. Product strength, dosage form, generic name and pack details are saved only when supplied.</p>
         {readyToImport?<button className="primary-button" onClick={runImport} disabled={busy}><Package size={15}/>{batchStatus==="importing"?"Continue catalogue import":"Start catalogue import"}</button>:batchStatus==="completed"?<div className="auth-message">This batch is already completed.</div>:null}
       </div>}
     </div>
     <div className="catalogue-history"><div className="section-heading"><div><h3>Recent import batches</h3><p className="muted">Each file is fingerprinted to prevent accidental repeat imports.</p></div><button className="outline-button" onClick={refreshHistory}><RefreshCw size={14}/> Refresh</button></div>
       {historyLoading?<p className="muted">Loading import history…</p>:history.length===0?<p className="muted">No catalogue import batches yet.</p>:<div className="catalogue-history-list">{history.map(b=><div className="catalogue-history-row" key={b.id}><div><b>{b.file_name}</b><small>{new Date(b.created_at).toLocaleString()} · {Number(b.total_rows).toLocaleString()} rows · {Number(b.imported_rows).toLocaleString()} imported · {Number(b.skipped_rows).toLocaleString()} existing duplicates skipped</small></div><span className={"catalogue-batch-status "+b.status}>{b.status}</span></div>)}</div>}
     </div>
-    <div className="how-card"><b>Import safety rules</b><p>Exact repeated product-company pairs in the source are skipped. The same product name under different companies is kept separate. Existing products are checked again in the database. Imported records remain unpublished and unverified until you edit and approve them in Product Management.</p></div>
+    <div className="how-card"><b>Import safety rules</b><p>Exact repeats are excluded by default. Similar product names are reviewed separately. Different strengths, dosage forms and release types are not merged automatically. Every imported record remains private and unverified until an administrator completes product management.</p></div>
   </div>;
 }
-
 function TerritoryPage(){return <><div className="page-intro"><p className="eyebrow">SERVICE AREA MANAGEMENT</p><h2>Manage city-wise coverage</h2><p className="muted">Choose the cities where each distributor serves retailers. We can expand this to districts and states later.</p></div><div className="territory-layout"><div className="territory-card"><MapPin/><h3>Start with cities</h3><p>Each approved distributor can be linked to one or more cities. Different distributors can handle the same company in different cities.</p></div><div className="territory-card"><Building2/><h3>Keep location separate</h3><p>A company's registered address is not the same as a distributor's service territory. Pharma Grid will keep these separate.</p></div></div></>}
 function AnalyticsPage(){return <><div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE</p><h2>Understand what retailers need</h2><p className="muted">These insights will use real search and directory activity after launch.</p></div><div className="metric-grid"><Metric title="Total searches" value="—" note="Will use real search events" icon={<Search/>}/><Metric title="No-result searches" value="—" note="Find missing directory data" icon={<Activity/>}/><Metric title="City coverage" value="—" note="Measure service availability" icon={<MapPin/>}/><Metric title="Data freshness" value="—" note="Track last confirmation" icon={<ShieldCheck/>}/></div><div className="how-card"><b>No invented analytics</b><p>We will display actual searches, common missing results, city-wise demand and distributor data freshness—not sample numbers presented as real performance.</p></div></>}
 
