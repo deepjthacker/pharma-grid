@@ -195,9 +195,7 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
     if(ch==='"' && quoted && source[i+1]==='"'){cell+='"';i++;}
     else if(ch==='"'){quoted=!quoted;}
     else if(ch===","&&!quoted){row.push(cell.trim());cell="";}
-    else if((ch==="
-"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="
-")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
+    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
     else cell+=ch;
   }
   row.push(cell.trim());if(row.some(v=>v))rows.push(row);
