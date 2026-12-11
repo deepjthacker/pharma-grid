@@ -121,9 +121,27 @@ export async function fetchAdminProducts(session:AuthSession,query:string){
   return apiRequest("products?select="+fields+filter+order+"&limit=50",session);
 }
 const publicReadSession:AuthSession={access_token:SUPABASE_PUBLISHABLE_KEY,refresh_token:"",expires_at:Math.floor(Date.now()/1000)+86400,user:{id:"public"}};
+export type IngredientOption={id:string;name:string;normalized_name:string;chemical_form:string|null;verification_status:string};
+export type ProductIngredientRow={id?:string;ingredient_id:string;ingredient_name?:string;ingredient_status?:string;strength_value:number|null;strength_unit:string;salt_form:string;strength_basis:string;sort_order:number;verification_status:string;source_note:string};
+export async function fetchIngredientMaster(session:AuthSession){
+  return apiRequest("active_ingredients?select=id,name,normalized_name,chemical_form,verification_status&order=name.asc&limit=2000",session) as Promise<IngredientOption[]>;
+}
+export async function createAdminIngredient(session:AuthSession,name:string){
+  const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+  const rows=await apiRequest("active_ingredients",session,"POST",{name:name.trim(),normalized_name:normalized,verification_status:"pending_review"},"return=representation");
+  return Array.isArray(rows)?rows[0]:rows;
+}
+export async function updateAdminIngredient(session:AuthSession,id:string,payload:Record<string,unknown>){
+  return apiRequest("active_ingredients?id=eq."+encodeURIComponent(id),session,"PATCH",payload);
+}
+export async function fetchProductIngredients(session:AuthSession,productId:string){
+  return apiRequest("product_ingredients?select=id,ingredient_id,strength_value,strength_unit,salt_form,strength_basis,sort_order,verification_status,source_note,active_ingredients(name,verification_status)&product_id=eq."+encodeURIComponent(productId)+"&order=sort_order.asc",session);
+}
+export async function saveAdminProductIngredients(session:AuthSession,productId:string,ingredients:ProductIngredientRow[]){
+  return apiRequest("rpc/admin_save_product_ingredients",session,"POST",{p_product_id:productId,p_ingredients:ingredients.map((item,index)=>({ingredient_id:item.ingredient_id,strength_value:item.strength_value,strength_unit:item.strength_unit,salt_form:item.salt_form,strength_basis:item.strength_basis,sort_order:index+1,verification_status:item.verification_status,source_note:item.source_note}))});
+}
 export async function searchPublicProducts(query:string){
-  const term=encodeURIComponent(query.trim());
-  return apiRequest("products?select=id,name,composition,strength_text,dosage_form,release_type,verification_status,companies(name)&is_published=eq.true&or=(name.ilike.*"+term+"*,composition.ilike.*"+term+"*)&order=name.asc&limit=30",publicReadSession);
+  return apiRequest("rpc/search_public_products",publicReadSession,"POST",{p_query:query.trim(),p_limit:50});
 }
 export async function fetchPublicProductSubstitutes(productId:string){
   return apiRequest("rpc/find_product_substitutes",publicReadSession,"POST",{p_product_id:productId,p_limit:20});
