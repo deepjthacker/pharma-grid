@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -561,6 +561,11 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [subsidiaries,setSubsidiaries]=useState<Option[]>([]);
   const [divisions,setDivisions]=useState<Option[]>([]);
   const [brands,setBrands]=useState<Option[]>([]);
+  const [newSubsidiaryName,setNewSubsidiaryName]=useState("");
+  const [newDivisionName,setNewDivisionName]=useState("");
+  const [newBrandName,setNewBrandName]=useState("");
+  const [addingDirectory,setAddingDirectory]=useState<"subsidiary"|"division"|"brand"|null>(null);
+
   const [form,setForm]=useState(emptyForm);
   const [selectedId,setSelectedId]=useState("");
   const [search,setSearch]=useState("");
@@ -653,6 +658,28 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     }catch(e){setError(e instanceof Error?e.message:"Product could not be saved. Check the fields and try again.");}
     finally{setSaving(false);}
   };
+  const createLinkedEntry=async(kind:"subsidiary"|"division"|"brand")=>{
+    const name=(kind==="subsidiary"?newSubsidiaryName:kind==="division"?newDivisionName:newBrandName).trim();
+    if(!name){setError("Enter a name before adding this entry.");return;}
+    if(!form.company_id){setError("Select the parent company first.");return;}
+    if(kind==="subsidiary"&&subsidiaries.some(x=>x.parent_company_id===form.company_id&&x.name.trim().toLowerCase()===name.toLowerCase())){setError("This subsidiary already exists under the selected company.");return;}
+    if(kind==="division"&&divisions.some(x=>x.company_id===form.company_id&&x.name.trim().toLowerCase()===name.toLowerCase())){setError("This division already exists under the selected company.");return;}
+    if(kind==="brand"&&brands.some(x=>x.company_id===form.company_id&&x.name.trim().toLowerCase()===name.toLowerCase())){setError("This brand already exists under the selected company.");return;}
+    setAddingDirectory(kind);setError("");
+    try{
+      const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+      const payload=kind==="subsidiary"?{name,normalized_name:normalized,parent_company_id:form.company_id,is_published:false,verification_status:"pending_review"}:kind==="division"?{name,normalized_name:normalized,company_id:form.company_id,subsidiary_company_id:form.subsidiary_company_id||null,is_published:false,verification_status:"pending_review"}:{name,normalized_name:normalized,company_id:form.company_id,division_id:form.division_id||null,is_published:false,verification_status:"pending_review"};
+      const result=await createAdminDirectoryOption(session,kind==="subsidiary"?"subsidiary_companies":kind==="division"?"divisions":"brands",payload);
+      const created=Array.isArray(result)?result[0]:result;
+      if(!created?.id)throw new Error("Entry may have been saved, but its ID was not returned. Refresh the editor before trying again.");
+      const option={...created,name:created.name||name};
+      if(kind==="subsidiary"){setSubsidiaries(old=>[...old,option]);setField("subsidiary_company_id",created.id);setNewSubsidiaryName("");}
+      if(kind==="division"){setDivisions(old=>[...old,option]);setField("division_id",created.id);setNewDivisionName("");}
+      if(kind==="brand"){setBrands(old=>[...old,option]);setField("brand_id",created.id);setNewBrandName("");}
+      onNotice(kind[0].toUpperCase()+kind.slice(1)+" added as an unverified directory entry and selected for this product.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not add directory entry.");}
+    finally{setAddingDirectory(null);}
+  };
   const filteredSubsidiaries=subsidiaries.filter(x=>!form.company_id||x.parent_company_id===form.company_id);
   const filteredDivisions=divisions.filter(x=>(!form.company_id||x.company_id===form.company_id)&&(!form.subsidiary_company_id||x.subsidiary_company_id===form.subsidiary_company_id));
   const filteredBrands=brands.filter(x=>(!form.company_id||x.company_id===form.company_id)&&(!form.division_id||x.division_id===form.division_id));
@@ -679,8 +706,11 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
             <label>Product name *<input value={form.name} onChange={e=>setField("name",e.target.value)} placeholder="e.g. Atorva 20 Tablet"/></label>
             <label>Parent company<select value={form.company_id} onChange={e=>{setField("company_id",e.target.value);setField("subsidiary_company_id","");setField("division_id","");setField("brand_id","");}}><option value="">Not linked yet</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label>Subsidiary company<select value={form.subsidiary_company_id} onChange={e=>setField("subsidiary_company_id",e.target.value)}><option value="">None / not known</option>{filteredSubsidiaries.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <div className="product-inline-create"><input value={newSubsidiaryName} onChange={e=>setNewSubsidiaryName(e.target.value)} placeholder="New subsidiary name"/><button type="button" className="outline-button" disabled={!form.company_id||addingDirectory!==null} onClick={()=>createLinkedEntry("subsidiary")}>{addingDirectory==="subsidiary"?"Adding…":"+ Add subsidiary"}</button></div>
             <label>Division<select value={form.division_id} onChange={e=>setField("division_id",e.target.value)}><option value="">None / not known</option>{filteredDivisions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <div className="product-inline-create"><input value={newDivisionName} onChange={e=>setNewDivisionName(e.target.value)} placeholder="New division name"/><button type="button" className="outline-button" disabled={!form.company_id||addingDirectory!==null} onClick={()=>createLinkedEntry("division")}>{addingDirectory==="division"?"Adding…":"+ Add division"}</button></div>
             <label>Brand<select value={form.brand_id} onChange={e=>setField("brand_id",e.target.value)}><option value="">None / not known</option>{filteredBrands.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <div className="product-inline-create"><input value={newBrandName} onChange={e=>setNewBrandName(e.target.value)} placeholder="New brand name"/><button type="button" className="outline-button" disabled={!form.company_id||addingDirectory!==null} onClick={()=>createLinkedEntry("brand")}>{addingDirectory==="brand"?"Adding…":"+ Add brand"}</button></div>
           </div></div>
           <div className="product-form-section"><h4>Medicine composition</h4>
             <label className="wide-field">Composition / active ingredients<textarea value={form.composition} onChange={e=>setField("composition",e.target.value)} placeholder="e.g. Aspirin 75 mg + Rosuvastatin 10 mg + Clopidogrel 75 mg" rows={3}/></label>
