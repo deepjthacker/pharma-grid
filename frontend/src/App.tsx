@@ -592,7 +592,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const applyBulkStatus=async()=>{
     if(!selectedIds.length)return;
     setSaving(true);setError("");
-    try{await bulkUpdateAdminProducts(session,selectedIds,{verification_status:bulkStatus,is_published:bulkStatus==="verified"});setSelectedIds([]);await loadProducts(search,pageNumber);onNotice("Updated "+selectedIds.length+" product records.");}
+    try{await bulkUpdateAdminProducts(session,selectedIds,{verification_status:bulkStatus});setSelectedIds([]);await loadProducts(search,pageNumber);onNotice("Updated "+selectedIds.length+" product records.");}
     catch(e){setError(e instanceof Error?e.message:"Bulk verification update failed.");}
     finally{setSaving(false);}
   };
@@ -663,7 +663,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
       <label>Verification<select value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPageNumber(0);}}><option value="">All statuses</option><option value="unverified">Unverified</option><option value="pending">Pending</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
       <label>Missing information<select value={missingFilter} onChange={e=>setMissingFilter(e.target.value)}><option value="">All records</option><option value="composition">Missing composition</option><option value="strength">Missing strength</option><option value="dosage_form">Missing dosage form</option><option value="company">Missing company</option><option value="generic_name">Missing generic name</option></select></label>
       <label>Company<select value={companyFilter} onChange={e=>setCompanyFilter(e.target.value)}><option value="">All companies</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-      <button className="outline-button" onClick={()=>{setStatusFilter("");setMissingFilter("");setCompanyFilter("");setSearch("");loadProducts("",0);}}>Clear filters</button>
+      <button className="primary-button" onClick={()=>loadProducts(search,0)}>Apply filters</button><button className="outline-button" onClick={()=>{setStatusFilter("");setMissingFilter("");setCompanyFilter("");setSearch("");}}>Clear filters</button>
     </div>
     {selectedIds.length>0&&<div className="product-bulk-bar"><b>{selectedIds.length} selected</b><label>Set verification<select value={bulkStatus} onChange={e=>setBulkStatus(e.target.value)}><option value="verified">Verified + publish</option><option value="unverified">Unverified + unpublish</option><option value="pending_review">Pending review + unpublish</option><option value="rejected">Rejected + unpublish</option></select></label><button className="primary-button" disabled={saving} onClick={applyBulkStatus}>{saving?"Updating…":"Apply status"}</button><label>Bulk field<select value={bulkField} onChange={e=>setBulkField(e.target.value)}><option value="dosage_form">Dosage form</option><option value="release_type">Release type</option><option value="generic_name">Generic name</option><option value="composition">Composition</option><option value="strength_text">Strength text</option></select></label><input value={bulkValue} onChange={e=>setBulkValue(e.target.value)} placeholder="Enter shared value"/><button className="outline-button" disabled={saving||!bulkValue.trim()} onClick={applyBulkField}>Apply field</button></div>}
     {error&&<div className="auth-error">{error}</div>}
