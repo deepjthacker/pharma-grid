@@ -14,3 +14,7 @@ test("release type difference prevents merging",()=>{const r=compareProducts(p("
 test("dosage form difference prevents merging",()=>{assert.equal(compareProducts(p("s","Atorva 20mg Tablet"),p("c","Atorva 20mg Capsule")).level,"distinct_product");});
 test("same name under different companies is not linked",()=>{assert.equal(compareProducts(p("s","Vitamin C 500mg Tablet"),{...p("c","Vitamin C 500mg Tablet"),companyId:"company-b"}).level,"no_match");});
 test("missing company context blocks matching",()=>{assert.equal(compareProducts({id:"s",name:"Atorva 20 Tablet"},p("c","Atorva 20 Tablet")).level,"insufficient_context");});
+
+test("Michelle SR 100 mg and 200 mg are distinct strengths",()=>{const r=compareProducts(p("s","Michelle SR 100 mg Tablet"),p("c","Michelle SR 200 mg Tablet"));assert.equal(r.level,"distinct_product");assert.match(r.reason,/Different strength/);});
+test("Ladygest SR 200 and 300 are distinct even when unit is omitted",()=>{const a=parseProductIdentity("Ladygest 200 Sr Tab"),b=parseProductIdentity("Ladygest 300 Sr Tab");assert.notDeepEqual(a.strengths,b.strengths);const r=compareProducts(p("s","Ladygest 200 Sr Tab"),p("c","Ladygest 300 Sr Tab"));assert.equal(r.level,"distinct_product");});
+test("25 mg and 50 mg products are never possible matches",()=>{const r=compareProducts(p("s","Medicine 25 mg Tablet"),p("c","Medicine 50 mg Tablet"));assert.equal(r.level,"distinct_product");assert.match(r.reason,/Different strength/);});
