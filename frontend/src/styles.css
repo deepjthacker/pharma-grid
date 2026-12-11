@@ -351,3 +351,12 @@ body{zoom:1.08}
  .catalogue-compare-side{padding:10px}
  .catalogue-compare-side>b{font-size:11px}
 }
+
+/* Compact composition-first product editor */
+.product-form-section>label.wide-field{display:grid;gap:6px;color:#506b7e;font-size:10px;font-weight:700}
+.product-form-section>label.wide-field textarea{width:100%;box-sizing:border-box;min-height:76px;resize:vertical;border:1px solid #dce6ed;border-radius:8px;padding:10px 12px;background:#fff;color:#29485d;font:500 11px "DM Sans",sans-serif;outline:none}
+.product-form-section>label.wide-field textarea:focus{border-color:#25969e;box-shadow:0 0 0 2px #25969e18}
+.product-advanced-details{margin-top:12px;border:1px solid #e4ebef;border-radius:8px;padding:10px 12px;background:#fbfcfd}
+.product-advanced-details summary{cursor:pointer;color:#3e6176;font-size:10px;font-weight:700}
+.product-advanced-details .product-form-grid{margin-top:12px}
+.alias-existing small{display:block;margin-top:3px;color:#8193a1;font-size:8px;font-weight:500}
