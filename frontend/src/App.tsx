@@ -666,19 +666,6 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
 
 type CatalogueCsvRecord = Omit<CatalogueImportRow,"duplicate_source">;
 function parseCatalogueCsv(source:string):CatalogueCsvRecord[] {
-  const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<source.length;i++){
-    const ch=source[i];
-    if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;}
-    else if(ch==='"'){quoted=!quoted;}
-    else if(ch===","&&!quoted){row.push(cell.trim());cell="";}
-    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v))matrix.push(row);row=[];cell="";}
-    else cell+=ch;
-  }
-  row.push(cell.trim());if(row.some(v=>v))matrix.push(row);
-  if(quoted)throw new Error("The CSV contains an unfinished quoted field. Please re-save it as UTF-8 CSV.");
-  if(matrix.length<2)throw new Error("The CSV must contain a header and at least one product row.");
-  const headers=matrix[0].map(v=>v.toLowerCase().trim().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""));
   const aliases:Record<string,string[]> = {
     product_name:["product_name","product","name"],
     company_name:["company_name","company","manufacturer","manufacturer_name"],
@@ -692,13 +679,39 @@ function parseCatalogueCsv(source:string):CatalogueCsvRecord[] {
     dosage_form:["dosage_form","form","type"],
     pack_size:["pack_size","pack_size_label","pack","pack_size_description"]
   };
-  const indexes:Record<string,number>={};
-  Object.entries(aliases).forEach(([field,names])=>{indexes[field]=headers.findIndex(h=>names.includes(h));});
-  if(indexes.product_name<0||indexes.company_name<0)throw new Error("Required columns not found. The CSV must include product_name and company_name.");
-  return matrix.slice(1).map((values,index)=>{
-    const get=(key:string)=>{const at=indexes[key];return at>=0?String(values[at]||"").trim():"";};
-    return {row_number:index+2,product_name:get("product_name"),company_name:get("company_name"),division_name:get("division_name"),brand_name:get("brand_name"),generic_name:get("generic_name"),composition:get("composition"),release_type:get("release_type"),product_variant:get("product_variant"),strength:get("strength"),dosage_form:get("dosage_form"),pack_size:get("pack_size")};
-  });
+  const records:CatalogueCsvRecord[]=[];
+  let values:string[]=[];let cell="";let quoted=false;let firstRow=true;let headers:string[]=[];let rowNumber=1;
+  const pushRow=()=>{
+    values.push(cell.trim());cell="";
+    if(values.some(v=>v.trim())){
+      if(firstRow){
+        headers=values.map(v=>v.toLowerCase().trim().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""));
+        firstRow=false;
+      }else{
+        const indexes:Record<string,number>={};
+        Object.entries(aliases).forEach(([field,names])=>{indexes[field]=headers.findIndex(h=>names.includes(h));});
+        if(indexes.product_name<0||indexes.company_name<0)throw new Error("Required columns not found. The CSV must include product_name and company_name.");
+        const get=(key:string)=>{const at=indexes[key];return at>=0?String(values[at]||"").trim():"";};
+        records.push({row_number:rowNumber,product_name:get("product_name"),company_name:get("company_name"),division_name:get("division_name"),brand_name:get("brand_name"),generic_name:get("generic_name"),composition:get("composition"),release_type:get("release_type"),product_variant:get("product_variant"),strength:get("strength"),dosage_form:get("dosage_form"),pack_size:get("pack_size")});
+      }
+      rowNumber++;
+    }
+    values=[];
+  };
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;}
+    else if(ch==='"'){quoted=!quoted;}
+    else if(ch===","&&!quoted){values.push(cell.trim());cell="";}
+    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;pushRow();}
+    else cell+=ch;
+  }
+  if(quoted)throw new Error("The CSV contains an unfinished quoted field. Please re-save it as UTF-8 CSV.");
+  if(cell.length||values.length)pushRow();
+  if(firstRow||records.length===0)throw new Error("The CSV must contain a header and at least one product row.");
+  if(headers.indexOf("product_name")<0&&!headers.some(h=>aliases.product_name.includes(h)))throw new Error("Required columns not found. The CSV must include product_name and company_name.");
+  if(headers.indexOf("company_name")<0&&!headers.some(h=>aliases.company_name.includes(h)))throw new Error("Required columns not found. The CSV must include product_name and company_name.");
+  return records;
 }
 const catalogueKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ");
 const catalogueCompanyKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
@@ -727,6 +740,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   const [visibleCount,setVisibleCount]=useState(100);
   const refreshHistory=async()=>{try{setHistory(await fetchCatalogueImportBatches(session)||[]);}catch(e){setError(e instanceof Error?e.message:"Could not load import history.");}finally{setHistoryLoading(false);}};
   useEffect(()=>{refreshHistory();},[session]);
+  const knownCompaniesByKey=useMemo(()=>new Map((knownCompanies||[]).map((x:any)=>[catalogueCompanyKey(x.name),x])),[knownCompanies]);
   const analyzed=useMemo(()=>{
     const seen=new Set<string>();const firstByBase=new Map<string,CatalogueCsvRecord>();let duplicate=0,invalid=0;
     const marked=rows.map(r=>{
@@ -735,7 +749,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       const key=[catalogueCompanyKey(r.company_name),product,r.generic_name,r.composition,r.strength,r.dosage_form,r.release_type,r.product_variant,r.pack_size].map(catalogueKey).join("|");const isDuplicate=seen.has(key);if(isDuplicate)duplicate++;else seen.add(key);
       return {...r,duplicate_source:isDuplicate};
     });
-    const uniqueCompanies=new Set(marked.filter(r=>r.company_name.trim()).map(r=>catalogueKey(r.company_name))).size;
+    const uniqueCompanies=new Set(marked.filter(r=>r.company_name.trim()).map(r=>catalogueCompanyKey(r.company_name))).size;
     const divisions=new Set(marked.filter(r=>r.company_name.trim()&&r.division_name.trim()).map(r=>catalogueKey(r.company_name)+"|"+catalogueKey(r.division_name))).size;
     const brands=new Set(marked.filter(r=>r.company_name.trim()&&r.brand_name.trim()).map(r=>catalogueKey(r.company_name)+"|"+catalogueKey(r.brand_name))).size;
     const firstCompanyRows=new Set<string>();
@@ -749,7 +763,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       const matchRecord=existingMatches[String(r.row_number)]||{};
       const candidates=matchRecord.candidates||[];
       const companyCandidates=matchRecord.company_candidates||[];
-      const exactCompany=knownCompanies.find(x=>catalogueCompanyKey(x.name)===catalogueCompanyKey(r.company_name));
+      const exactCompany=knownCompaniesByKey.get(catalogueCompanyKey(r.company_name));
       const isKnownCompany=!!exactCompany;
       const isFirstCompany=!isKnownCompany&&!firstCompanyRows.has(catalogueCompanyKey(r.company_name));
       firstCompanyRows.add(catalogueCompanyKey(r.company_name));
@@ -803,13 +817,25 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       setStatus(parsed.length.toLocaleString()+" rows read. Checking existing product matches and company records…");
       const [companyOptions]=await Promise.all([fetchProductEditorOptions(session,"companies")]);
       setKnownCompanies(companyOptions||[]);
-      const unique=parsed.filter((r,i)=>parsed.findIndex(x=>[catalogueCompanyKey(x.company_name),x.product_name,x.generic_name,x.composition,x.strength,x.dosage_form,x.release_type,x.product_variant,x.pack_size].map(catalogueKey).join("|")===[catalogueCompanyKey(r.company_name),r.product_name,r.generic_name,r.composition,r.strength,r.dosage_form,r.release_type,r.product_variant,r.pack_size].map(catalogueKey).join("|"))===i&&r.company_name.trim()&&r.product_name.trim());
+      const uniqueMap=new Map<string,CatalogueCsvRecord>();
+      for(const r of parsed){
+        if(!r.company_name.trim()||!r.product_name.trim())continue;
+        const key=[catalogueCompanyKey(r.company_name),r.product_name,r.generic_name,r.composition,r.strength,r.dosage_form,r.release_type,r.product_variant,r.pack_size].map(catalogueKey).join("|");
+        if(!uniqueMap.has(key))uniqueMap.set(key,r);
+      }
+      const unique=[...uniqueMap.values()];
       const matchMap:Record<string,any>={};const chunks:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string;composition:string;release_type:string;product_variant:string;pack_size:string}[][]=[];
-      for(let i=0;i<unique.length;i+=500)chunks.push(unique.slice(i,i+500).map(r=>({row_number:r.row_number,product_name:r.product_name,company_name:r.company_name,strength:r.strength,dosage_form:r.dosage_form,generic_name:r.generic_name,composition:r.composition,release_type:r.release_type,product_variant:r.product_variant,pack_size:r.pack_size})));
-      for(let i=0;i<chunks.length;i+=3){
-        const results=await Promise.all(chunks.slice(i,i+3).map(chunk=>findCatalogueProductMatches(session,chunk)));
-        results.flat().forEach((item:any)=>{if(item?.row_number&&((Array.isArray(item.candidates)&&item.candidates.length)||(Array.isArray(item.company_candidates)&&item.company_candidates.length)))matchMap[String(item.row_number)]=item;});
-        setProgress(Math.min(100,Math.round(Math.min(i+3,chunks.length)/Math.max(1,chunks.length)*100)));
+      if((companyOptions||[]).length){
+        for(let i=0;i<unique.length;i+=500)chunks.push(unique.slice(i,i+500).map(r=>({row_number:r.row_number,product_name:r.product_name,company_name:r.company_name,strength:r.strength,dosage_form:r.dosage_form,generic_name:r.generic_name,composition:r.composition,release_type:r.release_type,product_variant:r.product_variant,pack_size:r.pack_size})));
+        for(let i=0;i<chunks.length;i+=3){
+          const results=await Promise.all(chunks.slice(i,i+3).map(chunk=>findCatalogueProductMatches(session,chunk)));
+          results.flat().forEach((item:any)=>{if(item?.row_number&&((Array.isArray(item.candidates)&&item.candidates.length)||(Array.isArray(item.company_candidates)&&item.company_candidates.length)))matchMap[String(item.row_number)]=item;});
+          setProgress(Math.min(100,Math.round(Math.min(i+3,chunks.length)/Math.max(1,chunks.length)*100)));
+          setStatus("Checking existing catalogue records: "+Math.min(unique.length,(i+3)*500).toLocaleString()+" of "+unique.length.toLocaleString()+" unique rows…");
+        }
+      }else{
+        setProgress(100);
+        setStatus("No existing company records found. Skipping unnecessary product-match requests for this first catalogue upload.");
       }
       setExistingMatches(matchMap);
       setStatus(parsed.length.toLocaleString()+" rows reviewed. "+Object.keys(matchMap).length.toLocaleString()+" rows have possible matches in the existing product master.");}
