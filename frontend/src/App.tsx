@@ -561,7 +561,15 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [subsidiaries,setSubsidiaries]=useState<Option[]>([]);
   const [divisions,setDivisions]=useState<Option[]>([]);
   const [brands,setBrands]=useState<Option[]>([]);
-  const [ingredientOptions,setIngredientOptions]=useState<any[]>([]);\n  const [ingredientRows,setIngredientRows]=useState<any[]>([]);\n  const [ingredientsLoaded,setIngredientsLoaded]=useState(true);\n  const [selectedIngredientId,setSelectedIngredientId]=useState("");\n  const [newIngredientName,setNewIngredientName]=useState("");\n  const [componentStrength,setComponentStrength]=useState("");\n  const [componentUnit,setComponentUnit]=useState("mg");\n  const [componentSalt,setComponentSalt]=useState("");\n  const [componentBasis,setComponentBasis]=useState("per unit");
+  const [ingredientOptions,setIngredientOptions]=useState<any[]>([]);
+  const [ingredientRows,setIngredientRows]=useState<any[]>([]);
+  const [ingredientsLoaded,setIngredientsLoaded]=useState(true);
+  const [selectedIngredientId,setSelectedIngredientId]=useState("");
+  const [newIngredientName,setNewIngredientName]=useState("");
+  const [componentStrength,setComponentStrength]=useState("");
+  const [componentUnit,setComponentUnit]=useState("mg");
+  const [componentSalt,setComponentSalt]=useState("");
+  const [componentBasis,setComponentBasis]=useState("per unit");
   const [newSubsidiaryName,setNewSubsidiaryName]=useState("");
   const [newDivisionName,setNewDivisionName]=useState("");
   const [newBrandName,setNewBrandName]=useState("");
@@ -666,7 +674,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   };
   const addIngredientMaster=async()=>{
     const name=newIngredientName.trim();if(!name){setError("Enter an active ingredient name first.");return;}
-    const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+    const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     const existing=ingredientOptions.find((x:any)=>x.normalized_name===normalized);
     if(existing){setSelectedIngredientId(existing.id);setError("This ingredient already exists in the master list. It has been selected.");return;}
     setAddingDirectory("brand");setError("");
@@ -690,7 +698,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     if(kind==="brand"&&brands.some(x=>x.company_id===form.company_id&&x.name.trim().toLowerCase()===name.toLowerCase())){setError("This brand already exists under the selected company.");return;}
     setAddingDirectory(kind);setError("");
     try{
-      const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+      const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
       const payload=kind==="subsidiary"?{name,normalized_name:normalized,parent_company_id:form.company_id,is_published:false,verification_status:"pending_review"}:kind==="division"?{name,normalized_name:normalized,company_id:form.company_id,subsidiary_company_id:form.subsidiary_company_id||null,is_published:false,verification_status:"pending_review"}:{name,normalized_name:normalized,company_id:form.company_id,division_id:form.division_id||null,is_published:false,verification_status:"pending_review"};
       const result=await createAdminDirectoryOption(session,kind==="subsidiary"?"subsidiary_companies":kind==="division"?"divisions":"brands",payload);
       const created=Array.isArray(result)?result[0]:result;
