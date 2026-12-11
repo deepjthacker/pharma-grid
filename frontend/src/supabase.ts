@@ -144,3 +144,12 @@ export async function processCatalogueImportChunk(session:AuthSession,batchId:st
 export async function fetchCatalogueImportBatches(session:AuthSession){
   return apiRequest("admin_catalogue_import_batches?select=id,file_name,total_rows,staged_rows,imported_rows,skipped_rows,status,created_at,completed_at&order=created_at.desc&limit=10",session);
 }
+
+export type CatalogueProductMatchCandidate = {
+  product_id:string; product_name:string; company_id:string|null; company_name:string;
+  strength_text:string|null; dosage_form:string|null; composition:string|null; release_type:string|null;
+  product_score:number; company_score:number; confidence:number; reason:string;
+};
+export async function findCatalogueProductMatches(session:AuthSession,rows:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string}[]){
+  return apiRequest("rpc/admin_find_catalogue_product_matches",session,"POST",{p_rows:rows});
+}
