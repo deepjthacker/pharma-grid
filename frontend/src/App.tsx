@@ -183,6 +183,7 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
   { id: "products", label: "Product management", icon: Package },
+  { id: "composition", label: "Bulk composition upload", icon: FileSpreadsheet },
   { id: "imports", label: "Bulk upload products", icon: UploadCloud },
   { id: "territories", label: "Cities & coverage", icon: MapPin },
   { id: "analytics", label: "Usage insights", icon: Activity }
@@ -207,8 +208,8 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
 
 type CompositionPreviewGroup={group_key:string;product_id:string|null;product_name:string;company_name:string;matched_product_name:string|null;matched_company_name:string|null;row_count:number;first_row:number;existing_components:number;status:"ready"|"has_existing"|"unmatched"|"ambiguous"|"invalid"|"imported";reason:string;csv_dosage_form:string|null;csv_release_type:string|null;csv_product_variant:string|null};
 function parseCompositionCsv(source:string):CompositionCsvRow[]{
-  const input=source.replace(/^\\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
+  const input=source.replace(/^\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("The CSV must contain a header row and at least one composition row.");
   const headers=matrix[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const aliases:Record<string,string[]>={product_id:["productid","productuuid"],product_name:["productname","product"],company_name:["companyname","company","parentcompany"],ingredient_name:["ingredientname","activeingredient","ingredient","molecule"],strength_value:["strengthvalue","strength","amount"],strength_unit:["strengthunit","unit"],salt_form:["saltform","chemicalform","salt"],strength_basis:["strengthbasis","basis"],dosage_form:["dosageform","form"],release_type:["releasetype","release"],product_variant:["productvariant","variant"],source_note:["sourcenote","source","reference"],component_order:["componentorder","order"]};
@@ -219,7 +220,8 @@ function parseCompositionCsv(source:string):CompositionCsvRow[]{
 }
 const compositionGroupKey=(r:CompositionCsvRow)=>r.product_id.trim()?"id:"+r.product_id.trim():"name:"+r.company_name.toLowerCase().replace(/[^a-z0-9]/g,"")+":"+r.product_name.toLowerCase().replace(/[^a-z0-9]/g,"");
 function compositionChunks(rows:CompositionCsvRow[],maxRows=450){const grouped=new Map<string,CompositionCsvRow[]>();for(const row of rows){const key=compositionGroupKey(row);grouped.set(key,[...(grouped.get(key)||[]),row]);}const chunks:CompositionCsvRow[][]=[];let current:CompositionCsvRow[]=[];for(const group of grouped.values()){if(current.length&&current.length+group.length>maxRows){chunks.push(current);current=[];}current.push(...group);}if(current.length)chunks.push(current);return chunks;}
-\nfunction App() {
+\n
+function App() {
   const [workspace, setWorkspace] = useState<Workspace>("admin");
   const [page, setPage] = useState<AdminPage>("home");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -282,7 +284,8 @@ function compositionChunks(rows:CompositionCsvRow[],maxRows=450){const grouped=n
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
-              {page === "products" && <ProductManagementPage session={session!} onNotice={showNotice}/>} 
+              {page === "products" && <ProductManagementPage session={session!} onNotice={showNotice}/>}
+              {page === "composition" && <CompositionImportPage session={session!} onNotice={showNotice}/>}
               {page === "imports" && <ImportPage session={session!} onNotice={showNotice}/>}
               {page === "territories" && <TerritoryPage/>}
               {page === "analytics" && <AnalyticsPage/>}
