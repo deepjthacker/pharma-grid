@@ -677,7 +677,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
       const productId=selectedId||saved.id;
       if(!productId)throw new Error("The product was saved but its record ID was not returned. Reload the product list before editing packs.");
       for(const item of ingredientRows){const master=ingredientOptions.find((x:any)=>x.id===item.ingredient_id);if(master&&master.verification_status!==item.ingredient_status){await updateAdminIngredient(session,item.ingredient_id,{verification_status:item.ingredient_status,updated_at:new Date().toISOString()});master.verification_status=item.ingredient_status;}}
-      await saveAdminProductIngredients(session,productId,ingredientRows.map((item:any,index:number)=>({ingredient_id:item.ingredient_id,strength_value:Number(String(item.strength_text||"").match(/^\\d+(?:\\.\\d+)?/)?.[0]||0),strength_unit:String(item.strength_text||"").replace(/^\\d+(?:\\.\\d+)?\\s*/,""),salt_form:item.salt_form,strength_basis:item.strength_basis,sort_order:index+1,verification_status:item.verification_status,source_note:item.source_note||""})));
+      await saveAdminProductIngredients(session,productId,ingredientRows.map((item:any,index:number)=>({ingredient_id:item.ingredient_id,strength_value:Number(String(item.strength_text||"").match(/^\d+(?:\.\d+)?/)?.[0]||0),strength_unit:String(item.strength_text||"").replace(/^\d+(?:\.\d+)?\s*/,""),salt_form:item.salt_form,strength_basis:item.strength_basis,sort_order:index+1,verification_status:item.verification_status,source_note:item.source_note||""})));
       await saveProductIdentityNotes(session,productId,form.identity_notes,form.verification_status);
       for(const p of packs){
         if(!p.pack_description.trim())continue;
