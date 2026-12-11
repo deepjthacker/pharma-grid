@@ -208,8 +208,8 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
 
 type CompositionMasterCsvRow={ingredient_master_entry:string;strength:string;row_number:number};
 function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
-  const input=source.replace(/^\\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
+  const input=source.replace(/^\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("The CSV must contain a header row and at least one ingredient.");
   const headers=matrix[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const nameIndex=headers.findIndex(h=>["ingredientmasterentry","ingredientmaster","ingredientname"].includes(h));
@@ -219,8 +219,8 @@ function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
   const seen=new Set<string>();
   for(const r of parsed){
     if(!r.ingredient_master_entry)throw new Error("Row "+r.row_number+": ingredient_master_entry is blank.");
-    if(!r.strength||!/^\\d+(?:\\.\\d+)?\\s*[^\\s,]+(?:\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*[^\\s,]+)?$/i.test(r.strength))throw new Error("Row "+r.row_number+": enter strength with its unit together, e.g. 500 mg, 125 mg/5ml or 50 mg/ml.");
-    const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+    if(!r.strength||!/^\d+(?:\.\d+)?\s*[^\s,]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[^\s,]+)?$/i.test(r.strength))throw new Error("Row "+r.row_number+": enter strength with its unit together, e.g. 500 mg, 125 mg/5ml or 50 mg/ml.");
+    const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     if(seen.has(key))throw new Error("Duplicate ingredient master entry in the CSV: "+r.ingredient_master_entry+" (row "+r.row_number+").");
     seen.add(key);
   }
@@ -706,12 +706,12 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const applyIngredientMasterSelection=(id:string)=>{
     setSelectedIngredientId(id);
     const selected=ingredientOptions.find((x:any)=>x.id===id);if(!selected)return;
-    const match=String(selected.name||"").match(/(?:^|\\s)(\\d+(?:\\.\\d+)?\\s*[^\\s]+(?:\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*[^\\s]+)?)\\s*$/i);
-    setComponentStrength(match?match[1].replace(/\\s+/g," ").trim():"");
+    const match=String(selected.name||"").match(/(?:^|\s)(\d+(?:\.\d+)?\s*[^\s]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[^\s]+)?)\s*$/i);
+    setComponentStrength(match?match[1].replace(/\s+/g," ").trim():"");
   };
   const addIngredientComponent=()=>{
     const selected=ingredientOptions.find((x:any)=>x.id===selectedIngredientId);if(!selected){setError("Select an ingredient from the master list.");return;}
-    if(!componentStrength.trim()||!/^\\d+(?:\\.\\d+)?\\s*[^\\s,]+(?:\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*[^\\s,]+)?$/i.test(componentStrength.trim())){setError("Enter the exact strength with its unit, e.g. 500 mg or 125 mg/5ml.");return;}
+    if(!componentStrength.trim()||!/^\d+(?:\.\d+)?\s*[^\s,]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[^\s,]+)?$/i.test(componentStrength.trim())){setError("Enter the exact strength with its unit, e.g. 500 mg or 125 mg/5ml.");return;}
     if(ingredientRows.some((x:any)=>x.ingredient_id===selected.id)){setError("This ingredient is already listed for this product.");return;}
     setIngredientRows(old=>[...old,{ingredient_id:selected.id,ingredient_name:selected.name,ingredient_status:selected.verification_status,strength_text:componentStrength.trim(),salt_form:"",strength_basis:"per unit",verification_status:"pending_review",source_note:""}]);
     setComponentStrength("");setError("");
