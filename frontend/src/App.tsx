@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -548,6 +548,15 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   type Pack={id?:string;pack_description:string;normalized_pack:string;pack_quantity:string;pack_unit:string;verification_status:string};
   const emptyForm=()=>({name:"",company_id:"",subsidiary_company_id:"",division_id:"",brand_id:"",generic_name:"",strength_text:"",composition:"",strength_value:"",strength_unit:"",dosage_form:"",release_type:"",product_variant:"",verification_status:"unverified",is_published:false,identity_notes:""});
   const [products,setProducts]=useState<ProductRow[]>([]);
+  const [totalProducts,setTotalProducts]=useState(0);
+  const [pageNumber,setPageNumber]=useState(0);
+  const [statusFilter,setStatusFilter]=useState("");
+  const [missingFilter,setMissingFilter]=useState("");
+  const [companyFilter,setCompanyFilter]=useState("");
+  const [selectedIds,setSelectedIds]=useState<string[]>([]);
+  const [bulkField,setBulkField]=useState("dosage_form");
+  const [bulkValue,setBulkValue]=useState("");
+  const [bulkStatus,setBulkStatus]=useState("verified");
   const [companies,setCompanies]=useState<Option[]>([]);
   const [subsidiaries,setSubsidiaries]=useState<Option[]>([]);
   const [divisions,setDivisions]=useState<Option[]>([]);
@@ -572,11 +581,29 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     ]);
     setCompanies(c||[]);setSubsidiaries(s||[]);setDivisions(d||[]);setBrands(b||[]);
   };
-  const loadProducts=async(term=search)=>{
-    setLoading(true);setError("");
-    try{setProducts(await fetchAdminProducts(session,term));}
+  const loadProducts=async(term=search,nextPage=pageNumber)=>{
+    setLoading(true);setError("");setSelectedIds([]);
+    try{const result=await fetchAdminProductPage(session,term,{status:statusFilter,missing:missingFilter,companyId:companyFilter},nextPage*50,50);setProducts(result.rows);setTotalProducts(result.total);setPageNumber(nextPage);}
     catch(e){setError(e instanceof Error?e.message:"Could not load product records.");}
     finally{setLoading(false);}
+  };
+  const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+  const togglePageSelection=()=>setSelectedIds(old=>products.length>0&&products.every(p=>old.includes(p.id))?old.filter(id=>!products.some(p=>p.id===id)):[...new Set([...old,...products.map(p=>p.id)])]);
+  const applyBulkStatus=async()=>{
+    if(!selectedIds.length)return;
+    setSaving(true);setError("");
+    try{await bulkUpdateAdminProducts(session,selectedIds,{verification_status:bulkStatus,is_published:bulkStatus==="verified"});setSelectedIds([]);await loadProducts(search,pageNumber);onNotice("Updated "+selectedIds.length+" product records.");}
+    catch(e){setError(e instanceof Error?e.message:"Bulk verification update failed.");}
+    finally{setSaving(false);}
+  };
+  const applyBulkField=async()=>{
+    if(!selectedIds.length||!bulkValue.trim())return;
+    const allowed=["dosage_form","release_type","generic_name","composition","strength_text"];
+    if(!allowed.includes(bulkField))return;
+    setSaving(true);setError("");
+    try{await bulkUpdateAdminProducts(session,selectedIds,{[bulkField]:bulkValue.trim()});setSelectedIds([]);setBulkValue("");await loadProducts(search,pageNumber);onNotice("Bulk field update saved for the selected products.");}
+    catch(e){setError(e instanceof Error?e.message:"Bulk edit failed.");}
+    finally{setSaving(false);}
   };
   useEffect(()=>{loadOptions().then(()=>loadProducts("")).catch(e=>{setError(e instanceof Error?e.message:"Could not load directory options.");setLoading(false);});},[session]);
   const openNew=()=>{setSelectedId("");setForm(emptyForm());setPacks([]);setAliases([]);setSubstitutes([]);setNewAlias("");setError("");setEditorOpen(true);};
@@ -631,11 +658,20 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const filteredBrands=brands.filter(x=>(!form.company_id||x.company_id===form.company_id)&&(!form.division_id||x.division_id===form.division_id));
   return <div className="product-admin-page">
     <div className="page-intro"><p className="eyebrow">PRODUCT MASTER CONTROL</p><h2>Product management</h2><p className="muted">Correct product name, company, subsidiary, division, brand, generic name, composition, strength, dosage form, release type, variant, pack sizes and aliases. Keep incomplete records private until verified. Reassigning a product changes that product only; a company-wide merger or bulk reassignment needs a separate controlled action.</p></div>
-    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")loadProducts(search);}} placeholder="Search product name…"/><button className="outline-button" onClick={()=>loadProducts(search)}><RefreshCw size={14}/> Search</button></div><button className="primary-button" onClick={openNew}><Plus size={16}/> Add product</button></div>
+    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")loadProducts(search,0);}} placeholder="Search name, composition, generic or strength…"/><button className="outline-button" onClick={()=>loadProducts(search,0)}><RefreshCw size={14}/> Search</button></div><button className="primary-button" onClick={openNew}><Plus size={16}/> Add product</button></div>
+    <div className="product-admin-filters">
+      <label>Verification<select value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPageNumber(0);}}><option value="">All statuses</option><option value="unverified">Unverified</option><option value="pending">Pending</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
+      <label>Missing information<select value={missingFilter} onChange={e=>setMissingFilter(e.target.value)}><option value="">All records</option><option value="composition">Missing composition</option><option value="strength">Missing strength</option><option value="dosage_form">Missing dosage form</option><option value="company">Missing company</option><option value="generic_name">Missing generic name</option></select></label>
+      <label>Company<select value={companyFilter} onChange={e=>setCompanyFilter(e.target.value)}><option value="">All companies</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      <button className="outline-button" onClick={()=>{setStatusFilter("");setMissingFilter("");setCompanyFilter("");setSearch("");loadProducts("",0);}}>Clear filters</button>
+    </div>
+    {selectedIds.length>0&&<div className="product-bulk-bar"><b>{selectedIds.length} selected</b><label>Set verification<select value={bulkStatus} onChange={e=>setBulkStatus(e.target.value)}><option value="verified">Verified + publish</option><option value="unverified">Unverified + unpublish</option><option value="pending_review">Pending review + unpublish</option><option value="rejected">Rejected + unpublish</option></select></label><button className="primary-button" disabled={saving} onClick={applyBulkStatus}>{saving?"Updating…":"Apply status"}</button><label>Bulk field<select value={bulkField} onChange={e=>setBulkField(e.target.value)}><option value="dosage_form">Dosage form</option><option value="release_type">Release type</option><option value="generic_name">Generic name</option><option value="composition">Composition</option><option value="strength_text">Strength text</option></select></label><input value={bulkValue} onChange={e=>setBulkValue(e.target.value)} placeholder="Enter shared value"/><button className="outline-button" disabled={saving||!bulkValue.trim()} onClick={applyBulkField}>Apply field</button></div>}
     {error&&<div className="auth-error">{error}</div>}
     <div className="product-admin-layout">
-      <section className="product-admin-list"><div className="product-admin-list-head"><b>Product records</b><span>{loading?"Loading…":products.length+" shown"}</span></div>
-        {loading?<div className="product-admin-empty">Loading product records…</div>:products.length===0?<div className="product-admin-empty"><PackageSearch size={24}/><b>No matching products</b><span>Add a product or try another search. You can start with an incomplete draft.</span></div>:products.map(p=><button key={p.id} className={"product-admin-row "+(selectedId===p.id?"selected":"")} onClick={()=>openProduct(p)}><span className="product-admin-row-icon"><Package size={16}/></span><span className="product-admin-row-main"><b>{p.name}</b><small>{companies.find(c=>c.id===p.company_id)?.name||"Company not linked"} · {p.dosage_form||"Form not entered"} · {p.strength_value!==null?p.strength_value+" "+(p.strength_unit||""):"Strength not entered"}</small></span><span className={"product-status "+p.verification_status}>{p.verification_status}</span><ChevronRight size={15}/></button>)}
+      <section className="product-admin-list"><div className="product-admin-list-head"><b>Product records</b><span>{loading?"Loading…":totalProducts.toLocaleString()+" matching · "+products.length+" on this page"}</span></div>
+        <div className="product-select-page"><label><input type="checkbox" checked={products.length>0&&products.every(p=>selectedIds.includes(p.id))} onChange={togglePageSelection}/> Select this page</label><span>Page {pageNumber+1} of {Math.max(1,Math.ceil(totalProducts/50))}</span></div>
+        {loading?<div className="product-admin-empty">Loading product records…</div>:products.length===0?<div className="product-admin-empty"><PackageSearch size={24}/><b>No matching products</b><span>Change the search term or filters.</span></div>:products.map(p=><div key={p.id} className={"product-admin-row-wrap "+(selectedIds.includes(p.id)?"selected":"")}><input aria-label={"Select "+p.name} type="checkbox" checked={selectedIds.includes(p.id)} onChange={()=>toggleSelected(p.id)}/><button className={"product-admin-row "+(selectedId===p.id?"selected":"")} onClick={()=>openProduct(p)}><span className="product-admin-row-icon"><Package size={16}/></span><span className="product-admin-row-main"><b>{p.name}</b><small>{companies.find(c=>c.id===p.company_id)?.name||"Company not linked"} · {p.dosage_form||"Form not entered"} · {p.strength_text||"Strength not entered"} · {p.composition?"Composition entered":"Composition missing"}</small></span><span className={"product-status "+p.verification_status}>{p.verification_status}</span><ChevronRight size={15}/></button></div>)}
+        <div className="product-pagination"><button className="outline-button" disabled={pageNumber===0||loading} onClick={()=>loadProducts(search,pageNumber-1)}>Previous</button><span>{totalProducts===0?"0":(pageNumber*50+1)+"–"+Math.min((pageNumber+1)*50,totalProducts)} of {totalProducts.toLocaleString()}</span><button className="outline-button" disabled={loading||(pageNumber+1)*50>=totalProducts} onClick={()=>loadProducts(search,pageNumber+1)}>Next</button></div>
       </section>
       <section className={"product-admin-editor "+(editorOpen?"open":"")}><div className="product-admin-editor-head"><div><p className="eyebrow">{selectedId?"EDIT MASTER RECORD":"NEW MASTER RECORD"}</p><h3>{selectedId?"Edit product details":"Add a product"}</h3></div><button className="outline-button" onClick={()=>setEditorOpen(false)}>Close</button></div>
         {!editorOpen?<div className="product-admin-empty"><Pencil size={23}/><b>Select a product to edit</b><span>Or use “Add product” to create a draft record.</span></div>:detailLoading?<div className="product-admin-empty">Loading product details…</div>:<>
