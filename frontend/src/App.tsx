@@ -220,7 +220,7 @@ function parseCompositionCsv(source:string):CompositionCsvRow[]{
 }
 const compositionGroupKey=(r:CompositionCsvRow)=>r.product_id.trim()?"id:"+r.product_id.trim():"name:"+r.company_name.toLowerCase().replace(/[^a-z0-9]/g,"")+":"+r.product_name.toLowerCase().replace(/[^a-z0-9]/g,"");
 function compositionChunks(rows:CompositionCsvRow[],maxRows=450){const grouped=new Map<string,CompositionCsvRow[]>();for(const row of rows){const key=compositionGroupKey(row);grouped.set(key,[...(grouped.get(key)||[]),row]);}const chunks:CompositionCsvRow[][]=[];let current:CompositionCsvRow[]=[];for(const group of grouped.values()){if(current.length&&current.length+group.length>maxRows){chunks.push(current);current=[];}current.push(...group);}if(current.length)chunks.push(current);return chunks;}
-\n
+
 function App() {
   const [workspace, setWorkspace] = useState<Workspace>("admin");
   const [page, setPage] = useState<AdminPage>("home");
@@ -827,6 +827,92 @@ async function sha256File(file:File){
   const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
   return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
 }
+
+function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
+  const [fileName,setFileName]=useState("");
+  const [rows,setRows]=useState<CompositionCsvRow[]>([]);
+  const [groups,setGroups]=useState<CompositionPreviewGroup[]>([]);
+  const [selected,setSelected]=useState<string[]>([]);
+  const [previewing,setPreviewing]=useState(false);
+  const [importing,setImporting]=useState(false);
+  const [progress,setProgress]=useState({done:0,total:0,products:0,components:0,ingredients:0});
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const [showAll,setShowAll]=useState(false);
+  const downloadTemplate=()=>{
+    const csv=[
+      "product_id,product_name,company_name,ingredient_name,strength_value,strength_unit,salt_form,strength_basis,dosage_form,release_type,product_variant,source_note,component_order",
+      ",Example Combination Tablet,Example Pharma Ltd,Paracetamol,325,mg,,per unit,Tablet,Immediate Release,Standard,Pack label,1",
+      ",Example Combination Tablet,Example Pharma Ltd,Ibuprofen,200,mg,,per unit,Tablet,Immediate Release,Standard,Pack label,2"
+    ].join("\r\n");
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-template.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  };
+  const chooseFile=async(file?:File)=>{
+    if(!file)return;setError("");setMessage("");setGroups([]);setSelected([]);setRows([]);
+    if(!file.name.toLowerCase().endsWith(".csv")){setError("Please choose a CSV file.");return;}
+    if(file.size>10*1024*1024){setError("File is larger than 10 MB. Split it into smaller CSV files.");return;}
+    try{const parsed=parseCompositionCsv(await file.text());if(parsed.length>12000)throw new Error("This upload has more than 12,000 ingredient rows. Split it into smaller files.");setFileName(file.name);setRows(parsed);setMessage(parsed.length.toLocaleString()+" ingredient rows read. Run the review before importing.");}
+    catch(e){setError(e instanceof Error?e.message:"Could not read this CSV.");}
+  };
+  const runPreview=async()=>{
+    if(!rows.length)return;setPreviewing(true);setError("");setMessage("");
+    try{
+      const result:CompositionPreviewGroup[]=[];
+      for(const chunk of compositionChunks(rows,450)){const response:any=await previewCompositionImport(session,chunk);result.push(...(response?.groups||[]));}
+      setGroups(result);setSelected(result.filter(g=>g.status==="ready").map(g=>g.group_key));
+      setMessage("Review complete. Only exact, unambiguous catalogue matches without existing structured components are selected.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not review the composition file.");}
+    finally{setPreviewing(false);}
+  };
+  const toggle=(key:string)=>setSelected(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);
+  const importSelected=async()=>{
+    if(!selected.length)return;
+    const chosen=new Set(selected);const selectedRows=rows.filter(r=>chosen.has(compositionGroupKey(r)));
+    const chunks=compositionChunks(selectedRows,450);
+    setImporting(true);setError("");setMessage("");setProgress({done:0,total:chunks.length,products:0,components:0,ingredients:0});
+    let products=0,components=0,ingredients=0,done=0;
+    try{
+      for(const chunk of chunks){const response:any=await importProductCompositions(session,chunk);products+=Number(response?.imported_products||0);components+=Number(response?.imported_components||0);ingredients+=Number(response?.new_ingredients||0);done++;setProgress({done,total:chunks.length,products,components,ingredients});}
+      setGroups(old=>old.map(g=>chosen.has(g.group_key)?{...g,status:"imported",reason:"Imported successfully; ingredient and component records remain pending review"}:g));
+      setSelected([]);setMessage("Import complete: "+products+" products, "+components+" ingredient components and "+ingredients+" new ingredient master records. All imported composition records remain pending review.");
+      onNotice("Bulk composition import completed. Imported records remain pending review and are not substitute-eligible.");
+    }catch(e){setError("Import stopped after "+products+" products were saved. "+(e instanceof Error?e.message:"Please review the remaining selected products and retry."));}
+    finally{setImporting(false);}
+  };
+  const counts={ready:groups.filter(g=>g.status==="ready").length,existing:groups.filter(g=>g.status==="has_existing").length,unmatched:groups.filter(g=>g.status==="unmatched").length,ambiguous:groups.filter(g=>g.status==="ambiguous").length,invalid:groups.filter(g=>g.status==="invalid").length,imported:groups.filter(g=>g.status==="imported").length};
+  const visible=showAll?groups:groups.slice(0,100);
+  return <div className="composition-import-page">
+    <div className="page-intro"><p className="eyebrow">PRODUCT DATA ENRICHMENT</p><h2>Bulk composition upload</h2><p className="muted">Import multiple active ingredients per product. Pharma Grid matches each product to the existing catalogue, checks the rows and saves composition records for administrator review.</p></div>
+    <div className="composition-import-card">
+      <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload composition CSV</b><small>One row per active ingredient · Multiple rows per product are grouped automatically</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
+      <div className="composition-upload-guidance"><b>Required columns</b><span>product_name · company_name · ingredient_name · strength_value · strength_unit</span><small>Optional: product_id, salt_form, strength_basis, dosage_form, release_type, product_variant, source_note, component_order.</small></div>
+      <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>chooseFile(e.target.files?.[0])}/></label>
+      {fileName&&<div className="catalogue-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} ingredient rows · {new Set(rows.map(compositionGroupKey)).size.toLocaleString()} product groups</span></div>}
+      {message&&<div className="catalogue-status">{message}</div>}
+      {error&&<div className="auth-error">{error}</div>}
+      <div className="composition-import-actions"><button className="primary-button" disabled={!rows.length||previewing||importing} onClick={runPreview}>{previewing?"Checking catalogue…":"Review matches and composition"}</button><button className="outline-button" disabled={!rows.length||previewing||importing} onClick={()=>{setRows([]);setGroups([]);setSelected([]);setFileName("");setMessage("");setError("");}}>Clear file</button></div>
+    </div>
+    {groups.length>0&&<div className="composition-import-card">
+      <div className="catalogue-import-head"><div><span className="composition-import-icon"><Search size={18}/></span><span><b>Catalogue match review</b><small>Nothing is saved until you confirm the selected products.</small></span></div><div className="composition-selection"><span>{selected.length} selected</span><button className="outline-button" onClick={()=>setSelected(groups.filter(g=>g.status==="ready").map(g=>g.group_key))}>Select ready only</button><button className="outline-button" onClick={()=>setSelected([])}>Clear selection</button></div></div>
+      <div className="composition-count-grid">
+        <div><b>{groups.length.toLocaleString()}</b><span>Product groups</span></div><div><b>{counts.ready}</b><span>Ready to import</span></div><div><b>{counts.existing}</b><span>Already has composition</span></div><div><b>{counts.unmatched}</b><span>No exact match</span></div><div><b>{counts.ambiguous}</b><span>Ambiguous match</span></div><div><b>{counts.invalid}</b><span>Invalid rows</span></div>
+      </div>
+      <div className="composition-review-list">{visible.map(g=><div className={"composition-review-row "+g.status} key={g.group_key}>
+        <input type="checkbox" checked={selected.includes(g.group_key)} disabled={g.status!=="ready"||importing} onChange={()=>toggle(g.group_key)}/>
+        <div className="composition-review-main"><b>{g.product_name}</b><span>{g.company_name||"Company not supplied"} · {g.row_count} ingredient component{g.row_count===1?"":"s"}</span><small>{g.matched_product_name?("Matched: "+g.matched_product_name+" · "+(g.matched_company_name||"")):g.reason}</small><small>{g.reason}</small></div>
+        <span className={"composition-review-tag "+g.status}>{g.status.replace("_"," ")}</span>
+      </div>)}</div>
+      {groups.length>100&&<button className="outline-button composition-show-more" onClick={()=>setShowAll(v=>!v)}>{showAll?"Show first 100":"Show all "+groups.length.toLocaleString()+" groups"}</button>}
+      {counts.existing>0&&<p className="composition-warning">Existing compositions are excluded. This importer will not overwrite structured ingredients already saved for a product.</p>}
+      {counts.unmatched+counts.ambiguous>0&&<p className="composition-warning">Unmatched and ambiguous products are not imported. Add the exact product ID to the CSV for ambiguous product names, or correct the company/product spelling and review again.</p>}
+      {importing&&<div className="catalogue-progress"><span>Importing {progress.done} of {progress.total} safe batches</span><div><i style={{width:(progress.total?progress.done/progress.total*100:0)+"%"}}/></div></div>}
+      {progress.products>0&&<div className="catalogue-status">Saved so far: {progress.products} products · {progress.components} components · {progress.ingredients} new ingredient names.</div>}
+      <div className="composition-import-actions"><button className="primary-button" disabled={!selected.length||importing} onClick={importSelected}>{importing?"Importing…":"Import "+selected.length+" selected products"}</button></div>
+    </div>}
+    <div className="composition-import-card"><b>Important matching and safety rules</b><ul className="composition-rules"><li>Product and company names must match an existing catalogue record exactly after punctuation and spacing normalization.</li><li>Use product_id when duplicate product names exist under the same company.</li><li>Strength and unit are mandatory for every ingredient. Missing or invalid strengths are rejected.</li><li>New ingredient master records and product components are saved as pending review, never verified automatically.</li><li>Existing product verification and publication status are not changed. Imported compositions cannot qualify for substitute checks until reviewed and verified.</li><li>Existing structured compositions are protected from accidental overwrite.</li></ul></div>
+  </div>;
+}
+
 function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
   type ReviewRow = CatalogueCsvRecord & { category:string; selected:boolean; related:CatalogueCsvRecord[]; candidates:any[]; companyCandidates:any[]; matchedProductId:string; matchedCompanyId:string; reason:string };
   const [file,setFile]=useState<File|null>(null);
