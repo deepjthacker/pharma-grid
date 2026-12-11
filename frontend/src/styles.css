@@ -373,4 +373,5 @@ body{zoom:1.08}
 .public-substitute-panel{padding:20px;border:1px solid #dce9ed;border-radius:14px;background:#f8fbfc}
 .public-substitute-panel .eyebrow{margin:0 0 7px;color:#21858c;font-size:9px;font-weight:800;letter-spacing:.12em}
 .public-verified-label{flex-shrink:0;color:#168078;font-size:9px;font-weight:800;text-transform:uppercase}
+.public-unverified-label{flex-shrink:0;color:#9a641c;background:#fff5df;border:1px solid #f1dfb8;border-radius:999px;padding:4px 7px;font-size:9px;font-weight:800;text-transform:uppercase}
 @media(max-width:600px){.public-product-card{align-items:flex-start;flex-direction:column}.public-product-card .outline-button{width:100%}}
