@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchProductEditorDetails, fetchProductEditorOptions, fetchProductMatchingData, finishCatalogueImportStaging, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchProductEditorDetails, fetchProductEditorOptions, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, fetchProductEditorOptions, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -703,10 +703,12 @@ async function sha256File(file:File){
   return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
-  type ReviewRow = CatalogueCsvRecord & { category:string; selected:boolean; related:CatalogueCsvRecord[]; reason:string };
+  type ReviewRow = CatalogueCsvRecord & { category:string; selected:boolean; related:CatalogueCsvRecord[]; candidates:any[]; matchedProductId:string; reason:string };
   const [file,setFile]=useState<File|null>(null);
   const [rows,setRows]=useState<CatalogueCsvRecord[]>([]);
   const [reviewRows,setReviewRows]=useState<ReviewRow[]>([]);
+  const [existingMatches,setExistingMatches]=useState<Record<string,any[]>>({});
+  const [knownCompanies,setKnownCompanies]=useState<any[]>([]);
   const [preview,setPreview]=useState<any>(null);
   const [batchId,setBatchId]=useState("");
   const [batchStatus,setBatchStatus]=useState("");
@@ -734,27 +736,35 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     const brands=new Set(marked.filter(r=>r.company_name.trim()&&r.brand_name.trim()).map(r=>catalogueKey(r.company_name)+"|"+catalogueKey(r.brand_name))).size;
     const firstCompanyRows=new Set<string>();
     const withCategories=marked.map(r=>{
-      if(!r.product_name.trim()||!r.company_name.trim())return {...r,category:"invalid",selected:false,related:[],reason:"Required product or company name is missing."} as ReviewRow;
-      if(r.duplicate_source)return {...r,category:"duplicate",selected:false,related:[],reason:"Same product and company already appeared earlier in this CSV."} as ReviewRow;
+      if(!r.product_name.trim()||!r.company_name.trim())return {...r,category:"invalid",selected:false,related:[],candidates:[],matchedProductId:"",reason:"Required product or company name is missing."} as ReviewRow;
+      if(r.duplicate_source)return {...r,category:"duplicate",selected:false,related:[],candidates:[],matchedProductId:"",reason:"Same product and company already appeared earlier in this CSV."} as ReviewRow;
       const identity=parseProductIdentity(r.product_name,{strengths:r.strength?[r.strength]:[],dosageForm:r.dosage_form||undefined});
       const baseKey=catalogueKey(r.company_name)+"|"+identity.baseName;
-      const related=firstByBase.has(baseKey)?[firstByBase.get(baseKey)!]:[];
-      if(!firstByBase.has(baseKey))firstByBase.set(baseKey,r);
-      const isFirstCompany=!firstCompanyRows.has(catalogueKey(r.company_name));
+      const related=identity.baseName&&firstByBase.has(baseKey)?[firstByBase.get(baseKey)!]:[];
+      if(identity.baseName&&!firstByBase.has(baseKey))firstByBase.set(baseKey,r);
+      const candidates=existingMatches[String(r.row_number)]||[];
+      const isKnownCompany=knownCompanies.some(x=>catalogueKey(x.name)===catalogueKey(r.company_name));
+      const isFirstCompany=!isKnownCompany&&!firstCompanyRows.has(catalogueKey(r.company_name));
       firstCompanyRows.add(catalogueKey(r.company_name));
+      if(candidates.length){
+        const top=candidates[0];
+        const conflict=(top.reason||"").toLowerCase().includes("strength differs")||(top.reason||"").toLowerCase().includes("dosage form differs");
+        return {...r,category:conflict?"variant":"existing_match",selected:conflict,related,candidates,matchedProductId:"",reason:top.reason||"Possible match found in the existing Pharma Grid product master. Review before importing."} as ReviewRow;
+      }
       if(related.length){
         const other=parseProductIdentity(related[0].product_name,{strengths:related[0].strength?[related[0].strength]:[],dosageForm:related[0].dosage_form||undefined});
         const sameIdentity=identity.strengths.join("|")===other.strengths.join("|")&&identity.dosageForm===other.dosageForm&&identity.releaseType===other.releaseType;
-        return {...r,category:sameIdentity?"possible":"variant",selected:sameIdentity?false:true,related,reason:sameIdentity?"Similar base name and identity detected. Confirm whether this is the same product or a separate catalogue entry.":"Similar base name, but strength/form/release differs. Kept selected as a separate product variant."} as ReviewRow;
+        return {...r,category:sameIdentity?"possible":"variant",selected:!sameIdentity,related,candidates,matchedProductId:"",reason:sameIdentity?"Similar base name and identity detected within this CSV. Confirm whether this is the same product or a separate catalogue entry.":"Similar base name, but strength/form/release differs. Kept selected as a separate product variant."} as ReviewRow;
       }
-      return {...r,category:isFirstCompany?"new_company":"new_product",selected:true,related:[],reason:isFirstCompany?"New company and product in this file. Selected automatically.":"New product under a company already listed in this file. Selected automatically."} as ReviewRow;
+      return {...r,category:isFirstCompany?"new_company":"new_product",selected:true,related,candidates,matchedProductId:"",reason:isFirstCompany?"New company and product. Selected automatically.":"New product under an existing company or a company already listed in this file. Selected automatically."} as ReviewRow;
     });
     return {marked,withCategories,duplicate,invalid,uniqueCompanies,divisions,brands,valid:rows.length-duplicate-invalid};
-  },[rows]);
+  },[rows,existingMatches,knownCompanies]);
   useEffect(()=>{setReviewRows(analyzed.withCategories);},[analyzed.withCategories]);
   const counts=useMemo(()=>({
     new:reviewRows.filter(r=>r.category==="new_company"||r.category==="new_product").length,
     possible:reviewRows.filter(r=>r.category==="possible").length,
+    existing:reviewRows.filter(r=>r.category==="existing_match").length,
     variants:reviewRows.filter(r=>r.category==="variant").length,
     duplicates:reviewRows.filter(r=>r.category==="duplicate").length,
     invalid:reviewRows.filter(r=>r.category==="invalid").length,
@@ -763,10 +773,24 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   const updateSelected=(rowNumber:number,selected:boolean)=>setReviewRows(old=>old.map(r=>r.row_number===rowNumber?{...r,selected}:r));
   const selectFile=async(next?:File)=>{
     if(!next)return;
-    setError("");setPreview(null);setBatchId("");setBatchStatus("");setProgress(0);setStatus("");setReviewRows([]);
+    setError("");setPreview(null);setBatchId("");setBatchStatus("");setProgress(0);setStatus("");setReviewRows([]);setExistingMatches({});
     if(!next.name.toLowerCase().endsWith(".csv")){setFile(null);setRows([]);setError("Please upload a CSV file. Excel files are not enabled in this import screen yet.");return;}
     if(next.size>50*1024*1024){setFile(null);setRows([]);setError("This CSV is larger than the 50 MB upload limit.");return;}
-    try{const parsed=parseCatalogueCsv(await next.text());setFile(next);setRows(parsed);setStatus(parsed.length.toLocaleString()+" rows read. The review groups are being prepared.");}
+    try{
+      const parsed=parseCatalogueCsv(await next.text());setFile(next);setRows(parsed);
+      setStatus(parsed.length.toLocaleString()+" rows read. Checking existing product matches and company records…");
+      const [companyOptions]=await Promise.all([fetchProductEditorOptions(session,"companies")]);
+      setKnownCompanies(companyOptions||[]);
+      const unique=parsed.filter((r,i)=>parsed.findIndex(x=>catalogueKey(x.company_name)===catalogueKey(r.company_name)&&catalogueKey(x.product_name)===catalogueKey(r.product_name))===i&&r.company_name.trim()&&r.product_name.trim());
+      const matchMap:Record<string,any[]>={};const chunks:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string}[][]=[];
+      for(let i=0;i<unique.length;i+=500)chunks.push(unique.slice(i,i+500).map(r=>({row_number:r.row_number,product_name:r.product_name,company_name:r.company_name,strength:r.strength,dosage_form:r.dosage_form,generic_name:r.generic_name})));
+      for(let i=0;i<chunks.length;i+=3){
+        const results=await Promise.all(chunks.slice(i,i+3).map(chunk=>findCatalogueProductMatches(session,chunk)));
+        results.flat().forEach((item:any)=>{if(item?.row_number&&Array.isArray(item.candidates)&&item.candidates.length)matchMap[String(item.row_number)]=item.candidates;});
+        setProgress(Math.min(100,Math.round(Math.min(i+3,chunks.length)/Math.max(1,chunks.length)*100)));
+      }
+      setExistingMatches(matchMap);
+      setStatus(parsed.length.toLocaleString()+" rows reviewed. "+Object.keys(matchMap).length.toLocaleString()+" rows have possible matches in the existing product master.");}
     catch(e){setFile(null);setRows([]);setError(e instanceof Error?e.message:"Could not read this CSV file.");}
   };
   const downloadTemplate=()=>{
@@ -784,7 +808,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       setBatchId(id);setBatchStatus(batch.status||"staging");
       if(!batch.created&&batch.status==="completed"){setStatus("This exact file was already imported. No duplicate import was started.");await refreshHistory();return;}
       if(!batch.created&&["ready","importing"].includes(batch.status)){setPreview({staged_rows:batch.staged_rows,valid_rows:Math.max(0,Number(batch.staged_rows)-counts.invalid-counts.duplicates),invalid_rows:counts.invalid,duplicate_rows:counts.duplicates});setStatus("This file already has a staged batch. Continue from the existing batch; review selections cannot be changed after staging.");return;}
-      const marked=reviewRows.map(r=>({...r,duplicate_source:!r.selected}));
+      const marked=reviewRows.map(r=>({...r,duplicate_source:!r.selected&&!r.matchedProductId,matched_product_id:r.matchedProductId||null}));
       const chunks:CatalogueImportRow[][]=[];
       for(let i=0;i<marked.length;i+=500)chunks.push(marked.slice(i,i+500).map(r=>({...r})));
       setStatus("Staging "+rows.length.toLocaleString()+" reviewed rows. Only selected rows will be imported.");
@@ -824,7 +848,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   const readyToImport=!!batchId&&!!preview&&["ready","importing"].includes(batchStatus);
   const tabRows=reviewRows.filter(r=>{
     const match=!reviewSearch||[r.product_name,r.company_name,r.division_name,r.brand_name].some(v=>v.toLowerCase().includes(reviewSearch.toLowerCase()));
-    const tab=reviewTab==="new"?(r.category==="new_company"||r.category==="new_product"):reviewTab==="possible"?(r.category==="possible"||r.category==="variant"):reviewTab==="duplicates"?r.category==="duplicate":reviewTab==="invalid"?r.category==="invalid":true;
+    const tab=reviewTab==="new"?(r.category==="new_company"||r.category==="new_product"):reviewTab==="possible"?(r.category==="possible"||r.category==="variant"||r.category==="existing_match"):reviewTab==="duplicates"?r.category==="duplicate":reviewTab==="invalid"?r.category==="invalid":true;
     return match&&tab;
   });
   const shownRows=showAll?tabRows:tabRows.slice(0,100);
@@ -838,24 +862,24 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       {status&&<div className="catalogue-status">{status}</div>}
       {file&&rows.length>0&&<>
         <div className="catalogue-summary-grid">
-          <div><b>{rows.length.toLocaleString()}</b><span>Source rows</span></div><div><b>{analyzed.uniqueCompanies.toLocaleString()}</b><span>Companies in file</span></div><div><b>{counts.new.toLocaleString()}</b><span>New products / companies</span></div><div><b>{counts.possible.toLocaleString()}</b><span>Possible matches</span></div><div><b>{counts.duplicates.toLocaleString()}</b><span>Repeated rows</span></div>
+          <div><b>{rows.length.toLocaleString()}</b><span>Source rows</span></div><div><b>{analyzed.uniqueCompanies.toLocaleString()}</b><span>Companies in file</span></div><div><b>{counts.new.toLocaleString()}</b><span>New products / companies</span></div><div><b>{(counts.possible+counts.existing).toLocaleString()}</b><span>Possible matches</span></div><div><b>{counts.duplicates.toLocaleString()}</b><span>Repeated rows</span></div>
         </div>
-        <div className="catalogue-meta-line">Identity review keeps different strengths, dosage forms and release types separate. Similar names are suggestions only; they are not automatically merged. Current matching checks the uploaded file itself. Existing master-catalogue matching will be added as a separate review source before large-scale imports.</div>
+        <div className="catalogue-meta-line">Identity review keeps different strengths, dosage forms and release types separate. Similar names are suggestions only; they are not automatically merged. The matcher also checks the existing Pharma Grid product master and shows candidate products with company, strength and dosage-form context. Similarity is a suggestion, never an automatic merge.</div>
         <div className="catalogue-review-workspace">
           <div className="catalogue-review-tabs">
             <button className={reviewTab==="new"?"active":""} onClick={()=>{setReviewTab("new");setShowAll(false);}}>New records <b>{counts.new}</b></button>
-            <button className={reviewTab==="possible"?"active":""} onClick={()=>{setReviewTab("possible");setShowAll(false);}}>Possible matches / variants <b>{counts.possible+counts.variants}</b></button>
+            <button className={reviewTab==="possible"?"active":""} onClick={()=>{setReviewTab("possible");setShowAll(false);}}>Possible matches / variants <b>{counts.possible+counts.variants+counts.existing}</b></button>
             <button className={reviewTab==="duplicates"?"active":""} onClick={()=>{setReviewTab("duplicates");setShowAll(false);}}>Duplicates <b>{counts.duplicates}</b></button>
             <button className={reviewTab==="invalid"?"active":""} onClick={()=>{setReviewTab("invalid");setShowAll(false);}}>Incomplete <b>{counts.invalid}</b></button>
           </div>
           <div className="catalogue-review-toolbar"><input value={reviewSearch} onChange={e=>setReviewSearch(e.target.value)} placeholder="Search product, company, division or brand…"/><span>{counts.selected.toLocaleString()} selected for import</span></div>
           {reviewTab==="new"&&<p className="catalogue-review-note">New products and companies are selected automatically. Untick any row you do not want to import.</p>}
-          {reviewTab==="possible"&&<p className="catalogue-review-note">Possible matches are unselected until you confirm them. Similar strengths/forms are shown as separate variants and remain selected by default.</p>}
+          {reviewTab==="possible"&&<p className="catalogue-review-note">Existing-master matches and possible source matches are held out until you decide. Strength/form conflicts remain separate variants.</p>}
           {reviewTab==="duplicates"&&<p className="catalogue-review-note">Repeated product-company rows are unselected by default. The first occurrence remains in the new-record group.</p>}
           <div className="catalogue-review-list">{shownRows.map(r=><div className={"catalogue-review-row "+(r.category==="duplicate"?"is-duplicate":r.category==="possible"?"is-possible":"")} key={r.row_number}>
             <label className="catalogue-review-check"><input type="checkbox" checked={r.selected} disabled={r.category==="invalid"||r.category==="duplicate"} onChange={e=>updateSelected(r.row_number,e.target.checked)}/></label>
-            <div className="catalogue-review-main"><b>{r.product_name||"Missing product name"}</b><span>{r.company_name||"Missing company"}{r.division_name?" · "+r.division_name:""}{r.brand_name?" · "+r.brand_name:""}</span><small>CSV row {r.row_number} · {r.reason}</small>{r.related.length>0&&<small className="catalogue-related">Similar entry: {r.related[0].product_name} ({r.related[0].strength||"strength not supplied"}). Different strength/form records remain separate.</small>}</div>
-            <span className={"catalogue-row-tag "+r.category}>{r.category==="new_company"?"New company + product":r.category==="new_product"?"New product":r.category==="possible"?"Possible match":r.category==="variant"?"Separate variant":r.category==="duplicate"?"Duplicate": "Incomplete"}</span>
+            <div className="catalogue-review-main"><b>{r.product_name||"Missing product name"}</b><span>{r.company_name||"Missing company"}{r.division_name?" · "+r.division_name:""}{r.brand_name?" · "+r.brand_name:""}</span><small>CSV row {r.row_number} · {r.reason}</small>{r.related.length>0&&<small className="catalogue-related">Similar entry: {r.related[0].product_name} ({r.related[0].strength||"strength not supplied"}). Different strength/form records remain separate.</small>}{r.candidates.length>0&&<label className="catalogue-match-select">Existing product match<select value={r.matchedProductId} onChange={e=>setReviewRows(old=>old.map(x=>x.row_number===r.row_number?{...x,matchedProductId:e.target.value,selected:!e.target.value}:x))}><option value="">Keep as a new product / review manually</option>{r.candidates.map((m:any)=><option key={m.product_id} value={m.product_id}>{m.product_name} · {m.company_name} · {m.confidence}% match</option>)}</select><small>{r.matchedProductId?"This row will be recorded as matched and will not create a second product.":"Select an existing record to prevent a duplicate, or keep it as a new product after checking identity."}</small></label>}</div>
+            <span className={"catalogue-row-tag "+r.category}>{r.category==="new_company"?"New company + product":r.category==="new_product"?"New product":r.category==="existing_match"?"Existing match":r.category==="possible"?"Possible match":r.category==="variant"?"Separate variant":r.category==="duplicate"?"Duplicate": "Incomplete"}</span>
           </div>)}</div>
           {tabRows.length>100&&!showAll&&<button className="outline-button catalogue-show-more" onClick={()=>setShowAll(true)}>Show all {tabRows.length.toLocaleString()} rows in this group</button>}
           {showAll&&tabRows.length>100&&<button className="outline-button catalogue-show-more" onClick={()=>setShowAll(false)}>Show first 100 rows</button>}
