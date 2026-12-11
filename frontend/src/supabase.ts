@@ -129,6 +129,7 @@ export type CatalogueImportRow = {
   pack_size:string;
   duplicate_source:boolean;
   matched_product_id?:string|null;
+  matched_company_id?:string|null;
 };
 export async function createCatalogueImportBatch(session:AuthSession,fileName:string,fileHash:string,totalRows:number){
   return apiRequest("rpc/admin_create_catalogue_import_batch",session,"POST",{p_file_name:fileName,p_file_sha256:fileHash,p_total_rows:totalRows});
