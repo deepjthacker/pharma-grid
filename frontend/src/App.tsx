@@ -702,9 +702,9 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const applyIngredientMasterSelection=(id:string)=>{
     setSelectedIngredientId(id);
     const selected=ingredientOptions.find((x:any)=>x.id===id);if(!selected)return;
-    const match=String(selected.name||"").match(/(?:^|\\s)(\\d+(?:\\.\\d+)?)\\s*(mg\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*ml|mcg\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*ml|g\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*ml|mg|mcg|µg|ug|gm|g|iu|%|ml)\\s*$/i);
-    if(match){setComponentStrength(match[1]);setComponentUnit(match[2].replace(/\\s+/g,"").toLowerCase());}
-    else {const number=String(selected.name||"").match(/(?:^|\\s)(\\d+(?:\\.\\d+)?)\\s*$/);if(number)setComponentStrength(number[1]);}
+    const match=String(selected.name||"").match(/(?:^|\s)(\d+(?:\.\d+)?)\s*(mg\s*\/\s*\d+(?:\.\d+)?\s*ml|mcg\s*\/\s*\d+(?:\.\d+)?\s*ml|g\s*\/\s*\d+(?:\.\d+)?\s*ml|mg|mcg|µg|ug|gm|g|iu|%|ml)\s*$/i);
+    if(match){setComponentStrength(match[1]);setComponentUnit(match[2].replace(/\s+/g,"").toLowerCase());}
+    else {const number=String(selected.name||"").match(/(?:^|\s)(\d+(?:\.\d+)?)\s*$/);if(number)setComponentStrength(number[1]);}
   };
   const addIngredientComponent=()=>{
     const selected=ingredientOptions.find((x:any)=>x.id===selectedIngredientId);if(!selected){setError("Select an ingredient from the master list.");return;}
