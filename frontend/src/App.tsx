@@ -644,14 +644,19 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
             <label>Division<select value={form.division_id} onChange={e=>setField("division_id",e.target.value)}><option value="">None / not known</option>{filteredDivisions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label>Brand<select value={form.brand_id} onChange={e=>setField("brand_id",e.target.value)}><option value="">None / not known</option>{filteredBrands.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
           </div></div>
-          <div className="product-form-section"><h4>Product identity and medicine details</h4><div className="product-form-grid">
-            <label>Generic name<input value={form.generic_name} onChange={e=>setField("generic_name",e.target.value)} placeholder="Generic / molecule name"/></label>\n            <label>Strength (as written)<input value={form.strength_text} onChange={e=>setField("strength_text",e.target.value)} placeholder="e.g. 500 mg + 125 mg"/></label>\n            <label>Composition / active ingredients<textarea value={form.composition} onChange={e=>setField("composition",e.target.value)} placeholder="Enter full composition and strengths"/></label>
-            <label>Strength value<input value={form.strength_value} onChange={e=>setField("strength_value",e.target.value)} inputMode="decimal" placeholder="e.g. 20"/></label>
-            <label>Strength unit<input value={form.strength_unit} onChange={e=>setField("strength_unit",e.target.value)} placeholder="mg, mcg, IU, %, mg/ml…"/></label>
-            <label>Dosage form<input value={form.dosage_form} onChange={e=>setField("dosage_form",e.target.value)} placeholder="Tablet, capsule, syrup, injection…"/></label>
-            <label>Release type<input value={form.release_type} onChange={e=>setField("release_type",e.target.value)} placeholder="IR, SR, CR, ER, DR…"/></label>
-            <label>Product variant<input value={form.product_variant} onChange={e=>setField("product_variant",e.target.value)} placeholder="Flavour, sugar-free, paediatric…"/></label>
-            <label className="wide-field">Identity notes<textarea value={form.identity_notes} onChange={e=>setField("identity_notes",e.target.value)} placeholder="Evidence, source, clarification or identity notes"/></label>
+          <div className="product-form-section"><h4>Medicine composition</h4>
+            <label className="wide-field">Composition / active ingredients<textarea value={form.composition} onChange={e=>setField("composition",e.target.value)} placeholder="e.g. Aspirin 75 mg + Rosuvastatin 10 mg + Clopidogrel 75 mg" rows={3}/></label>
+            <p className="product-form-help">Enter the complete ingredients and strengths together. Pharma Grid will use this composition to identify possible same-composition substitutes. Do not enter a guessed ingredient or strength.</p>
+            <details className="product-advanced-details"><summary>Additional medicine details (optional)</summary><div className="product-form-grid">
+              <label>Generic name<input value={form.generic_name} onChange={e=>setField("generic_name",e.target.value)} placeholder="Optional generic / molecule name"/></label>
+              <label>Strength (as written)<input value={form.strength_text} onChange={e=>setField("strength_text",e.target.value)} placeholder="e.g. 500 mg + 125 mg"/></label>
+              <label>Strength value<input value={form.strength_value} onChange={e=>setField("strength_value",e.target.value)} inputMode="decimal" placeholder="e.g. 20"/></label>
+              <label>Strength unit<input value={form.strength_unit} onChange={e=>setField("strength_unit",e.target.value)} placeholder="mg, mcg, IU, %…"/></label>
+              <label>Dosage form<input value={form.dosage_form} onChange={e=>setField("dosage_form",e.target.value)} placeholder="Tablet, capsule, syrup, injection…"/></label>
+              <label>Release type<input value={form.release_type} onChange={e=>setField("release_type",e.target.value)} placeholder="IR, SR, CR, ER, DR…"/></label>
+              <label>Product variant<input value={form.product_variant} onChange={e=>setField("product_variant",e.target.value)} placeholder="Flavour, sugar-free, paediatric…"/></label>
+              <label className="wide-field">Identity notes<textarea value={form.identity_notes} onChange={e=>setField("identity_notes",e.target.value)} placeholder="Evidence, source or clarification notes"/></label>
+            </div></details>
           </div></div>
           <div className="product-form-section"><div className="product-form-section-title"><h4>Pack sizes and configurations</h4><button className="outline-button" onClick={addPack}><Plus size={14}/> Add pack</button></div><p className="product-form-help">Pack size is kept separate from product identity. A 10-tablet strip and a 15-tablet strip can belong to the same product.</p>
             {packs.length===0?<div className="product-form-help">No pack configuration entered yet.</div>:packs.map((p,i)=><div className="pack-edit-row" key={p.id||"new-"+i}><label>Pack description<input value={p.pack_description} onChange={e=>updatePack(i,"pack_description",e.target.value)} placeholder="e.g. 10 tablets / 1 x 10 strip"/></label><label>Quantity<input value={p.pack_quantity} onChange={e=>updatePack(i,"pack_quantity",e.target.value)} inputMode="decimal" placeholder="10"/></label><label>Unit<input value={p.pack_unit} onChange={e=>updatePack(i,"pack_unit",e.target.value)} placeholder="tablets, ml, g, vials"/></label><label>Verification<select value={p.verification_status} onChange={e=>updatePack(i,"verification_status",e.target.value)}><option value="unverified">Unverified</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>{!p.id&&<button className="remove-pack-button" onClick={()=>removePack(i)} aria-label="Remove unsaved pack"><Trash2 size={14}/></button>}</div>)}
@@ -897,7 +902,10 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       // Keep each browser action short. The database locks and marks each row,
       // so another click or resumed session cannot re-import completed rows.
       while(chunksDone<5&&remaining>0){
-        const result:any=await processCatalogueImportChunk(session,batchId,1000);
+        // The SQL routine performs several lookups/inserts per row. Small chunks
+        // avoid statement timeouts on large catalogues; every completed row is
+        // marked in the database before the next request begins.
+        const result:any=await processCatalogueImportChunk(session,batchId,100);
         imported+=Number(result.inserted_this_chunk||0);skipped+=Number(result.skipped_this_chunk||0);
         remaining=Number(result.remaining_rows||0);chunksDone++;
         const total=Number(preview.staged_rows||rows.length||1);
@@ -909,7 +917,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
         setBatchStatus("completed");setProgress(100);setStatus("Import completed. "+imported.toLocaleString()+" products created in this session; "+skipped.toLocaleString()+" existing product-company combinations skipped.");
         await refreshHistory();onNotice("Catalogue import completed. All imported records remain unpublished and unverified.");
       }else{
-        setBatchStatus("importing");setStatus("Safe pause after "+chunksDone+" chunks. "+imported.toLocaleString()+" products imported in this session; "+remaining.toLocaleString()+" rows remain. Select Continue import to process the next group.");
+        setBatchStatus("importing");setStatus("Safe pause after "+(chunksDone*100).toLocaleString()+" rows in this session. "+imported.toLocaleString()+" products imported in this session; "+remaining.toLocaleString()+" rows remain. Select Continue import to process the next group.");
         await refreshHistory();
       }
     }catch(e){setError(e instanceof Error?e.message:"Catalogue import stopped. You can continue the same batch safely.");await refreshHistory();}
