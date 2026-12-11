@@ -1,11 +1,15 @@
 import { parseCatalogueCsv } from "./catalogueCsvParser";
-self.onmessage = async (event: MessageEvent<File>) => {
+const workerScope = self as unknown as {
+  onmessage: ((event: MessageEvent<File>) => void) | null;
+  postMessage: (message: unknown) => void;
+};
+workerScope.onmessage = async (event: MessageEvent<File>) => {
   try {
     const source = await event.data.text();
     const rows = parseCatalogueCsv(source);
-    self.postMessage({ ok: true, rows });
+    workerScope.postMessage({ ok: true, rows });
   } catch (error) {
-    self.postMessage({ ok: false, error: error instanceof Error ? error.message : "Could not parse this CSV file." });
+    workerScope.postMessage({ ok: false, error: error instanceof Error ? error.message : "Could not parse this CSV file." });
   }
 };
 export {};
