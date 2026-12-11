@@ -160,6 +160,20 @@ export async function processCatalogueImportChunk(session:AuthSession,batchId:st
 export async function fetchCatalogueImportBatches(session:AuthSession){
   return apiRequest("admin_catalogue_import_batches?select=id,file_name,total_rows,staged_rows,imported_rows,skipped_rows,status,created_at,completed_at&order=created_at.desc&limit=10",session);
 }
+export async function fetchCatalogueImportRowCounts(session:AuthSession,batchId:string){
+  const statuses=["staged","imported","duplicate_source","duplicate_existing","invalid"];
+  const counts:Record<string,number>={};
+  for(const status of statuses){
+    const response=await fetch(`${SUPABASE_URL}/rest/v1/admin_catalogue_import_rows?select=id&batch_id=eq.${encodeURIComponent(batchId)}&row_status=eq.${status}&limit=1`,{
+      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`,Prefer:"count=exact",Range:"0-0"}
+    });
+    if(!response.ok)throw new Error("Could not read catalogue batch progress.");
+    const range=response.headers.get("content-range")||"";
+    const total=Number(range.split("/").pop());
+    counts[status]=Number.isFinite(total)?total:0;
+  }
+  return counts;
+}
 
 export type CatalogueProductMatchCandidate = {
   product_id:string; product_name:string; company_id:string|null; company_name:string;
