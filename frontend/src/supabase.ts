@@ -140,6 +140,9 @@ export async function fetchProductIngredients(session:AuthSession,productId:stri
 export async function saveAdminProductIngredients(session:AuthSession,productId:string,ingredients:ProductIngredientRow[]){
   return apiRequest("rpc/admin_save_product_ingredients",session,"POST",{p_product_id:productId,p_ingredients:ingredients.map((item,index)=>({ingredient_id:item.ingredient_id,strength_value:item.strength_value,strength_unit:item.strength_unit,salt_form:item.salt_form,strength_basis:item.strength_basis,sort_order:index+1,verification_status:item.verification_status,source_note:item.source_note}))});
 }
+export type CompositionCsvRow={product_id:string;product_name:string;company_name:string;ingredient_name:string;strength_value:string;strength_unit:string;salt_form:string;strength_basis:string;dosage_form:string;release_type:string;product_variant:string;source_note:string;component_order:number;row_number:number};
+export async function previewCompositionImport(session:AuthSession,rows:CompositionCsvRow[]){return apiRequest("rpc/admin_preview_composition_import",session,"POST",{p_rows:rows});}
+export async function importProductCompositions(session:AuthSession,rows:CompositionCsvRow[]){return apiRequest("rpc/admin_import_product_compositions",session,"POST",{p_rows:rows});}
 export async function searchPublicProducts(query:string){
   return apiRequest("rpc/search_public_products",publicReadSession,"POST",{p_query:query.trim(),p_limit:50});
 }
