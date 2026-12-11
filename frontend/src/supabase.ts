@@ -84,6 +84,31 @@ export async function fetchProductEditorOptions(session:AuthSession,table:"compa
   const fields=table==="companies"?"id,name":table==="subsidiary_companies"?"id,name,parent_company_id":table==="divisions"?"id,name,company_id,subsidiary_company_id":"id,name,company_id,division_id";
   return apiRequest(table+"?select="+fields+"&order=name.asc&limit=5000",session);
 }
+
+export type AdminProductFilters={status?:string;missing?:string;companyId?:string};
+export async function fetchAdminProductPage(session:AuthSession,query:string,filters:AdminProductFilters,offset:number,limit=50){
+  const fields="id,name,normalized_name,company_id,subsidiary_company_id,division_id,brand_id,generic_name,strength_text,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,is_published,verification_status";
+  const params:string[]=["select="+fields,"order=name.asc","limit="+limit];
+  const term=query.trim();
+  if(term){const safe=term.replace(/[(),]/g," ");const encoded=encodeURIComponent("*"+safe+"*");params.push("or=(name.ilike."+encoded+",composition.ilike."+encoded+",generic_name.ilike."+encoded+",strength_text.ilike."+encoded+")");}
+  if(filters.status)params.push("verification_status=eq."+encodeURIComponent(filters.status));
+  if(filters.companyId)params.push("company_id=eq."+encodeURIComponent(filters.companyId));
+  if(filters.missing==="composition")params.push("composition=is.null");
+  if(filters.missing==="strength")params.push("strength_text=is.null");
+  if(filters.missing==="dosage_form")params.push("dosage_form=is.null");
+  if(filters.missing==="company")params.push("company_id=is.null");
+  if(filters.missing==="generic_name")params.push("generic_name=is.null");
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/products?${params.join("&")}`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`,Prefer:"count=exact",Range:`${offset}-${offset+limit-1}`}});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error(data?.message||data?.details||"Could not search the product catalogue.");
+  const range=response.headers.get("content-range")||"";const total=Number(range.split("/").pop());
+  return {rows:Array.isArray(data)?data:[],total:Number.isFinite(total)?total:0};
+}
+export async function bulkUpdateAdminProducts(session:AuthSession,ids:string[],payload:Record<string,unknown>){
+  if(!ids.length)throw new Error("Select at least one product.");
+  if(ids.length>200)throw new Error("Bulk updates are limited to 200 selected products at a time.");
+  return apiRequest("products?id=in.("+ids.map(encodeURIComponent).join(",")+")",session,"PATCH",payload,"return=representation");
+}
 export async function fetchAdminProducts(session:AuthSession,query:string){
   const fields="id,name,normalized_name,company_id,subsidiary_company_id,division_id,brand_id,generic_name,strength_text,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,is_published,verification_status";
   const filter=query.trim()?"&name=ilike.*"+encodeURIComponent(query.trim())+"*":"";
