@@ -706,11 +706,20 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   useEffect(()=>{refreshHistory();},[session]);
   const knownCompaniesByKey=useMemo(()=>new Map((knownCompanies||[]).map((x:any)=>[catalogueCompanyKey(x.name),x])),[knownCompanies]);
   const analyzed=useMemo(()=>{
-    const seen=new Set<string>();const firstByBase=new Map<string,CatalogueCsvRecord>();let duplicate=0,invalid=0;
+    // Partition first by normalized company. Duplicate keys are then checked only
+    // inside that company's bucket, never against products from another company.
+    const seenByCompany=new Map<string,Set<string>>();
+    const firstByBaseByCompany=new Map<string,Map<string,CatalogueCsvRecord>>();
+    let duplicate=0,invalid=0;
     const marked=rows.map(r=>{
       const company=catalogueKey(r.company_name),product=catalogueKey(r.product_name);
       if(!company||!product){invalid++;return {...r,duplicate_source:false};}
-      const key=[catalogueCompanyKey(r.company_name),product,r.generic_name,r.composition,r.strength,r.dosage_form,r.release_type,r.product_variant,r.pack_size].map(catalogueKey).join("|");const isDuplicate=seen.has(key);if(isDuplicate)duplicate++;else seen.add(key);
+      const companyKey=catalogueCompanyKey(r.company_name);
+      let seen=seenByCompany.get(companyKey);
+      if(!seen){seen=new Set<string>();seenByCompany.set(companyKey,seen);}
+      const key=[product,r.generic_name,r.composition,r.strength,r.dosage_form,r.release_type,r.product_variant,r.pack_size].map(catalogueKey).join("|");
+      const isDuplicate=seen.has(key);
+      if(isDuplicate)duplicate++;else seen.add(key);
       return {...r,duplicate_source:isDuplicate};
     });
     const uniqueCompanies=new Set(marked.filter(r=>r.company_name.trim()).map(r=>catalogueCompanyKey(r.company_name))).size;
@@ -721,9 +730,11 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       if(!r.product_name.trim()||!r.company_name.trim())return {...r,category:"invalid",selected:false,related:[],candidates:[],companyCandidates:[],matchedProductId:"",matchedCompanyId:"",reason:"Required product or company name is missing."} as ReviewRow;
       if(r.duplicate_source)return {...r,category:"duplicate",selected:false,related:[],candidates:[],companyCandidates:[],matchedProductId:"",matchedCompanyId:"",reason:"Same product and company already appeared earlier in this CSV."} as ReviewRow;
       const identity=parseProductIdentity(r.product_name,{strengths:r.strength?[r.strength]:[],dosageForm:r.dosage_form||undefined,composition:r.composition||undefined,releaseType:r.release_type||undefined,productVariant:r.product_variant||undefined});
-      const baseKey=catalogueCompanyKey(r.company_name)+"|"+identity.baseName;
-      const related=identity.baseName&&firstByBase.has(baseKey)?[firstByBase.get(baseKey)!]:[];
-      if(identity.baseName&&!firstByBase.has(baseKey))firstByBase.set(baseKey,r);
+      const companyKey=catalogueCompanyKey(r.company_name);
+      let companyBaseIndex=firstByBaseByCompany.get(companyKey);
+      if(!companyBaseIndex){companyBaseIndex=new Map<string,CatalogueCsvRecord>();firstByBaseByCompany.set(companyKey,companyBaseIndex);}
+      const related=identity.baseName&&companyBaseIndex.has(identity.baseName)?[companyBaseIndex.get(identity.baseName)!]:[];
+      if(identity.baseName&&!companyBaseIndex.has(identity.baseName))companyBaseIndex.set(identity.baseName,r);
       const matchRecord=existingMatches[String(r.row_number)]||{};
       const candidates=matchRecord.candidates||[];
       const companyCandidates=matchRecord.company_candidates||[];
@@ -782,28 +793,51 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       setStatus(parsed.length.toLocaleString()+" rows read. Checking existing product matches and company records…");
       const [companyOptions]=await Promise.all([fetchProductEditorOptions(session,"companies")]);
       setKnownCompanies(companyOptions||[]);
-      const uniqueMap=new Map<string,CatalogueCsvRecord>();
+      // Read/group once, then deduplicate within each company bucket. This keeps
+      // product matching company-scoped and prevents cross-company comparisons.
+      const companyGroups=new Map<string,CatalogueCsvRecord[]>();
       for(const r of parsed){
         if(!r.company_name.trim()||!r.product_name.trim())continue;
-        const key=[catalogueCompanyKey(r.company_name),r.product_name,r.generic_name,r.composition,r.strength,r.dosage_form,r.release_type,r.product_variant,r.pack_size].map(catalogueKey).join("|");
-        if(!uniqueMap.has(key))uniqueMap.set(key,r);
+        const companyKey=catalogueCompanyKey(r.company_name);
+        let group=companyGroups.get(companyKey);
+        if(!group){group=[];companyGroups.set(companyKey,group);}
+        group.push(r);
       }
-      const unique=[...uniqueMap.values()];
-      const matchMap:Record<string,any>={};const chunks:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string;composition:string;release_type:string;product_variant:string;pack_size:string}[][]=[];
+      const uniqueByCompany=new Map<string,CatalogueCsvRecord[]>();
+      let uniqueCount=0;
+      for(const [companyKey,group] of companyGroups){
+        const seen=new Set<string>();const uniqueGroup:CatalogueCsvRecord[]=[];
+        for(const r of group){
+          const key=[r.product_name,r.generic_name,r.composition,r.strength,r.dosage_form,r.release_type,r.product_variant,r.pack_size].map(catalogueKey).join("|");
+          if(seen.has(key))continue;
+          seen.add(key);uniqueGroup.push(r);uniqueCount++;
+        }
+        uniqueByCompany.set(companyKey,uniqueGroup);
+      }
+      const matchMap:Record<string,any>={};
+      const chunksByCompany=[...uniqueByCompany.entries()].map(([companyKey,group])=>({
+        companyKey,
+        chunks:Array.from({length:Math.ceil(group.length/500)},(_,i)=>group.slice(i*500,(i+1)*500).map(r=>({row_number:r.row_number,product_name:r.product_name,company_name:r.company_name,strength:r.strength,dosage_form:r.dosage_form,generic_name:r.generic_name,composition:r.composition,release_type:r.release_type,product_variant:r.product_variant,pack_size:r.pack_size})))
+      }));
+      const totalChunks=chunksByCompany.reduce((sum,g)=>sum+g.chunks.length,0);
+      let completedChunks=0;
       if((companyOptions||[]).length){
-        for(let i=0;i<unique.length;i+=500)chunks.push(unique.slice(i,i+500).map(r=>({row_number:r.row_number,product_name:r.product_name,company_name:r.company_name,strength:r.strength,dosage_form:r.dosage_form,generic_name:r.generic_name,composition:r.composition,release_type:r.release_type,product_variant:r.product_variant,pack_size:r.pack_size})));
-        for(let i=0;i<chunks.length;i+=3){
-          const results=await Promise.all(chunks.slice(i,i+3).map(chunk=>findCatalogueProductMatches(session,chunk)));
-          results.flat().forEach((item:any)=>{if(item?.row_number&&((Array.isArray(item.candidates)&&item.candidates.length)||(Array.isArray(item.company_candidates)&&item.company_candidates.length)))matchMap[String(item.row_number)]=item;});
-          setProgress(Math.min(100,Math.round(Math.min(i+3,chunks.length)/Math.max(1,chunks.length)*100)));
-          setStatus("Checking existing catalogue records: "+Math.min(unique.length,(i+3)*500).toLocaleString()+" of "+unique.length.toLocaleString()+" unique rows…");
+        // Work through one company at a time and cap concurrent database requests.
+        for(const companyGroup of chunksByCompany){
+          for(let i=0;i<companyGroup.chunks.length;i+=2){
+            const results=await Promise.all(companyGroup.chunks.slice(i,i+2).map(chunk=>findCatalogueProductMatches(session,chunk)));
+            results.flat().forEach((item:any)=>{if(item?.row_number&&((Array.isArray(item.candidates)&&item.candidates.length)||(Array.isArray(item.company_candidates)&&item.company_candidates.length)))matchMap[String(item.row_number)]=item;});
+            completedChunks+=Math.min(2,companyGroup.chunks.length-i);
+            setProgress(Math.min(100,Math.round(completedChunks/Math.max(1,totalChunks)*100)));
+            setStatus("Checking "+companyGroup.companyKey+" products; "+completedChunks.toLocaleString()+" of "+totalChunks.toLocaleString()+" company-specific batches completed ("+uniqueCount.toLocaleString()+" unique products overall)…");
+          }
         }
       }else{
         setProgress(100);
         setStatus("No existing company records found. Skipping unnecessary product-match requests for this first catalogue upload.");
       }
       setExistingMatches(matchMap);setRows(parsed);
-      setStatus(parsed.length.toLocaleString()+" rows reviewed. "+Object.keys(matchMap).length.toLocaleString()+" rows have possible matches in the existing product master.");}
+      setStatus(parsed.length.toLocaleString()+" rows reviewed across "+companyGroups.size.toLocaleString()+" companies. "+uniqueCount.toLocaleString()+" unique company-product records checked; "+Object.keys(matchMap).length.toLocaleString()+" rows have possible matches in the existing product master.");}
     catch(e){setFile(null);setRows([]);setError(e instanceof Error?e.message:"Could not read this CSV file.");}
     finally{setBusy(false);}
   };
