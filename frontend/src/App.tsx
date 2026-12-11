@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchProductEditorDetails, fetchProductEditorOptions, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -560,6 +560,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [error,setError]=useState("");
   const [packs,setPacks]=useState<Pack[]>([]);
   const [aliases,setAliases]=useState<any[]>([]);
+  const [substitutes,setSubstitutes]=useState<any[]>([]);
   const [newAlias,setNewAlias]=useState("");
   const [editorOpen,setEditorOpen]=useState(false);
   const [detailLoading,setDetailLoading]=useState(false);
@@ -578,12 +579,13 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     finally{setLoading(false);}
   };
   useEffect(()=>{loadOptions().then(()=>loadProducts("")).catch(e=>{setError(e instanceof Error?e.message:"Could not load directory options.");setLoading(false);});},[session]);
-  const openNew=()=>{setSelectedId("");setForm(emptyForm());setPacks([]);setAliases([]);setNewAlias("");setError("");setEditorOpen(true);};
+  const openNew=()=>{setSelectedId("");setForm(emptyForm());setPacks([]);setAliases([]);setSubstitutes([]);setNewAlias("");setError("");setEditorOpen(true);};
   const openProduct=async(product:ProductRow)=>{
     setSelectedId(product.id);setForm({...emptyForm(),name:product.name,company_id:product.company_id||"",subsidiary_company_id:product.subsidiary_company_id||"",division_id:product.division_id||"",brand_id:product.brand_id||"",generic_name:product.generic_name||"",strength_text:product.strength_text||"",composition:product.composition||"",strength_value:product.strength_value===null?"":String(product.strength_value),strength_unit:product.strength_unit||"",dosage_form:product.dosage_form||"",release_type:product.release_type||"",product_variant:product.product_variant||"",verification_status:product.verification_status||"unverified",is_published:!!product.is_published});
     setEditorOpen(true);setDetailLoading(true);setError("");
     try{
-      const detail=await fetchProductEditorDetails(session,product.id);
+      const [detail,similar]=await Promise.all([fetchProductEditorDetails(session,product.id),fetchProductSubstitutes(session,product.id)]);
+      setSubstitutes(Array.isArray(similar)?similar:[]);
       setPacks((detail.packs||[]).map((p:any)=>({id:p.id,pack_description:p.pack_description,normalized_pack:p.normalized_pack,pack_quantity:p.pack_quantity===null?"":String(p.pack_quantity),pack_unit:p.pack_unit||"",verification_status:p.verification_status})));
       setAliases(detail.aliases||[]);
       setField("identity_notes",detail.identity?.identity_notes||"");
@@ -657,6 +659,10 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
               <label>Product variant<input value={form.product_variant} onChange={e=>setField("product_variant",e.target.value)} placeholder="Flavour, sugar-free, paediatric…"/></label>
               <label className="wide-field">Identity notes<textarea value={form.identity_notes} onChange={e=>setField("identity_notes",e.target.value)} placeholder="Evidence, source or clarification notes"/></label>
             </div></details>
+          </div>
+          <div className="product-form-section"><h4>Same-composition substitutes</h4>
+            <p className="product-form-help">Only published, verified products with the same complete active-ingredient composition, dosage form and release type are shown. Different strengths or formulations are not treated as substitutes.</p>
+            {substitutes.length===0?<div className="product-form-help">No verified public substitute found for this exact composition yet.</div>:substitutes.map((item:any)=><div className="alias-existing" key={item.product_id}><span><b>{item.product_name}</b><small>{item.company_name} · {item.dosage_form||"Form not specified"} · {item.release_type||"Release not specified"}</small></span><span>Verified</span></div>)}
           </div>
           <div className="product-form-section"><div className="product-form-section-title"><h4>Pack sizes and configurations</h4><button className="outline-button" onClick={addPack}><Plus size={14}/> Add pack</button></div><p className="product-form-help">Pack size is kept separate from product identity. A 10-tablet strip and a 15-tablet strip can belong to the same product.</p>
             {packs.length===0?<div className="product-form-help">No pack configuration entered yet.</div>:packs.map((p,i)=><div className="pack-edit-row" key={p.id||"new-"+i}><label>Pack description<input value={p.pack_description} onChange={e=>updatePack(i,"pack_description",e.target.value)} placeholder="e.g. 10 tablets / 1 x 10 strip"/></label><label>Quantity<input value={p.pack_quantity} onChange={e=>updatePack(i,"pack_quantity",e.target.value)} inputMode="decimal" placeholder="10"/></label><label>Unit<input value={p.pack_unit} onChange={e=>updatePack(i,"pack_unit",e.target.value)} placeholder="tablets, ml, g, vials"/></label><label>Verification<select value={p.verification_status} onChange={e=>updatePack(i,"verification_status",e.target.value)}><option value="unverified">Unverified</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>{!p.id&&<button className="remove-pack-button" onClick={()=>removePack(i)} aria-label="Remove unsaved pack"><Trash2 size={14}/></button>}</div>)}
