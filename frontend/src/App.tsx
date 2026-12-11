@@ -206,24 +206,21 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
 }
 
 
-type CompositionMasterCsvRow={ingredient_master_entry:string;strength_value:string;strength_unit:string;row_number:number};
+type CompositionMasterCsvRow={ingredient_master_entry:string;strength:string;row_number:number};
 function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
-  const input=source.replace(/^\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
+  const input=source.replace(/^\\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("The CSV must contain a header row and at least one ingredient.");
   const headers=matrix[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
-  const find=(...names:string[])=>headers.findIndex(h=>names.includes(h));
-  const nameIndex=find("ingredientmasterentry","ingredientmaster","ingredientname");
-  const strengthIndex=find("strengthvalue","strength");
-  const unitIndex=find("strengthunit","unit");
-  if(nameIndex<0||strengthIndex<0||unitIndex<0)throw new Error("Required columns: ingredient_master_entry, strength_value, strength_unit. Download the template for the exact format.");
-  const parsed=matrix.slice(1).map((cells,i)=>({ingredient_master_entry:(cells[nameIndex]||"").trim(),strength_value:(cells[strengthIndex]||"").trim(),strength_unit:(cells[unitIndex]||"").trim(),row_number:i+2})).filter(r=>r.ingredient_master_entry||r.strength_value||r.strength_unit);
+  const nameIndex=headers.findIndex(h=>["ingredientmasterentry","ingredientmaster","ingredientname"].includes(h));
+  const strengthIndex=headers.findIndex(h=>h==="strength");
+  if(nameIndex<0||strengthIndex<0)throw new Error("Required columns: ingredient_master_entry, strength. Download the template for the exact format.");
+  const parsed=matrix.slice(1).map((cells,i)=>({ingredient_master_entry:(cells[nameIndex]||"").trim(),strength:(cells[strengthIndex]||"").trim(),row_number:i+2})).filter(r=>r.ingredient_master_entry||r.strength);
   const seen=new Set<string>();
   for(const r of parsed){
     if(!r.ingredient_master_entry)throw new Error("Row "+r.row_number+": ingredient_master_entry is blank.");
-    if(!r.strength_value||!Number.isFinite(Number(r.strength_value))||Number(r.strength_value)<=0)throw new Error("Row "+r.row_number+": enter a positive numeric strength_value.");
-    if(!r.strength_unit)throw new Error("Row "+r.row_number+": strength_unit is required (for example mg, mcg or mg/5ml).");
-    const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+    if(!r.strength||!/^\\d+(?:\\.\\d+)?\\s*[^\\s,]+(?:\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*[^\\s,]+)?$/i.test(r.strength))throw new Error("Row "+r.row_number+": enter strength with its unit together, e.g. 500 mg, 125 mg/5ml or 50 mg/ml.");
+    const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
     if(seen.has(key))throw new Error("Duplicate ingredient master entry in the CSV: "+r.ingredient_master_entry+" (row "+r.row_number+").");
     seen.add(key);
   }
@@ -594,7 +591,6 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [selectedIngredientId,setSelectedIngredientId]=useState("");
   const [newIngredientName,setNewIngredientName]=useState("");
   const [componentStrength,setComponentStrength]=useState("");
-  const [componentUnit,setComponentUnit]=useState("mg");
   const [newSubsidiaryName,setNewSubsidiaryName]=useState("");
   const [newDivisionName,setNewDivisionName]=useState("");
   const [newBrandName,setNewBrandName]=useState("");
@@ -652,7 +648,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     try{
       const [detail,similar,components]=await Promise.all([fetchProductEditorDetails(session,product.id),fetchProductSubstitutes(session,product.id),fetchProductIngredients(session,product.id)]);
       setSubstitutes(Array.isArray(similar)?similar:[]);
-      setIngredientRows((components||[]).map((r:any)=>({id:r.id,ingredient_id:r.ingredient_id,ingredient_name:r.active_ingredients?.name||"Unknown ingredient",ingredient_status:r.active_ingredients?.verification_status||"pending_review",strength_value:r.strength_value===null?"":String(r.strength_value),strength_unit:r.strength_unit||"",salt_form:r.salt_form||"",strength_basis:r.strength_basis||"per unit",sort_order:r.sort_order||0,verification_status:r.verification_status||"unverified",source_note:r.source_note||""})));
+      setIngredientRows((components||[]).map((r:any)=>({id:r.id,ingredient_id:r.ingredient_id,ingredient_name:r.active_ingredients?.name||"Unknown ingredient",ingredient_status:r.active_ingredients?.verification_status||"pending_review",strength_text:[r.strength_value===null?"":String(r.strength_value),r.strength_unit||""].filter(Boolean).join(" "),salt_form:r.salt_form||"",strength_basis:r.strength_basis||"per unit",sort_order:r.sort_order||0,verification_status:r.verification_status||"unverified",source_note:r.source_note||""})));
       setIngredientsLoaded(true);
       setPacks((detail.packs||[]).map((p:any)=>({id:p.id,pack_description:p.pack_description,normalized_pack:p.normalized_pack,pack_quantity:p.pack_quantity===null?"":String(p.pack_quantity),pack_unit:p.pack_unit||"",verification_status:p.verification_status})));
       setAliases(detail.aliases||[]);
@@ -681,7 +677,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
       const productId=selectedId||saved.id;
       if(!productId)throw new Error("The product was saved but its record ID was not returned. Reload the product list before editing packs.");
       for(const item of ingredientRows){const master=ingredientOptions.find((x:any)=>x.id===item.ingredient_id);if(master&&master.verification_status!==item.ingredient_status){await updateAdminIngredient(session,item.ingredient_id,{verification_status:item.ingredient_status,updated_at:new Date().toISOString()});master.verification_status=item.ingredient_status;}}
-      await saveAdminProductIngredients(session,productId,ingredientRows.map((item:any,index:number)=>({ingredient_id:item.ingredient_id,strength_value:item.strength_value!==""&&item.strength_value!==null?Number(item.strength_value):null,strength_unit:item.strength_unit,salt_form:item.salt_form,strength_basis:item.strength_basis,sort_order:index+1,verification_status:item.verification_status,source_note:item.source_note||""})));
+      await saveAdminProductIngredients(session,productId,ingredientRows.map((item:any,index:number)=>({ingredient_id:item.ingredient_id,strength_value:Number(String(item.strength_text||"").match(/^\\d+(?:\\.\\d+)?/)?.[0]||0),strength_unit:String(item.strength_text||"").replace(/^\\d+(?:\\.\\d+)?\\s*/,""),salt_form:item.salt_form,strength_basis:item.strength_basis,sort_order:index+1,verification_status:item.verification_status,source_note:item.source_note||""})));
       await saveProductIdentityNotes(session,productId,form.identity_notes,form.verification_status);
       for(const p of packs){
         if(!p.pack_description.trim())continue;
@@ -710,15 +706,14 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const applyIngredientMasterSelection=(id:string)=>{
     setSelectedIngredientId(id);
     const selected=ingredientOptions.find((x:any)=>x.id===id);if(!selected)return;
-    const match=String(selected.name||"").match(/(?:^|\s)(\d+(?:\.\d+)?)\s*(mg\s*\/\s*\d+(?:\.\d+)?\s*ml|mcg\s*\/\s*\d+(?:\.\d+)?\s*ml|g\s*\/\s*\d+(?:\.\d+)?\s*ml|mg|mcg|µg|ug|gm|g|iu|%|ml)\s*$/i);
-    if(match){setComponentStrength(match[1]);setComponentUnit(match[2].replace(/\s+/g,"").toLowerCase());}
-    else {const number=String(selected.name||"").match(/(?:^|\s)(\d+(?:\.\d+)?)\s*$/);if(number)setComponentStrength(number[1]);}
+    const match=String(selected.name||"").match(/(?:^|\\s)(\\d+(?:\\.\\d+)?\\s*[^\\s]+(?:\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*[^\\s]+)?)\\s*$/i);
+    setComponentStrength(match?match[1].replace(/\\s+/g," ").trim():"");
   };
   const addIngredientComponent=()=>{
     const selected=ingredientOptions.find((x:any)=>x.id===selectedIngredientId);if(!selected){setError("Select an ingredient from the master list.");return;}
-    if(!componentStrength.trim()||!componentUnit.trim()){setError("Enter the exact strength value and unit.");return;}
+    if(!componentStrength.trim()||!/^\\d+(?:\\.\\d+)?\\s*[^\\s,]+(?:\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*[^\\s,]+)?$/i.test(componentStrength.trim())){setError("Enter the exact strength with its unit, e.g. 500 mg or 125 mg/5ml.");return;}
     if(ingredientRows.some((x:any)=>x.ingredient_id===selected.id)){setError("This ingredient is already listed for this product.");return;}
-    setIngredientRows(old=>[...old,{ingredient_id:selected.id,ingredient_name:selected.name,ingredient_status:selected.verification_status,strength_value:componentStrength,strength_unit:componentUnit,salt_form:"",strength_basis:"per unit",verification_status:"pending_review",source_note:""}]);
+    setIngredientRows(old=>[...old,{ingredient_id:selected.id,ingredient_name:selected.name,ingredient_status:selected.verification_status,strength_text:componentStrength.trim(),salt_form:"",strength_basis:"per unit",verification_status:"pending_review",source_note:""}]);
     setComponentStrength("");setError("");
   };
   const updateIngredientRow=(index:number,key:string,value:string)=>setIngredientRows(old=>old.map((r:any,i:number)=>i===index?{...r,[key]:value}:r));
@@ -777,16 +772,15 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
             <div className="product-inline-create"><input value={newBrandName} onChange={e=>setNewBrandName(e.target.value)} placeholder="New brand name"/><button type="button" className="outline-button" disabled={!form.company_id||addingDirectory!==null} onClick={()=>createLinkedEntry("brand")}>{addingDirectory==="brand"?"Adding…":"+ Add brand"}</button></div>
           </div></div>
           <div className="product-form-section ingredient-editor-section"><div className="product-form-section-title"><h4>Structured active ingredients</h4><span className="product-form-help">Used for exact composition filters and substitute checks</span></div>
-            <p className="product-form-help">Add every active ingredient separately. Keep the ingredient and its strength together in the Ingredient Master, for example Ethosuximide 50 mg/ml, Amitriptyline 25, Paracetamol 500 mg or Paracetamol 125 mg/5 ml. Enter or confirm its numeric strength and unit below. For liquid strengths, include the denominator in the unit, such as mg/5ml.</p>
+            <p className="product-form-help">Add every active ingredient separately. Select its Ingredient Master entry, then enter or confirm its complete strength with the unit in the same field, for example 500 mg, 125 mg/5ml or 50 mg/ml.</p>
             <div className="ingredient-add-grid">
               <label>Ingredient master<select value={selectedIngredientId} onChange={e=>applyIngredientMasterSelection(e.target.value)}><option value="">Select active ingredient</option>{ingredientOptions.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {x.verification_status}</option>)}</select></label>
-              <label>Strength value<input value={componentStrength} onChange={e=>setComponentStrength(e.target.value)} inputMode="decimal" placeholder="e.g. 500"/></label>
-              <label>Unit<input value={componentUnit} onChange={e=>setComponentUnit(e.target.value)} placeholder="mg, mcg, IU, %"/></label>
+              <label>Strength<input value={componentStrength} onChange={e=>setComponentStrength(e.target.value)} placeholder="e.g. 500 mg, 125 mg/5ml, 50 mg/ml"/></label>
               <button type="button" className="outline-button" onClick={addIngredientComponent}>+ Add to composition</button>
             </div>
             <div className="ingredient-master-add"><input value={newIngredientName} onChange={e=>setNewIngredientName(e.target.value)} placeholder="e.g. Paracetamol 500 mg / Ethosuximide 50 mg/ml"/><button type="button" className="outline-button" disabled={addingDirectory!==null} onClick={addIngredientMaster}>{addingDirectory==="brand"?"Adding…":"+ Add ingredient to master"}</button></div>
-            {ingredientRows.length===0?<div className="product-form-help">No structured ingredients added yet. This product will not qualify for exact composition substitute matching until all active ingredients and strengths are entered and reviewed.</div>:<div className="ingredient-component-list">{ingredientRows.map((r:any,i:number)=><div className="ingredient-component-row" key={r.id||r.ingredient_id}><div className="ingredient-component-name"><b>{r.ingredient_name}</b><small>Master: {r.ingredient_status}</small></div><label>Strength<input value={r.strength_value} onChange={e=>updateIngredientRow(i,"strength_value",e.target.value)} inputMode="decimal" placeholder="Required"/></label><label>Unit<input value={r.strength_unit} onChange={e=>updateIngredientRow(i,"strength_unit",e.target.value)} placeholder="mg"/></label><label>Master status<select value={r.ingredient_status} onChange={e=>updateIngredientRow(i,"ingredient_status",e.target.value)}><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><label>Component status<select value={r.verification_status} onChange={e=>updateIngredientRow(i,"verification_status",e.target.value)}><option value="unverified">Unverified</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><button type="button" className="remove-pack-button" onClick={()=>setIngredientRows(old=>old.filter((_:any,j:number)=>j!==i))} aria-label="Remove ingredient"><Trash2 size={14}/></button></div>)}</div>}
-            <p className="product-form-help">A component can participate in substitute matching only when its ingredient master record and product component are both verified, with a numeric strength and unit. The product itself must also be verified and published.</p>
+            {ingredientRows.length===0?<div className="product-form-help">No structured ingredients added yet. This product will not qualify for exact composition substitute matching until all active ingredients and strengths are entered and reviewed.</div>:<div className="ingredient-component-list">{ingredientRows.map((r:any,i:number)=><div className="ingredient-component-row" key={r.id||r.ingredient_id}><div className="ingredient-component-name"><b>{r.ingredient_name}</b><small>Master: {r.ingredient_status}</small></div><label>Strength<input value={r.strength_text} onChange={e=>updateIngredientRow(i,"strength_text",e.target.value)} placeholder="e.g. 500 mg or 125 mg/5ml"/></label><label>Master status<select value={r.ingredient_status} onChange={e=>updateIngredientRow(i,"ingredient_status",e.target.value)}><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><label>Component status<select value={r.verification_status} onChange={e=>updateIngredientRow(i,"verification_status",e.target.value)}><option value="unverified">Unverified</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><button type="button" className="remove-pack-button" onClick={()=>setIngredientRows(old=>old.filter((_:any,j:number)=>j!==i))} aria-label="Remove ingredient"><Trash2 size={14}/></button></div>)}</div>}
+            <p className="product-form-help">A component can participate in substitute matching only when its ingredient master record and product component are both verified, with a complete strength. The product itself must also be verified and published.</p>
           </div>
             <details className="product-advanced-details"><summary>Additional medicine details (optional)</summary><div className="product-form-grid">
               <label>Generic name<input value={form.generic_name} onChange={e=>setField("generic_name",e.target.value)} placeholder="Optional generic / molecule name"/></label>
@@ -848,12 +842,12 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
   const [message,setMessage]=useState("");
   const downloadTemplate=()=>{
     const csv=[
-      "ingredient_master_entry,strength_value,strength_unit",
-      "Paracetamol 500 mg,500,mg",
-      "Paracetamol 125 mg/5 ml,125,mg/5ml",
-      "Amoxicillin 500 mg,500,mg",
-      "Clavulanic Acid 125 mg,125,mg",
-      "Ethosuximide 50 mg/ml,50,mg/ml"
+      "ingredient_master_entry,strength",
+      "Paracetamol 500 mg,500 mg",
+      "Paracetamol 125 mg/5 ml,125 mg/5ml",
+      "Amoxicillin 500 mg,500 mg",
+      "Clavulanic Acid 125 mg,125 mg",
+      "Ethosuximide 50 mg/ml,50 mg/ml"
     ].join("\r\n");
     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-ingredient-master.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
   };
@@ -895,7 +889,7 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
     <div className="page-intro"><p className="eyebrow">COMPOSITION DATA MANAGEMENT</p><h2>Composition Ingredient Master</h2><p className="muted">Build the reusable list of active ingredient entries. This upload does not edit products or assign compositions to products.</p></div>
     <div className="composition-import-card">
       <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload ingredient master CSV</b><small>One row per ingredient master entry · No product details required</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
-      <div className="composition-upload-guidance"><b>Only three columns</b><span>ingredient_master_entry · strength_value · strength_unit</span><small>Enter the complete entry, such as Amoxicillin 500 mg or Clavulanic Acid 125 mg. For combination medicines, add each ingredient as its own separate row. You will link multiple entries to a product manually later in Product Management.</small></div>
+      <div className="composition-upload-guidance"><b>Only two columns</b><span>ingredient_master_entry · strength</span><small>Enter the complete entry, such as Amoxicillin 500 mg or Clavulanic Acid 125 mg. For combination medicines, add each ingredient as its own separate row. You will link multiple entries to a product manually later in Product Management.</small></div>
       <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value="";chooseFile(file);}}/></label>
       {fileName&&<div className="catalogue-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} ingredient master entries</span></div>}
       {message&&<div className="catalogue-status">{message}</div>}
@@ -905,7 +899,7 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
     {preview&&<div className="composition-import-card">
       <div className="catalogue-import-head"><div><span className="composition-import-icon"><Search size={18}/></span><span><b>Ingredient master review</b><small>Only new entries will be imported. No product compositions will be changed.</small></span></div></div>
       <div className="composition-count-grid"><div><b>{rows.length}</b><span>CSV entries</span></div><div><b>{preview.newRows.length}</b><span>New entries</span></div><div><b>{preview.duplicates.length}</b><span>Already exist</span></div><div><b>{preview.fileDuplicates.length}</b><span>Repeated in CSV</span></div></div>
-      <div className="composition-review-list">{preview.newRows.slice(0,100).map(r=><div className="composition-review-row ready" key={r.row_number}><div className="composition-review-main"><b>{r.ingredient_master_entry}</b><span>{r.strength_value} {r.strength_unit} · CSV row {r.row_number}</span></div><span className="composition-review-tag ready">new</span></div>)}</div>
+      <div className="composition-review-list">{preview.newRows.slice(0,100).map(r=><div className="composition-review-row ready" key={r.row_number}><div className="composition-review-main"><b>{r.ingredient_master_entry}</b><span>{r.strength} · CSV row {r.row_number}</span></div><span className="composition-review-tag ready">new</span></div>)}</div>
       {preview.newRows.length>100&&<p className="composition-warning">Showing first 100 of {preview.newRows.length.toLocaleString()} new entries. All new entries will be imported.</p>}
       {preview.duplicates.length>0&&<p className="composition-warning">{preview.duplicates.length} entries already exist in the ingredient master and will be skipped.</p>}
       {importing&&<div className="catalogue-progress"><span>Adding {progress.done} of {progress.total} ingredient entries</span><div><i style={{width:(progress.total?progress.done/progress.total*100:0)+"%"}}/></div></div>}
