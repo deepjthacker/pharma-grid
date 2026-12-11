@@ -90,6 +90,14 @@ export async function fetchAdminProducts(session:AuthSession,query:string){
   const order=query.trim()?"&order=name.asc":"&order=created_at.desc";
   return apiRequest("products?select="+fields+filter+order+"&limit=50",session);
 }
+const publicReadSession:AuthSession={access_token:SUPABASE_PUBLISHABLE_KEY,refresh_token:"",expires_at:Math.floor(Date.now()/1000)+86400,user:{id:"public"}};
+export async function searchPublicProducts(query:string){
+  const term=encodeURIComponent(query.trim());
+  return apiRequest("products?select=id,name,composition,strength_text,dosage_form,release_type,companies(name)&is_published=eq.true&verification_status=eq.verified&or=(name.ilike.*"+term+"*,composition.ilike.*"+term+"*)&order=name.asc&limit=30",publicReadSession);
+}
+export async function fetchPublicProductSubstitutes(productId:string){
+  return apiRequest("rpc/find_product_substitutes",publicReadSession,"POST",{p_product_id:productId,p_limit:20});
+}
 export async function fetchProductSubstitutes(session:AuthSession,productId:string){
   return apiRequest("rpc/find_product_substitutes",session,"POST",{p_product_id:productId,p_limit:20});
 }
