@@ -872,9 +872,8 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
     setImporting(true);setError("");setMessage("");setProgress({done:0,total:chunks.length,products:0,components:0,ingredients:0});
     let products=0,components=0,ingredients=0,done=0;
     try{
-      for(const chunk of chunks){const response:any=await importProductCompositions(session,chunk);products+=Number(response?.imported_products||0);components+=Number(response?.imported_components||0);ingredients+=Number(response?.new_ingredients||0);done++;setProgress({done,total:chunks.length,products,components,ingredients});}
-      setGroups(old=>old.map(g=>chosen.has(g.group_key)?{...g,status:"imported",reason:"Imported successfully; ingredient and component records remain pending review"}:g));
-      setSelected([]);setMessage("Import complete: "+products+" products, "+components+" ingredient components and "+ingredients+" new ingredient master records. All imported composition records remain pending review.");
+      for(const chunk of chunks){const response:any=await importProductCompositions(session,chunk);products+=Number(response?.imported_products||0);components+=Number(response?.imported_components||0);ingredients+=Number(response?.new_ingredients||0);const completedKeys=new Set(chunk.map(compositionGroupKey));setGroups(old=>old.map(g=>completedKeys.has(g.group_key)?{...g,status:"imported",reason:"Imported successfully; ingredient and component records remain pending review"}:g));setSelected(old=>old.filter(key=>!completedKeys.has(key)));done++;setProgress({done,total:chunks.length,products,components,ingredients});}
+      setMessage("Import complete: "+products+" products, "+components+" ingredient components and "+ingredients+" new ingredient master records. All imported composition records remain pending review.");
       onNotice("Bulk composition import completed. Imported records remain pending review and are not substitute-eligible.");
     }catch(e){setError("Import stopped after "+products+" products were saved. "+(e instanceof Error?e.message:"Please review the remaining selected products and retry."));}
     finally{setImporting(false);}
@@ -886,7 +885,7 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
     <div className="composition-import-card">
       <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload composition CSV</b><small>One row per active ingredient · Multiple rows per product are grouped automatically</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
       <div className="composition-upload-guidance"><b>Required columns</b><span>product_name · company_name · ingredient_name · strength_value · strength_unit</span><small>Optional: product_id, salt_form, strength_basis, dosage_form, release_type, product_variant, source_note, component_order.</small></div>
-      <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>chooseFile(e.target.files?.[0])}/></label>
+      <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value="";chooseFile(file);}}/></label>
       {fileName&&<div className="catalogue-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} ingredient rows · {new Set(rows.map(compositionGroupKey)).size.toLocaleString()} product groups</span></div>}
       {message&&<div className="catalogue-status">{message}</div>}
       {error&&<div className="auth-error">{error}</div>}
