@@ -124,6 +124,9 @@ export type CatalogueImportRow = {
   division_name:string;
   brand_name:string;
   generic_name:string;
+  composition:string;
+  release_type:string;
+  product_variant:string;
   strength:string;
   dosage_form:string;
   pack_size:string;
@@ -152,6 +155,6 @@ export type CatalogueProductMatchCandidate = {
   strength_text:string|null; dosage_form:string|null; composition:string|null; release_type:string|null;
   product_score:number; company_score:number; confidence:number; reason:string;
 };
-export async function findCatalogueProductMatches(session:AuthSession,rows:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string}[]){
+export async function findCatalogueProductMatches(session:AuthSession,rows:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string;composition:string;release_type:string;product_variant:string}[]){
   return apiRequest("rpc/admin_find_catalogue_product_matches",session,"POST",{p_rows:rows});
 }
