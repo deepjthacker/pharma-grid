@@ -392,3 +392,17 @@ body{zoom:1.08}
 .public-verified-label{flex-shrink:0;color:#168078;font-size:9px;font-weight:800;text-transform:uppercase}
 .public-unverified-label{flex-shrink:0;color:#9a641c;background:#fff5df;border:1px solid #f1dfb8;border-radius:999px;padding:4px 7px;font-size:9px;font-weight:800;text-transform:uppercase}
 @media(max-width:600px){.public-product-card{align-items:flex-start;flex-direction:column}.public-product-card .outline-button{width:100%}}
+
+.ingredient-editor-section{border:1px solid #d8e4eb;border-radius:14px;padding:16px;background:#fbfdfe}
+.ingredient-add-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin:14px 0}
+.ingredient-add-grid label,.ingredient-component-row label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650;color:#34475a}
+.ingredient-add-grid input,.ingredient-add-grid select,.ingredient-component-row input,.ingredient-component-row select,.ingredient-master-add input{width:100%;min-width:0;border:1px solid #ccd8e1;border-radius:9px;padding:10px 11px;background:#fff;color:#172b42;font:inherit}
+.ingredient-master-add{display:flex;gap:9px;margin:10px 0 14px}
+.ingredient-master-add input{flex:1}
+.ingredient-component-list{display:grid;gap:9px;margin:12px 0}
+.ingredient-component-row{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(5,minmax(95px,1fr)) 34px;gap:9px;align-items:end;padding:12px;border:1px solid #dce5eb;border-radius:11px;background:#fff}
+.ingredient-component-name{display:flex;flex-direction:column;gap:5px;align-self:center;min-width:0;overflow-wrap:anywhere}
+.ingredient-component-name small{font-size:11px;color:#728196}
+.ingredient-component-row .remove-pack-button{align-self:end}
+@media(max-width:900px){.ingredient-add-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ingredient-component-row{grid-template-columns:repeat(2,minmax(0,1fr))}.ingredient-component-name{grid-column:1/-1}.ingredient-component-row .remove-pack-button{justify-self:start}}
+@media(max-width:560px){.ingredient-add-grid{grid-template-columns:1fr}.ingredient-master-add{flex-direction:column}.ingredient-component-row{grid-template-columns:1fr}}
