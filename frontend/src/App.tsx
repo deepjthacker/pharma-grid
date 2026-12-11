@@ -883,26 +883,37 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     }catch(e){setError(e instanceof Error?e.message:"The file could not be staged. You can retry the same file safely.");setStatus("Staging stopped. Re-select the same file and retry; already staged rows will not be duplicated.");}
     finally{setBusy(false);}
   };
+  const resumeBatch=(batch:any)=>{
+    setBatchId(String(batch.id));setBatchStatus(String(batch.status||"importing"));
+    setPreview({staged_rows:Number(batch.total_rows||batch.staged_rows||0),valid_rows:1,invalid_rows:0,duplicate_rows:0});
+    setError("");setStatus("Resuming the existing batch. Previously imported rows will not be processed again.");
+  };
   const runImport=async()=>{
     if(!batchId||!preview)return;
     setBusy(true);setError("");setProgress(0);
     try{
-      let remaining=Number(preview.valid_rows||0);let imported=0;let skipped=0;
-      setBatchStatus("importing");setStatus("Creating unpublished company, division, brand and product records in controlled batches…");
-      for(let attempt=0;attempt<200&&(remaining>0||attempt===0);attempt++){
+      let remaining=1;let imported=0;let skipped=0;let completed=false;let chunksDone=0;
+      setBatchStatus("importing");setStatus("Processing the existing batch in safe, resumable chunks…");
+      // Keep each browser action short. The database locks and marks each row,
+      // so another click or resumed session cannot re-import completed rows.
+      while(chunksDone<5&&remaining>0){
         const result:any=await processCatalogueImportChunk(session,batchId,1000);
         imported+=Number(result.inserted_this_chunk||0);skipped+=Number(result.skipped_this_chunk||0);
-        remaining=Number(result.remaining_rows||0);
+        remaining=Number(result.remaining_rows||0);chunksDone++;
         const total=Number(preview.staged_rows||rows.length||1);
-        const finished=Number(preview.invalid_rows||0)+Number(preview.duplicate_rows||0)+imported+skipped;
-        setProgress(Math.min(100,Math.round(finished/total*100)));
-        setStatus("Imported "+imported.toLocaleString()+" products; "+remaining.toLocaleString()+" selected rows remaining.");
-        if(result.status==="completed")break;
+        const done=Number(result.processed_rows||0);
+        setProgress(Math.min(99,Math.round((total-remaining)/total*100)));
+        setStatus("This session: "+imported.toLocaleString()+" products imported; "+remaining.toLocaleString()+" rows still waiting.");
+        if(result.status==="completed"){completed=true;break;}
       }
-      if(remaining>0)throw new Error("The import is still in progress. You can safely continue it from this same batch.");
-      setBatchStatus("completed");setProgress(100);setStatus("Import completed. "+imported.toLocaleString()+" products created; "+skipped.toLocaleString()+" existing product-company combinations skipped.");
-      await refreshHistory();onNotice("Catalogue import completed. All imported records remain unpublished and unverified.");
-    }catch(e){setError(e instanceof Error?e.message:"Catalogue import stopped. You can continue the same batch safely.");}
+      if(completed||remaining===0){
+        setBatchStatus("completed");setProgress(100);setStatus("Import completed. "+imported.toLocaleString()+" products created in this session; "+skipped.toLocaleString()+" existing product-company combinations skipped.");
+        await refreshHistory();onNotice("Catalogue import completed. All imported records remain unpublished and unverified.");
+      }else{
+        setBatchStatus("importing");setStatus("Safe pause after "+chunksDone+" chunks. "+imported.toLocaleString()+" products imported in this session; "+remaining.toLocaleString()+" rows remain. Select Continue import to process the next group.");
+        await refreshHistory();
+      }
+    }catch(e){setError(e instanceof Error?e.message:"Catalogue import stopped. You can continue the same batch safely.");await refreshHistory();}
     finally{setBusy(false);}
   };
   const readyToImport=!!batchId&&!!preview&&["ready","importing"].includes(batchStatus);
@@ -987,7 +998,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       </div>}
     </div>
     <div className="catalogue-history"><div className="section-heading"><div><h3>Recent import batches</h3><p className="muted">Each file is fingerprinted to prevent accidental repeat imports.</p></div><button className="outline-button" onClick={refreshHistory}><RefreshCw size={14}/> Refresh</button></div>
-      {historyLoading?<p className="muted">Loading import history…</p>:history.length===0?<p className="muted">No catalogue import batches yet.</p>:<div className="catalogue-history-list">{history.map(b=><div className="catalogue-history-row" key={b.id}><div><b>{b.file_name}</b><small>{new Date(b.created_at).toLocaleString()} · {Number(b.total_rows).toLocaleString()} rows · {Number(b.imported_rows).toLocaleString()} imported · {Number(b.skipped_rows).toLocaleString()} existing duplicates skipped</small></div><span className={"catalogue-batch-status "+b.status}>{b.status}</span></div>)}</div>}
+      {historyLoading?<p className="muted">Loading import history…</p>:history.length===0?<p className="muted">No catalogue import batches yet.</p>:<div className="catalogue-history-list">{history.map(b=><div className="catalogue-history-row" key={b.id}><div><b>{b.file_name}</b><small>{new Date(b.created_at).toLocaleString()} · {Number(b.total_rows).toLocaleString()} rows · {Number(b.imported_rows).toLocaleString()} imported · {Number(b.skipped_rows).toLocaleString()} existing duplicates skipped</small></div><span className={"catalogue-batch-status "+b.status}>{b.status}</span>{["ready","importing"].includes(String(b.status))&&<button className="outline-button" disabled={busy} onClick={()=>resumeBatch(b)}>Continue import</button>}</div>)}</div>}
     </div>
     <div className="how-card"><b>Import safety rules</b><p>Exact repeats are excluded by default. Similar product names are reviewed separately. Different strengths, dosage forms and release types are not merged automatically. Every imported record remains private and unverified until an administrator completes product management.</p></div>
   </div>;
