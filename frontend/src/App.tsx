@@ -771,6 +771,14 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     selected:reviewRows.filter(r=>r.selected).length
   }),[reviewRows]);
   const updateSelected=(rowNumber:number,selected:boolean)=>setReviewRows(old=>old.map(r=>r.row_number===rowNumber?{...r,selected,matchedProductId:selected?"":r.matchedProductId}:r));
+  const selectAllInCurrentView=()=>{
+    const eligible=new Set(tabRows.filter(r=>r.category!=="invalid"&&!r.matchedProductId&&(r.companyCandidates.length===0||!!r.matchedCompanyId||r.selected)).map(r=>r.row_number));
+    setReviewRows(old=>old.map(r=>eligible.has(r.row_number)?{...r,selected:true}:r));
+  };
+  const deselectAllInCurrentView=()=>{
+    const visible=new Set(tabRows.map(r=>r.row_number));
+    setReviewRows(old=>old.map(r=>visible.has(r.row_number)?{...r,selected:false}:r));
+  };
   const updateCompanyMatch=(rowNumber:number,value:string)=>{
     const source=reviewRows.find(r=>r.row_number===rowNumber);if(!source)return;
     const companyKey=catalogueCompanyKey(source.company_name);
@@ -920,15 +928,46 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
             <button className={reviewTab==="duplicates"?"active":""} onClick={()=>{setReviewTab("duplicates");setVisibleCount(100);}}>Duplicates <b>{counts.duplicates}</b></button>
             <button className={reviewTab==="invalid"?"active":""} onClick={()=>{setReviewTab("invalid");setVisibleCount(100);}}>Incomplete <b>{counts.invalid}</b></button>
           </div>
-          <div className="catalogue-review-toolbar"><input value={reviewSearch} onChange={e=>setReviewSearch(e.target.value)} placeholder="Search product, company, division or brand…"/><span>{counts.selected.toLocaleString()} selected for import</span></div>
+          <div className="catalogue-review-toolbar"><input value={reviewSearch} onChange={e=>{setReviewSearch(e.target.value);setVisibleCount(100);}} placeholder="Search product, company, division or brand…"/><div className="catalogue-review-selection"><span>{counts.selected.toLocaleString()} selected for import</span><button type="button" className="outline-button" onClick={selectAllInCurrentView} disabled={busy||!tabRows.some(r=>r.category!=="invalid"&&!r.matchedProductId&&(r.companyCandidates.length===0||!!r.matchedCompanyId||r.selected))}>Select all in this view</button><button type="button" className="outline-button" onClick={deselectAllInCurrentView} disabled={busy||!tabRows.some(r=>r.selected)}>Deselect all</button></div></div>
           {reviewTab==="new"&&<p className="catalogue-review-note">New products and companies are selected automatically. Untick any row you do not want to import.</p>}
           {reviewTab==="possible"&&<p className="catalogue-review-note">Existing product and company matches are held for review. Strength/form conflicts remain separate variants. Choose an existing company or explicitly create a new one when a company name is similar.</p>}
           {reviewTab==="duplicates"&&<p className="catalogue-review-note">Repeated product-company and same-pack rows are unselected by default. You can tick a row to send it through the identity check; exact repeats are still protected by the database. Different pack sizes are treated as pack variants, not duplicate products.</p>}
-          <div className="catalogue-review-list">{shownRows.map(r=><div className={"catalogue-review-row "+(r.category==="duplicate"?"is-duplicate":r.category==="possible"?"is-possible":"")} key={r.row_number}>
-            <label className="catalogue-review-check"><input type="checkbox" checked={r.selected} disabled={r.category==="invalid"||(r.companyCandidates.length>0&&!r.matchedCompanyId&&!r.selected)} onChange={e=>updateSelected(r.row_number,e.target.checked)}/></label>
-            <div className="catalogue-review-main"><b>{r.product_name||"Missing product name"}</b><span>{r.company_name||"Missing company"}{r.division_name?" · "+r.division_name:""}{r.brand_name?" · "+r.brand_name:""}</span><small>CSV row {r.row_number} · {r.reason}</small>{r.related.length>0&&<small className="catalogue-related">Similar entry: {r.related[0].product_name} ({r.related[0].strength||"strength not supplied"}). Different strength/form records remain separate.</small>}{r.candidates.length>0&&<label className="catalogue-match-select">Existing product match<select value={r.matchedProductId} onChange={e=>{const m=r.candidates.find((x:any)=>x.product_id===e.target.value);setReviewRows(old=>old.map(x=>x.row_number===r.row_number?{...x,matchedProductId:e.target.value,matchedCompanyId:m?.company_id||x.matchedCompanyId,selected:!e.target.value}:x));}}><option value="">Keep as a new product / review manually</option>{r.candidates.map((m:any)=><option key={m.product_id} value={m.product_id}>{m.product_name} · {m.company_name} · {m.confidence}% match{m.pack_variants?.length?" · Packs: "+m.pack_variants.join(", "):""}</option>)}</select><small>{r.matchedProductId?"This row will be recorded as matched and will not create a second product.":"Select an existing record to prevent a duplicate, or keep it as a new product after checking identity."}</small></label>}{r.companyCandidates.length>0&&<label className="catalogue-match-select">Existing company match<select value={r.matchedCompanyId} onChange={e=>updateCompanyMatch(r.row_number,e.target.value)}><option value="">Choose company before importing</option>{r.companyCandidates.map((m:any)=><option key={m.company_id} value={m.company_id}>{m.company_name} · {m.confidence}% match</option>)}<option value="__new__">Create a new company instead</option></select><small>{r.matchedCompanyId?"The new product will be linked to this existing company.":"Do not create a second company until you confirm the match or explicitly choose a new company."}</small></label>}{r.matchedCompanyId&&!r.companyCandidates.length&&<small className="catalogue-related">Company already exists in Pharma Grid; new product will be linked to it.</small>}</div>
-            <span className={"catalogue-row-tag "+r.category}>{r.category==="new_company"?"New company + product":r.category==="new_product"?"New product":r.category==="existing_match"?"Existing product":r.category==="company_match"?"Company match":r.category==="possible"?"Possible match":r.category==="variant"?"Separate variant":r.category==="pack_variant"?"New pack size":r.category==="duplicate"?"Duplicate": "Incomplete"}</span>
-          </div>)}</div>
+          <div className="catalogue-review-list">{shownRows.map(r=>{
+            const selectedCandidate=r.candidates.find((x:any)=>x.product_id===r.matchedProductId)||r.candidates[0];
+            const similarCsv=r.related[0];
+            const showCandidate=!!selectedCandidate;
+            const candidateName=selectedCandidate?.product_name||similarCsv?.product_name||"No possible existing product found";
+            const candidateCompany=selectedCandidate?.company_name||similarCsv?.company_name||r.company_name;
+            const candidateDetail=selectedCandidate
+              ? [selectedCandidate.strength||selectedCandidate.attributes?.strength,selectedCandidate.dosage_form||selectedCandidate.attributes?.dosageForm,selectedCandidate.release_type||selectedCandidate.attributes?.releaseType].filter(Boolean).join(" · ")
+              : similarCsv?[similarCsv.strength||"Strength not supplied",similarCsv.dosage_form||"Form not supplied"].filter(Boolean).join(" · "):"No same-company candidate was found in this check.";
+            return <div className={"catalogue-review-row catalogue-compare-row "+(r.category==="duplicate"?"is-duplicate":r.category==="possible"?"is-possible":"")} key={r.row_number}>
+              <label className="catalogue-review-check"><input type="checkbox" checked={r.selected} disabled={r.category==="invalid"||(r.companyCandidates.length>0&&!r.matchedCompanyId&&!r.selected)||!!r.matchedProductId} onChange={e=>updateSelected(r.row_number,e.target.checked)}/></label>
+              <div className="catalogue-compare-grid">
+                <section className="catalogue-compare-side catalogue-uploaded-side">
+                  <div className="catalogue-compare-label">UPLOADED FROM CSV</div>
+                  <b>{r.product_name||"Missing product name"}</b>
+                  <span className="catalogue-compare-company">{r.company_name||"Missing company"}</span>
+                  {(r.strength||r.dosage_form||r.release_type||r.composition)&&<small>{[r.strength,r.dosage_form,r.release_type,r.composition].filter(Boolean).join(" · ")}</small>}
+                  {r.division_name&&<small>Division: {r.division_name}</small>}
+                  {r.brand_name&&<small>Brand: {r.brand_name}</small>}
+                  <small>CSV row {r.row_number}</small>
+                </section>
+                <section className={"catalogue-compare-side catalogue-match-side "+(showCandidate||similarCsv?"has-candidate":"no-candidate")}>
+                  <div className="catalogue-compare-label">{showCandidate?"POSSIBLE EXISTING PRODUCT":similarCsv?"SIMILAR CSV ENTRY":"SAME-COMPANY MATCH CHECK"}</div>
+                  <b>{candidateName}</b>
+                  <span className="catalogue-compare-company">{candidateCompany}</span>
+                  {candidateDetail&&<small>{candidateDetail}</small>}
+                  {showCandidate&&<small className="catalogue-match-confidence">{selectedCandidate.confidence}% match · {selectedCandidate.reason||"Review identity before linking."}</small>}
+                  {!showCandidate&&!similarCsv&&<small>{candidateDetail}</small>}
+                  {r.related.length>0&&<small className="catalogue-related">Similar CSV entry: {r.related[0].product_name}. Different strengths/forms remain separate.</small>}
+                  {r.candidates.length>0&&<label className="catalogue-match-select">Choose existing product<select value={r.matchedProductId} onChange={e=>{const m=r.candidates.find((x:any)=>x.product_id===e.target.value);setReviewRows(old=>old.map(x=>x.row_number===r.row_number?{...x,matchedProductId:e.target.value,matchedCompanyId:m?.company_id||x.matchedCompanyId,selected:!e.target.value}:x));}}><option value="">Keep as a new product / review manually</option>{r.candidates.map((m:any)=><option key={m.product_id} value={m.product_id}>{m.product_name} · {m.company_name} · {m.confidence}% match{m.pack_variants?.length?" · Packs: "+m.pack_variants.join(", "):""}</option>)}</select><small>{r.matchedProductId?"This row is linked to an existing record and will not create a second product.":"Select a confirmed match to avoid creating a duplicate, or keep it as a new product after checking identity."}</small></label>}
+                  {r.companyCandidates.length>0&&<label className="catalogue-match-select">Confirm company identity<select value={r.matchedCompanyId} onChange={e=>updateCompanyMatch(r.row_number,e.target.value)}><option value="">Choose company before importing</option>{r.companyCandidates.map((m:any)=><option key={m.company_id} value={m.company_id}>{m.company_name} · {m.confidence}% match</option>)}<option value="__new__">Create a new company instead</option></select><small>{r.matchedCompanyId?"New product will be linked to this company.":"Confirm company identity before importing this product."}</small></label>}
+                </section>
+              </div>
+              <div className="catalogue-compare-status"><span className={"catalogue-row-tag "+r.category}>{r.category==="new_company"?"New company + product":r.category==="new_product"?"New product":r.category==="existing_match"?"Existing product":r.category==="company_match"?"Company match":r.category==="possible"?"Possible match":r.category==="variant"?"Separate variant":r.category==="pack_variant"?"New pack size":r.category==="duplicate"?"Duplicate":"Incomplete"}</span><small>{r.reason}</small></div>
+            </div>;
+          })}</div>
           {tabRows.length>visibleCount&&<button className="outline-button catalogue-show-more" onClick={()=>setVisibleCount(v=>Math.min(v+100,tabRows.length))}>Show next 100 rows · {Math.max(0,tabRows.length-visibleCount).toLocaleString()} remaining</button>}
         </div>
         <div className="catalogue-actions"><button className="primary-button" onClick={stageFile} disabled={busy||!reviewRows.some(r=>r.selected||r.matchedProductId)}><UploadCloud size={15}/>{busy&&batchStatus==="staging"?"Staging…":"Stage selected rows"}</button><button className="outline-button" onClick={()=>{setFile(null);setRows([]);setReviewRows([]);setPreview(null);setBatchId("");setBatchStatus("");setStatus("");setError("");}} disabled={busy}>Clear selection</button></div>
