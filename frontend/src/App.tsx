@@ -790,7 +790,6 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
               <label>Product variant<input value={form.product_variant} onChange={e=>setField("product_variant",e.target.value)} placeholder="Flavour, sugar-free, paediatric…"/></label>
               <label className="wide-field">Identity notes<textarea value={form.identity_notes} onChange={e=>setField("identity_notes",e.target.value)} placeholder="Evidence, source or clarification notes"/></label>
             </div></details>
-          </div>
           <div className="product-form-section"><h4>Same-composition substitutes</h4>
             <p className="product-form-help">Only published, verified products with the same complete active-ingredient composition, dosage form and release type are shown. Ingredient order is ignored, but strengths must match. These are catalogue matches, not a recommendation to switch treatment.</p>
             {substitutes.length===0?<div className="product-form-help">No verified public substitute found for this exact composition yet.</div>:substitutes.map((item:any)=><div className="alias-existing" key={item.product_id}><span><b>{item.product_name}</b><small>{item.company_name} · {item.dosage_form||"Form not specified"} · {item.release_type||"Release not specified"}</small></span><span>Verified</span></div>)}
