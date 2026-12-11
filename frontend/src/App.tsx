@@ -904,10 +904,11 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     setBusy(true);setError("");setProgress(0);
     try{
       let remaining=1;let imported=0;let skipped=0;let completed=false;let chunksDone=0;
+      const sessionStartedAt=Date.now();
       setBatchStatus("importing");setStatus("Processing the existing batch in safe, resumable chunks…");
-      // Keep each browser action short. The database locks and marks each row,
-      // so another click or resumed session cannot re-import completed rows.
-      while(chunksDone<5&&remaining>0){
+      // Each database request handles only 100 rows. Continue for up to 25 seconds
+      // per click, avoiding the long single-request timeout that stopped the old import.
+      while(chunksDone<100&&remaining>0&&(chunksDone===0||Date.now()-sessionStartedAt<25000)){
         // The SQL routine performs several lookups/inserts per row. Small chunks
         // avoid statement timeouts on large catalogues; every completed row is
         // marked in the database before the next request begins.
