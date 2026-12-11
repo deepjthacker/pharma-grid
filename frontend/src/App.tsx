@@ -749,7 +749,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       if(candidates.length){
         const top=candidates[0];
         const reason=String(top.reason||"");
-        const conflict=/strength differs|dosage form differs|composition differs|release type differs|product variant differs/i.test(reason);
+        const conflict=/different strength|strength differs|different dosage form|dosage form differs|different composition|composition differs|different release type|release type differs|different product variant|product variant differs/i.test(reason)||top.level==="distinct_product"||top.match_level==="distinct_product";
         return {...r,category:conflict?"variant":"existing_match",selected:conflict&&(!companyCandidates.length||!!exactCompany),related,candidates,companyCandidates,matchedProductId:"",matchedCompanyId:exactCompany?.id||"",reason:reason||"Possible match found in the existing Pharma Grid product master. Review before importing."} as ReviewRow;
       }
       if(related.length){
@@ -922,7 +922,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       {status&&<div className="catalogue-status">{status}</div>}
       {file&&rows.length>0&&<>
         <div className="catalogue-summary-grid">
-          <div><b>{rows.length.toLocaleString()}</b><span>Source rows</span></div><div><b>{analyzed.uniqueCompanies.toLocaleString()}</b><span>Companies in file</span></div><div><b>{reviewRows.filter(r=>r.category==="new_company").length.toLocaleString()}</b><span>New companies</span></div><div><b>{reviewRows.filter(r=>r.category==="new_product").length.toLocaleString()}</b><span>New products</span></div><div><b>{(counts.possible+counts.existing+counts.companyMatches+reviewRows.filter(r=>r.category==="pack_variant").length).toLocaleString()}</b><span>Possible matches</span></div><div><b>{counts.duplicates.toLocaleString()}</b><span>Repeated rows</span></div>
+          <div><b>{rows.length.toLocaleString()}</b><span>Source rows</span></div><div><b>{analyzed.uniqueCompanies.toLocaleString()}</b><span>Companies in file</span></div><div><b>{reviewRows.filter(r=>r.category==="new_company").length.toLocaleString()}</b><span>New company first rows</span></div><div><b>{reviewRows.filter(r=>r.category==="new_product").length.toLocaleString()}</b><span>New products</span></div><div><b>{(counts.possible+counts.existing+counts.companyMatches+reviewRows.filter(r=>r.category==="pack_variant").length).toLocaleString()}</b><span>Possible matches / review</span></div><div><b>{counts.variants.toLocaleString()}</b><span>Different variants — separate</span></div><div><b>{counts.duplicates.toLocaleString()}</b><span>Repeated rows</span></div>
         </div>
         <div className="catalogue-meta-line">Identity review keeps different strengths, dosage forms and release types separate. Similar names are suggestions only; they are not automatically merged. The matcher checks existing companies and products. Product candidates show company, strength and dosage-form context. Similarity is a suggestion, never an automatic merge.</div>
         <div className="catalogue-review-workspace">
