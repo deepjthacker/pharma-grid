@@ -127,7 +127,7 @@ export async function fetchIngredientMaster(session:AuthSession){
   return apiRequest("active_ingredients?select=id,name,normalized_name,chemical_form,verification_status&order=name.asc&limit=2000",session) as Promise<IngredientOption[]>;
 }
 export async function createAdminIngredient(session:AuthSession,name:string){
-  const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+  const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   const rows=await apiRequest("active_ingredients",session,"POST",{name:name.trim(),normalized_name:normalized,verification_status:"pending_review"},"return=representation");
   return Array.isArray(rows)?rows[0]:rows;
 }
@@ -172,7 +172,7 @@ export async function saveAdminPackVariant(session:AuthSession,id:string|null,pa
   return apiRequest("product_pack_variants",session,"POST",payload);
 }
 export async function addAdminProductAlias(session:AuthSession,productId:string,companyId:string|null,alias:string){
-  return apiRequest("product_aliases",session,"POST",{product_id:productId,company_id:companyId,alias_name:alias,normalized_alias:alias.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," "),source:"admin_review",verification_status:"pending_review",created_by:session.user.id});
+  return apiRequest("product_aliases",session,"POST",{product_id:productId,company_id:companyId,alias_name:alias,normalized_alias:alias.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," "),source:"admin_review",verification_status:"pending_review",created_by:session.user.id});
 }
 
 
