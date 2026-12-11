@@ -678,6 +678,10 @@ async function parseCatalogueCsvInWorker(file:File):Promise<CatalogueCsvRecord[]
   });
 }
 const catalogueKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ");
+const catalogueIdentityDetails=(identity:ReturnType<typeof parseProductIdentity>)=>{
+  const strengths=identity.strengths.map(value=>value.replace("[unit-unspecified]"," (unit not supplied)"));
+  return [strengths.length?"Strength: "+strengths.join(" + "):"Strength not supplied in CSV or product name",identity.dosageForm?"Form: "+identity.dosageForm:"Form not supplied",identity.releaseType?"Release: "+identity.releaseType.replace(/_/g," "):""].filter(Boolean).join(" · ");
+};
 const catalogueCompanyKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
 async function sha256File(file:File){
   const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
@@ -936,11 +940,15 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
             const selectedCandidate=r.candidates.find((x:any)=>x.product_id===r.matchedProductId)||r.candidates[0];
             const similarCsv=r.related[0];
             const showCandidate=!!selectedCandidate;
+            const uploadedIdentity=parseProductIdentity(r.product_name,{strengths:r.strength?[r.strength]:[],dosageForm:r.dosage_form||undefined,composition:r.composition||undefined,releaseType:r.release_type||undefined,productVariant:r.product_variant||undefined});
+            const similarIdentity=similarCsv?parseProductIdentity(similarCsv.product_name,{strengths:similarCsv.strength?[similarCsv.strength]:[],dosageForm:similarCsv.dosage_form||undefined,composition:similarCsv.composition||undefined,releaseType:similarCsv.release_type||undefined,productVariant:similarCsv.product_variant||undefined}):null;
             const candidateName=selectedCandidate?.product_name||similarCsv?.product_name||"No possible existing product found";
             const candidateCompany=selectedCandidate?.company_name||similarCsv?.company_name||r.company_name;
             const candidateDetail=selectedCandidate
-              ? [selectedCandidate.strength||selectedCandidate.attributes?.strength,selectedCandidate.dosage_form||selectedCandidate.attributes?.dosageForm,selectedCandidate.release_type||selectedCandidate.attributes?.releaseType].filter(Boolean).join(" · ")
-              : similarCsv?[similarCsv.strength||"Strength not supplied",similarCsv.dosage_form||"Form not supplied"].filter(Boolean).join(" · "):"No same-company candidate was found in this check.";
+              ? [selectedCandidate.strength||selectedCandidate.attributes?.strength,selectedCandidate.dosage_form||selectedCandidate.attributes?.dosageForm,selectedCandidate.release_type||selectedCandidate.attributes?.releaseType].filter(Boolean).join(" · ")||catalogueIdentityDetails(parseProductIdentity(selectedCandidate.product_name))
+              : similarIdentity?catalogueIdentityDetails(similarIdentity):"No same-company candidate was found in this check.";
+            const uploadedDetail=catalogueIdentityDetails(uploadedIdentity);
+            const isSeparateVariant=r.category==="variant";
             return <div className={"catalogue-review-row catalogue-compare-row "+(r.category==="duplicate"?"is-duplicate":r.category==="possible"?"is-possible":"")} key={r.row_number}>
               <label className="catalogue-review-check"><input type="checkbox" checked={r.selected} disabled={r.category==="invalid"||(r.companyCandidates.length>0&&!r.matchedCompanyId&&!r.selected)||!!r.matchedProductId} onChange={e=>updateSelected(r.row_number,e.target.checked)}/></label>
               <div className="catalogue-compare-grid">
@@ -948,19 +956,20 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
                   <div className="catalogue-compare-label">UPLOADED FROM CSV</div>
                   <b>{r.product_name||"Missing product name"}</b>
                   <span className="catalogue-compare-company">{r.company_name||"Missing company"}</span>
-                  {(r.strength||r.dosage_form||r.release_type||r.composition)&&<small>{[r.strength,r.dosage_form,r.release_type,r.composition].filter(Boolean).join(" · ")}</small>}
+                  <small>{uploadedDetail}</small>
+                  {r.composition&&<small>Composition: {r.composition}</small>}
                   {r.division_name&&<small>Division: {r.division_name}</small>}
                   {r.brand_name&&<small>Brand: {r.brand_name}</small>}
                   <small>CSV row {r.row_number}</small>
                 </section>
                 <section className={"catalogue-compare-side catalogue-match-side "+(showCandidate||similarCsv?"has-candidate":"no-candidate")}>
-                  <div className="catalogue-compare-label">{showCandidate?"POSSIBLE EXISTING PRODUCT":similarCsv?"SIMILAR CSV ENTRY":"SAME-COMPANY MATCH CHECK"}</div>
+                  <div className="catalogue-compare-label">{showCandidate?"POSSIBLE EXISTING PRODUCT":isSeparateVariant?"DIFFERENT PRODUCT VARIANT — KEEP SEPARATE":similarCsv?"SIMILAR CSV NAME — IDENTITY REVIEW":"SAME-COMPANY MATCH CHECK"}</div>
                   <b>{candidateName}</b>
                   <span className="catalogue-compare-company">{candidateCompany}</span>
                   {candidateDetail&&<small>{candidateDetail}</small>}
                   {showCandidate&&<small className="catalogue-match-confidence">{selectedCandidate.confidence}% match · {selectedCandidate.reason||"Review identity before linking."}</small>}
                   {!showCandidate&&!similarCsv&&<small>{candidateDetail}</small>}
-                  {r.related.length>0&&<small className="catalogue-related">Similar CSV entry: {r.related[0].product_name}. Different strengths/forms remain separate.</small>}
+                  {r.related.length>0&&<small className="catalogue-related">{isSeparateVariant?"Not a duplicate. This row has a different or incomplete product identity from the related CSV row. Keep both as separate product records unless verified details prove otherwise.":"Related CSV row: "+r.related[0].product_name+". Confirm the identity before linking; a similar name alone is not a match."}</small>}
                   {r.candidates.length>0&&<label className="catalogue-match-select">Choose existing product<select value={r.matchedProductId} onChange={e=>{const m=r.candidates.find((x:any)=>x.product_id===e.target.value);setReviewRows(old=>old.map(x=>x.row_number===r.row_number?{...x,matchedProductId:e.target.value,matchedCompanyId:m?.company_id||x.matchedCompanyId,selected:!e.target.value}:x));}}><option value="">Keep as a new product / review manually</option>{r.candidates.map((m:any)=><option key={m.product_id} value={m.product_id}>{m.product_name} · {m.company_name} · {m.confidence}% match{m.pack_variants?.length?" · Packs: "+m.pack_variants.join(", "):""}</option>)}</select><small>{r.matchedProductId?"This row is linked to an existing record and will not create a second product.":"Select a confirmed match to avoid creating a duplicate, or keep it as a new product after checking identity."}</small></label>}
                   {r.companyCandidates.length>0&&<label className="catalogue-match-select">Confirm company identity<select value={r.matchedCompanyId} onChange={e=>updateCompanyMatch(r.row_number,e.target.value)}><option value="">Choose company before importing</option>{r.companyCandidates.map((m:any)=><option key={m.company_id} value={m.company_id}>{m.company_name} · {m.confidence}% match</option>)}<option value="__new__">Create a new company instead</option></select><small>{r.matchedCompanyId?"New product will be linked to this company.":"Confirm company identity before importing this product."}</small></label>}
                 </section>
