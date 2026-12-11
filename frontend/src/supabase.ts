@@ -90,6 +90,9 @@ export async function fetchAdminProducts(session:AuthSession,query:string){
   const order=query.trim()?"&order=name.asc":"&order=created_at.desc";
   return apiRequest("products?select="+fields+filter+order+"&limit=50",session);
 }
+export async function fetchProductSubstitutes(session:AuthSession,productId:string){
+  return apiRequest("rpc/find_product_substitutes",session,"POST",{p_product_id:productId,p_limit:20});
+}
 export async function fetchProductEditorDetails(session:AuthSession,productId:string){
   const id=encodeURIComponent(productId);
   const [identity,packs,aliases]=await Promise.all([
