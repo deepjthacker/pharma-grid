@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, previewCompositionImport, importProductCompositions, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow, CompositionCsvRow } from "./supabase";
 import {
@@ -206,21 +206,29 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
 }
 
 
-type CompositionPreviewGroup={group_key:string;product_id:string|null;product_name:string;company_name:string;matched_product_name:string|null;matched_company_name:string|null;row_count:number;first_row:number;existing_components:number;status:"ready"|"has_existing"|"unmatched"|"ambiguous"|"invalid"|"imported";reason:string;csv_dosage_form:string|null;csv_release_type:string|null;csv_product_variant:string|null};
-function parseCompositionCsv(source:string):CompositionCsvRow[]{
-  const input=source.replace(/^\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
-  row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("The CSV must contain a header row and at least one composition row.");
+type CompositionMasterCsvRow={ingredient_master_entry:string;strength_value:string;strength_unit:string;row_number:number};
+function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
+  const input=source.replace(/^\\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
+  row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("The CSV must contain a header row and at least one ingredient.");
   const headers=matrix[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
-  const aliases:Record<string,string[]>={product_id:["productid","productuuid"],product_name:["productname","product"],company_name:["companyname","company","parentcompany"],ingredient_name:["ingredientmasterentry","ingredientmaster","ingredientname","activeingredient","ingredient","molecule"],strength_value:["strengthvalue","strength","amount"],strength_unit:["strengthunit","unit"],salt_form:["saltform","chemicalform","salt"],strength_basis:["strengthbasis","basis"],dosage_form:["dosageform","form"],release_type:["releasetype","release"],product_variant:["productvariant","variant"],source_note:["sourcenote","source","reference"],component_order:["componentorder","order"]};
-  const indexes:Record<string,number>={};for(const [key,names] of Object.entries(aliases))indexes[key]=headers.findIndex(h=>names.includes(h));
-  for(const key of ["product_name","ingredient_name","strength_value","strength_unit"])if(indexes[key]<0)throw new Error("Missing required CSV column: "+key+". Download the template for the exact column names.");
-  if(indexes.company_name<0&&indexes.product_id<0)throw new Error("Include company_name for exact product matching, or product_id if you are identifying products by ID.");
-  const get=(cells:string[],key:string)=>indexes[key]>=0?(cells[indexes[key]]||"").trim():"";
-  return matrix.slice(1).map((cells,i)=>({product_id:get(cells,"product_id"),product_name:get(cells,"product_name"),company_name:get(cells,"company_name"),ingredient_name:get(cells,"ingredient_name"),strength_value:get(cells,"strength_value"),strength_unit:get(cells,"strength_unit"),salt_form:get(cells,"salt_form"),strength_basis:get(cells,"strength_basis")||"per unit",dosage_form:get(cells,"dosage_form"),release_type:get(cells,"release_type"),product_variant:get(cells,"product_variant"),source_note:get(cells,"source_note"),component_order:Number(get(cells,"component_order"))||i+1,row_number:i+2})).filter(r=>r.product_name||r.ingredient_name||r.strength_value);
+  const find=(...names:string[])=>headers.findIndex(h=>names.includes(h));
+  const nameIndex=find("ingredientmasterentry","ingredientmaster","ingredientname");
+  const strengthIndex=find("strengthvalue","strength");
+  const unitIndex=find("strengthunit","unit");
+  if(nameIndex<0||strengthIndex<0||unitIndex<0)throw new Error("Required columns: ingredient_master_entry, strength_value, strength_unit. Download the template for the exact format.");
+  const parsed=matrix.slice(1).map((cells,i)=>({ingredient_master_entry:(cells[nameIndex]||"").trim(),strength_value:(cells[strengthIndex]||"").trim(),strength_unit:(cells[unitIndex]||"").trim(),row_number:i+2})).filter(r=>r.ingredient_master_entry||r.strength_value||r.strength_unit);
+  const seen=new Set<string>();
+  for(const r of parsed){
+    if(!r.ingredient_master_entry)throw new Error("Row "+r.row_number+": ingredient_master_entry is blank.");
+    if(!r.strength_value||!Number.isFinite(Number(r.strength_value))||Number(r.strength_value)<=0)throw new Error("Row "+r.row_number+": enter a positive numeric strength_value.");
+    if(!r.strength_unit)throw new Error("Row "+r.row_number+": strength_unit is required (for example mg, mcg or mg/5ml).");
+    const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+    if(seen.has(key))throw new Error("Duplicate ingredient master entry in the CSV: "+r.ingredient_master_entry+" (row "+r.row_number+").");
+    seen.add(key);
+  }
+  return parsed;
 }
-const compositionGroupKey=(r:CompositionCsvRow)=>r.product_id.trim()?r.product_id.trim():"name:"+r.company_name.toLowerCase().replace(/[^a-z0-9]/g,"")+":"+r.product_name.toLowerCase().replace(/[^a-z0-9]/g,"");
-function compositionChunks(rows:CompositionCsvRow[],maxRows=450){const grouped=new Map<string,CompositionCsvRow[]>();for(const row of rows){const key=compositionGroupKey(row);grouped.set(key,[...(grouped.get(key)||[]),row]);}const chunks:CompositionCsvRow[][]=[];let current:CompositionCsvRow[]=[];for(const group of grouped.values()){if(current.length&&current.length+group.length>maxRows){chunks.push(current);current=[];}current.push(...group);}if(current.length)chunks.push(current);return chunks;}
 
 function App() {
   const [workspace, setWorkspace] = useState<Workspace>("admin");
@@ -831,85 +839,80 @@ async function sha256File(file:File){
 
 function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
   const [fileName,setFileName]=useState("");
-  const [rows,setRows]=useState<CompositionCsvRow[]>([]);
-  const [groups,setGroups]=useState<CompositionPreviewGroup[]>([]);
-  const [selected,setSelected]=useState<string[]>([]);
-  const [previewing,setPreviewing]=useState(false);
+  const [rows,setRows]=useState<CompositionMasterCsvRow[]>([]);
+  const [existing,setExisting]=useState<any[]>([]);
+  const [preview,setPreview]=useState<{newRows:CompositionMasterCsvRow[];duplicates:CompositionMasterCsvRow[];fileDuplicates:CompositionMasterCsvRow[]}|null>(null);
+  const [loading,setLoading]=useState(false);
   const [importing,setImporting]=useState(false);
-  const [progress,setProgress]=useState({done:0,total:0,products:0,components:0,ingredients:0});
+  const [progress,setProgress]=useState({done:0,total:0});
   const [error,setError]=useState("");
   const [message,setMessage]=useState("");
-  const [showAll,setShowAll]=useState(false);
   const downloadTemplate=()=>{
     const csv=[
-      "product_id,product_name,company_name,ingredient_master_entry,strength_value,strength_unit,dosage_form,release_type,product_variant,source_note,component_order",
-      ",Example Combination Tablet,Example Pharma Ltd,Paracetamol 325 mg,325,mg,Tablet,Immediate Release,Standard,Pack label,1",
-      ",Example Combination Tablet,Example Pharma Ltd,Ibuprofen 200 mg,200,mg,Tablet,Immediate Release,Standard,Pack label,2"
+      "ingredient_master_entry,strength_value,strength_unit",
+      "Paracetamol 500 mg,500,mg",
+      "Paracetamol 125 mg/5 ml,125,mg/5ml",
+      "Amoxicillin 500 mg,500,mg",
+      "Clavulanic Acid 125 mg,125,mg",
+      "Ethosuximide 50 mg/ml,50,mg/ml"
     ].join("\r\n");
-    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-template.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-ingredient-master.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
   };
   const chooseFile=async(file?:File)=>{
-    if(!file)return;setError("");setMessage("");setGroups([]);setSelected([]);setRows([]);
+    if(!file)return;setError("");setMessage("");setPreview(null);setRows([]);
     if(!file.name.toLowerCase().endsWith(".csv")){setError("Please choose a CSV file.");return;}
     if(file.size>10*1024*1024){setError("File is larger than 10 MB. Split it into smaller CSV files.");return;}
-    try{const parsed=parseCompositionCsv(await file.text());if(parsed.length>12000)throw new Error("This upload has more than 12,000 ingredient rows. Split it into smaller files.");setFileName(file.name);setRows(parsed);setMessage(parsed.length.toLocaleString()+" ingredient rows read. Run the review before importing.");}
+    try{const parsed=parseCompositionMasterCsv(await file.text());if(parsed.length>12000)throw new Error("This upload has more than 12,000 ingredient rows. Split it into smaller files.");setFileName(file.name);setRows(parsed);setMessage(parsed.length.toLocaleString()+" ingredient master entries read. Review duplicates before importing.");}
     catch(e){setError(e instanceof Error?e.message:"Could not read this CSV.");}
   };
   const runPreview=async()=>{
-    if(!rows.length)return;setPreviewing(true);setError("");setMessage("");
+    if(!rows.length)return;setLoading(true);setError("");setMessage("");
     try{
-      const result:CompositionPreviewGroup[]=[];
-      for(const chunk of compositionChunks(rows,450)){const response:any=await previewCompositionImport(session,chunk);result.push(...(response?.groups||[]));}
-      setGroups(result);setSelected(result.filter(g=>g.status==="ready").map(g=>g.group_key));
-      setMessage("Review complete. Only exact, unambiguous catalogue matches without existing structured components are selected.");
-    }catch(e){setError(e instanceof Error?e.message:"Could not review the composition file.");}
-    finally{setPreviewing(false);}
+      const master=await fetchIngredientMaster(session);setExisting(master||[]);
+      const key=(v:string)=>v.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+      const existingKeys=new Set((master||[]).map((x:any)=>key(x.name||"")));
+      const seen=new Set<string>();const newRows:CompositionMasterCsvRow[]=[];const duplicates:CompositionMasterCsvRow[]=[];const fileDuplicates:CompositionMasterCsvRow[]=[];
+      for(const r of rows){const k=key(r.ingredient_master_entry);if(existingKeys.has(k))duplicates.push(r);else if(seen.has(k))fileDuplicates.push(r);else{seen.add(k);newRows.push(r);}}
+      setPreview({newRows,duplicates,fileDuplicates});
+      setMessage("Review complete. Existing entries and repeated rows in this file will not be added again.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not check the ingredient master.");}
+    finally{setLoading(false);}
   };
-  const toggle=(key:string)=>setSelected(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);
-  const importSelected=async()=>{
-    if(!selected.length)return;
-    const chosen=new Set(selected);const selectedRows=rows.filter(r=>chosen.has(compositionGroupKey(r)));
-    const chunks=compositionChunks(selectedRows,450);
-    setImporting(true);setError("");setMessage("");setProgress({done:0,total:chunks.length,products:0,components:0,ingredients:0});
-    let products=0,components=0,ingredients=0,done=0;
+  const importNew=async()=>{
+    if(!preview?.newRows.length)return;setImporting(true);setError("");setMessage("");setProgress({done:0,total:preview.newRows.length});
+    let done=0,added=0,failed=0;
     try{
-      for(const chunk of chunks){const response:any=await importProductCompositions(session,chunk);products+=Number(response?.imported_products||0);components+=Number(response?.imported_components||0);ingredients+=Number(response?.new_ingredients||0);const completedKeys=new Set(chunk.map(compositionGroupKey));setGroups(old=>old.map(g=>completedKeys.has(g.group_key)?{...g,status:"imported",reason:"Imported successfully; ingredient and component records remain pending review"}:g));setSelected(old=>old.filter(key=>!completedKeys.has(key)));done++;setProgress({done,total:chunks.length,products,components,ingredients});}
-      setMessage("Import complete: "+products+" products, "+components+" ingredient components and "+ingredients+" new ingredient master records. All imported composition records remain pending review.");
-      onNotice("Bulk composition import completed. Imported records remain pending review and are not substitute-eligible.");
-    }catch(e){setError("Import stopped after "+products+" products were saved. "+(e instanceof Error?e.message:"Please review the remaining selected products and retry."));}
-    finally{setImporting(false);}
+      for(const row of preview.newRows){
+        try{await createAdminIngredient(session,row.ingredient_master_entry);added++;}
+        catch(e){failed++;if(failed===1)setError("Some entries could not be saved. The remaining rows will continue; you can upload the same file again safely. "+(e instanceof Error?e.message:""));}
+        done++;setProgress({done,total:preview.newRows.length});
+      }
+      setMessage("Ingredient master import finished: "+added+" added, "+preview.duplicates.length+" already existed, "+preview.fileDuplicates.length+" repeated rows skipped, "+failed+" failed.");
+      onNotice("Composition ingredient master updated. New entries remain pending review.");
+      setPreview(null);setRows([]);setFileName("");
+    }finally{setImporting(false);}
   };
-  const counts={ready:groups.filter(g=>g.status==="ready").length,existing:groups.filter(g=>g.status==="has_existing").length,unmatched:groups.filter(g=>g.status==="unmatched").length,ambiguous:groups.filter(g=>g.status==="ambiguous").length,invalid:groups.filter(g=>g.status==="invalid").length,imported:groups.filter(g=>g.status==="imported").length};
-  const visible=showAll?groups:groups.slice(0,100);
   return <div className="composition-import-page">
-    <div className="page-intro"><p className="eyebrow">PRODUCT DATA ENRICHMENT</p><h2>Bulk composition upload</h2><p className="muted">Import multiple active ingredients per product. Pharma Grid matches each product to the existing catalogue, checks the rows and saves composition records for administrator review.</p></div>
+    <div className="page-intro"><p className="eyebrow">COMPOSITION DATA MANAGEMENT</p><h2>Composition Ingredient Master</h2><p className="muted">Build the reusable list of active ingredient entries. This upload does not edit products or assign compositions to products.</p></div>
     <div className="composition-import-card">
-      <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload composition CSV</b><small>One row per active ingredient · Multiple rows per product are grouped automatically</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
-      <div className="composition-upload-guidance"><b>Required columns</b><span>product_name · ingredient_master_entry · strength_value · strength_unit · company_name (unless product_id is supplied)</span><small>One row per active ingredient. Enter the complete master label (e.g. Paracetamol 500 mg or Paracetamol 125 mg/5 ml); repeat product name and company for every ingredient. Optional: product_id, dosage_form, release_type, product_variant, source_note, component_order. Do not include salt_form or strength_basis.</small></div>
+      <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload ingredient master CSV</b><small>One row per ingredient master entry · No product details required</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
+      <div className="composition-upload-guidance"><b>Only three columns</b><span>ingredient_master_entry · strength_value · strength_unit</span><small>Enter the complete entry, such as Amoxicillin 500 mg or Clavulanic Acid 125 mg. For combination medicines, add each ingredient as its own separate row. You will link multiple entries to a product manually later in Product Management.</small></div>
       <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value="";chooseFile(file);}}/></label>
-      {fileName&&<div className="catalogue-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} ingredient rows · {new Set(rows.map(compositionGroupKey)).size.toLocaleString()} product groups</span></div>}
+      {fileName&&<div className="catalogue-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} ingredient master entries</span></div>}
       {message&&<div className="catalogue-status">{message}</div>}
       {error&&<div className="auth-error">{error}</div>}
-      <div className="composition-import-actions"><button className="primary-button" disabled={!rows.length||previewing||importing} onClick={runPreview}>{previewing?"Checking catalogue…":"Review matches and composition"}</button><button className="outline-button" disabled={!rows.length||previewing||importing} onClick={()=>{setRows([]);setGroups([]);setSelected([]);setFileName("");setMessage("");setError("");}}>Clear file</button></div>
+      <div className="composition-import-actions"><button className="primary-button" disabled={!rows.length||loading||importing} onClick={runPreview}>{loading?"Checking ingredient master…":"Review entries and duplicates"}</button><button className="outline-button" disabled={!rows.length||loading||importing} onClick={()=>{setRows([]);setPreview(null);setFileName("");setMessage("");setError("");}}>Clear file</button></div>
     </div>
-    {groups.length>0&&<div className="composition-import-card">
-      <div className="catalogue-import-head"><div><span className="composition-import-icon"><Search size={18}/></span><span><b>Catalogue match review</b><small>Nothing is saved until you confirm the selected products.</small></span></div><div className="composition-selection"><span>{selected.length} selected</span><button className="outline-button" onClick={()=>setSelected(groups.filter(g=>g.status==="ready").map(g=>g.group_key))}>Select ready only</button><button className="outline-button" onClick={()=>setSelected([])}>Clear selection</button></div></div>
-      <div className="composition-count-grid">
-        <div><b>{groups.length.toLocaleString()}</b><span>Product groups</span></div><div><b>{counts.ready}</b><span>Ready to import</span></div><div><b>{counts.existing}</b><span>Already has composition</span></div><div><b>{counts.unmatched}</b><span>No exact match</span></div><div><b>{counts.ambiguous}</b><span>Ambiguous match</span></div><div><b>{counts.invalid}</b><span>Invalid rows</span></div>
-      </div>
-      <div className="composition-review-list">{visible.map(g=><div className={"composition-review-row "+g.status} key={g.group_key}>
-        <input type="checkbox" checked={selected.includes(g.group_key)} disabled={g.status!=="ready"||importing} onChange={()=>toggle(g.group_key)}/>
-        <div className="composition-review-main"><b>{g.product_name}</b><span>{g.company_name||"Company not supplied"} · {g.row_count} ingredient component{g.row_count===1?"":"s"}</span><small>{g.matched_product_name?("Matched: "+g.matched_product_name+" · "+(g.matched_company_name||"")):g.reason}</small><small>{g.reason}</small></div>
-        <span className={"composition-review-tag "+g.status}>{g.status.replace("_"," ")}</span>
-      </div>)}</div>
-      {groups.length>100&&<button className="outline-button composition-show-more" onClick={()=>setShowAll(v=>!v)}>{showAll?"Show first 100":"Show all "+groups.length.toLocaleString()+" groups"}</button>}
-      {counts.existing>0&&<p className="composition-warning">Existing compositions are excluded. This importer will not overwrite structured ingredients already saved for a product.</p>}
-      {counts.unmatched+counts.ambiguous>0&&<p className="composition-warning">Unmatched and ambiguous products are not imported. Add the exact product ID to the CSV for ambiguous product names, or correct the company/product spelling and review again.</p>}
-      {importing&&<div className="catalogue-progress"><span>Importing {progress.done} of {progress.total} safe batches</span><div><i style={{width:(progress.total?progress.done/progress.total*100:0)+"%"}}/></div></div>}
-      {progress.products>0&&<div className="catalogue-status">Saved so far: {progress.products} products · {progress.components} components · {progress.ingredients} new ingredient names.</div>}
-      <div className="composition-import-actions"><button className="primary-button" disabled={!selected.length||importing} onClick={importSelected}>{importing?"Importing…":"Import "+selected.length+" selected products"}</button></div>
+    {preview&&<div className="composition-import-card">
+      <div className="catalogue-import-head"><div><span className="composition-import-icon"><Search size={18}/></span><span><b>Ingredient master review</b><small>Only new entries will be imported. No product compositions will be changed.</small></span></div></div>
+      <div className="composition-count-grid"><div><b>{rows.length}</b><span>CSV entries</span></div><div><b>{preview.newRows.length}</b><span>New entries</span></div><div><b>{preview.duplicates.length}</b><span>Already exist</span></div><div><b>{preview.fileDuplicates.length}</b><span>Repeated in CSV</span></div></div>
+      <div className="composition-review-list">{preview.newRows.slice(0,100).map(r=><div className="composition-review-row ready" key={r.row_number}><div className="composition-review-main"><b>{r.ingredient_master_entry}</b><span>{r.strength_value} {r.strength_unit} · CSV row {r.row_number}</span></div><span className="composition-review-tag ready">new</span></div>)}</div>
+      {preview.newRows.length>100&&<p className="composition-warning">Showing first 100 of {preview.newRows.length.toLocaleString()} new entries. All new entries will be imported.</p>}
+      {preview.duplicates.length>0&&<p className="composition-warning">{preview.duplicates.length} entries already exist in the ingredient master and will be skipped.</p>}
+      {importing&&<div className="catalogue-progress"><span>Adding {progress.done} of {progress.total} ingredient entries</span><div><i style={{width:(progress.total?progress.done/progress.total*100:0)+"%"}}/></div></div>}
+      <div className="composition-import-actions"><button className="primary-button" disabled={!preview.newRows.length||importing} onClick={importNew}>{importing?"Adding entries…":"Add "+preview.newRows.length+" new ingredient entries"}</button></div>
     </div>}
-    <div className="composition-import-card"><b>Important matching and safety rules</b><ul className="composition-rules"><li>Product and company names must match an existing catalogue record exactly after punctuation and spacing normalization.</li><li>Use product_id when duplicate product names exist under the same company.</li><li>Strength and unit are mandatory for every ingredient. Missing or invalid strengths are rejected.</li><li>New ingredient master records and product components are saved as pending review, never verified automatically.</li><li>Existing product verification and publication status are not changed. Imported compositions cannot qualify for substitute checks until reviewed and verified.</li><li>Existing structured compositions are protected from accidental overwrite.</li></ul></div>
+    <div className="composition-import-card"><b>How this master will be used later</b><ul className="composition-rules"><li>Amoxicillin 500 mg and Clavulanic Acid 125 mg are two separate master entries.</li><li>When editing a product, select the first entry and use “Add to composition”, then select the second entry.</li><li>Retail search can display the combined composition from the linked product ingredients.</li><li>New ingredient master entries remain pending review and are not automatically treated as verified.</li></ul></div>
   </div>;
 }
 
