@@ -360,3 +360,17 @@ body{zoom:1.08}
 .product-advanced-details summary{cursor:pointer;color:#3e6176;font-size:10px;font-weight:700}
 .product-advanced-details .product-form-grid{margin-top:12px}
 .alias-existing small{display:block;margin-top:3px;color:#8193a1;font-size:8px;font-weight:500}
+
+.public-product-results,.public-substitute-panel{width:min(100%,860px);margin:26px auto 0;text-align:left}
+.public-product-results h2,.public-substitute-panel h2{font-size:20px;color:#173d57;margin:0 0 12px}
+.public-product-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px;margin:9px 0;border:1px solid #e1eaf0;border-radius:12px;background:#fff}
+.public-product-card.selected{border-color:#25969e;box-shadow:0 0 0 2px #25969e16}
+.public-product-card>div{min-width:0}
+.public-product-card b{display:block;color:#1d4057;font-size:13px}
+.public-product-card small{display:block;margin-top:4px;color:#718796;font-size:10px}
+.public-product-card p,.public-substitute-panel>p{margin:7px 0 0;color:#587184;font-size:11px;line-height:1.5}
+.public-product-card .outline-button{white-space:nowrap;flex-shrink:0}
+.public-substitute-panel{padding:20px;border:1px solid #dce9ed;border-radius:14px;background:#f8fbfc}
+.public-substitute-panel .eyebrow{margin:0 0 7px;color:#21858c;font-size:9px;font-weight:800;letter-spacing:.12em}
+.public-verified-label{flex-shrink:0;color:#168078;font-size:9px;font-weight:800;text-transform:uppercase}
+@media(max-width:600px){.public-product-card{align-items:flex-start;flex-direction:column}.public-product-card .outline-button{width:100%}}
