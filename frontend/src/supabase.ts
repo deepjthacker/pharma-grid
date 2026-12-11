@@ -98,7 +98,9 @@ export async function fetchAdminProductPage(session:AuthSession,query:string,fil
   if(filters.missing==="dosage_form")params.push("dosage_form=is.null");
   if(filters.missing==="company")params.push("company_id=is.null");
   if(filters.missing==="generic_name")params.push("generic_name=is.null");
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/products?${params.join("&")}`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`,Prefer:"count=exact",Range:`${offset}-${offset+limit-1}`}});
+  let activeSession=session;
+  if(session.expires_at<=Math.floor(Date.now()/1000)+60){const refreshed=await loadAuthSession();if(!refreshed)throw new Error("Your session has expired. Please sign in again.");activeSession=refreshed;}
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/products?${params.join("&")}`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,Prefer:"count=exact",Range:`${offset}-${offset+limit-1}`}});
   const data=await response.json().catch(()=>null);
   if(!response.ok)throw new Error(data?.message||data?.details||"Could not search the product catalogue.");
   const range=response.headers.get("content-range")||"";const total=Number(range.split("/").pop());
