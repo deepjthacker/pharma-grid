@@ -685,6 +685,9 @@ function parseCatalogueCsv(source:string):CatalogueCsvRecord[] {
     division_name:["division_name","division"],
     brand_name:["brand_name","brand"],
     generic_name:["generic_name","generic","molecule"],
+    composition:["composition","ingredients","active_ingredients"],
+    release_type:["release_type","release","release_form"],
+    product_variant:["product_variant","variant"],
     strength:["strength","strength_text"],
     dosage_form:["dosage_form","form","type"],
     pack_size:["pack_size","pack_size_label","pack","pack_size_description"]
@@ -694,7 +697,7 @@ function parseCatalogueCsv(source:string):CatalogueCsvRecord[] {
   if(indexes.product_name<0||indexes.company_name<0)throw new Error("Required columns not found. The CSV must include product_name and company_name.");
   return matrix.slice(1).map((values,index)=>{
     const get=(key:string)=>{const at=indexes[key];return at>=0?String(values[at]||"").trim():"";};
-    return {row_number:index+2,product_name:get("product_name"),company_name:get("company_name"),division_name:get("division_name"),brand_name:get("brand_name"),generic_name:get("generic_name"),strength:get("strength"),dosage_form:get("dosage_form"),pack_size:get("pack_size")};
+    return {row_number:index+2,product_name:get("product_name"),company_name:get("company_name"),division_name:get("division_name"),brand_name:get("brand_name"),generic_name:get("generic_name"),composition:get("composition"),release_type:get("release_type"),product_variant:get("product_variant"),strength:get("strength"),dosage_form:get("dosage_form"),pack_size:get("pack_size")};
   });
 }
 const catalogueKey=(value:string)=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ");
@@ -787,7 +790,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       setKnownCompanies(companyOptions||[]);
       const unique=parsed.filter((r,i)=>parsed.findIndex(x=>catalogueKey(x.company_name)===catalogueKey(r.company_name)&&catalogueKey(x.product_name)===catalogueKey(r.product_name))===i&&r.company_name.trim()&&r.product_name.trim());
       const matchMap:Record<string,any[]>={};const chunks:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string}[][]=[];
-      for(let i=0;i<unique.length;i+=500)chunks.push(unique.slice(i,i+500).map(r=>({row_number:r.row_number,product_name:r.product_name,company_name:r.company_name,strength:r.strength,dosage_form:r.dosage_form,generic_name:r.generic_name})));
+      for(let i=0;i<unique.length;i+=500)chunks.push(unique.slice(i,i+500).map(r=>({row_number:r.row_number,product_name:r.product_name,company_name:r.company_name,strength:r.strength,dosage_form:r.dosage_form,generic_name:r.generic_name,composition:r.composition,release_type:r.release_type,product_variant:r.product_variant})));
       for(let i=0;i<chunks.length;i+=3){
         const results=await Promise.all(chunks.slice(i,i+3).map(chunk=>findCatalogueProductMatches(session,chunk)));
         results.flat().forEach((item:any)=>{if(item?.row_number&&((Array.isArray(item.candidates)&&item.candidates.length)||(Array.isArray(item.company_candidates)&&item.company_candidates.length)))matchMap[String(item.row_number)]=item;});
@@ -798,7 +801,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     catch(e){setFile(null);setRows([]);setError(e instanceof Error?e.message:"Could not read this CSV file.");}
   };
   const downloadTemplate=()=>{
-    const csv="product_name,company_name,division_name,brand_name,generic_name,strength,dosage_form,pack_size\nExample 500 mg Tablet,Example Pharma Ltd,General Division,Example Brand,Example molecule,500 mg,Tablet,10 tablets";
+    const csv="product_name,company_name,division_name,brand_name,generic_name,composition,strength,dosage_form,release_type,product_variant,pack_size\nExample 500 mg Tablet,Example Pharma Ltd,General Division,Example Brand,Example molecule,Example active ingredient 500 mg,500 mg,Tablet,Immediate release,Standard,10 tablets";
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="pharma-grid-catalogue-template.csv";link.click();URL.revokeObjectURL(url);
   };
   const stageFile=async()=>{
@@ -859,7 +862,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   return <div className="catalogue-import-page">
     <div className="page-intro"><p className="eyebrow">PRODUCT MASTER · BULK UPLOAD</p><h2>Bulk upload products</h2><p className="muted">Upload a catalogue, review new records and possible duplicates separately, confirm which rows should be imported, then run the import. Nothing is published automatically.</p></div>
     <div className="catalogue-import-card">
-      <div className="catalogue-import-head"><div><span className="catalogue-import-icon"><FileSpreadsheet size={20}/></span><div><b>Upload catalogue CSV</b><small>Required: product_name and company_name · Optional: division, brand and product details</small></div></div><button className="outline-button" onClick={downloadTemplate}>Download CSV template</button></div>
+      <div className="catalogue-import-head"><div><span className="catalogue-import-icon"><FileSpreadsheet size={20}/></span><div><b>Upload catalogue CSV</b><small>Required: product_name and company_name · Optional: division, brand, generic, composition, strength, form, release and pack</small></div></div><button className="outline-button" onClick={downloadTemplate}>Download CSV template</button></div>
       <label className="catalogue-file-picker"><UploadCloud size={18}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const selected=e.target.files?.[0];if(selected)selectFile(selected);e.target.value="";}}/></label>
       {file&&<div className="catalogue-file-meta"><b>{file.name}</b><span>{rows.length.toLocaleString()} data rows · {(file.size/1024/1024).toFixed(2)} MB</span></div>}
       {error&&<div className="auth-error">{error}</div>}
@@ -891,7 +894,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
         <div className="catalogue-actions"><button className="primary-button" onClick={stageFile} disabled={busy||counts.selected<1}><UploadCloud size={15}/>{busy&&batchStatus==="staging"?"Staging…":"Stage selected rows"}</button><button className="outline-button" onClick={()=>{setFile(null);setRows([]);setReviewRows([]);setPreview(null);setBatchId("");setBatchStatus("");setStatus("");setError("");}} disabled={busy}>Clear selection</button></div>
       </>}
       {busy&&<div className="catalogue-progress"><div><i style={{width:progress+"%"}}/></div><span>{progress}%</span></div>}
-      {preview&&<div className="catalogue-review-panel"><h3>Import validation summary</h3><div className="catalogue-summary-grid compact"><div><b>{Number(preview.staged_rows||0).toLocaleString()}</b><span>Rows staged</span></div><div><b>{Number(preview.valid_rows||0).toLocaleString()}</b><span>Selected rows to import</span></div><div><b>{Number(preview.duplicate_rows||0).toLocaleString()}</b><span>Excluded / duplicate rows</span></div><div><b>{Number(preview.invalid_rows||0).toLocaleString()}</b><span>Invalid rows</span></div></div><p>Created records will have verification status <b>Unverified</b> and public visibility <b>Off</b>. Product strength, dosage form, generic name and pack details are saved only when supplied.</p>
+      {preview&&<div className="catalogue-review-panel"><h3>Import validation summary</h3><div className="catalogue-summary-grid compact"><div><b>{Number(preview.staged_rows||0).toLocaleString()}</b><span>Rows staged</span></div><div><b>{Number(preview.valid_rows||0).toLocaleString()}</b><span>Selected rows to import</span></div><div><b>{Number(preview.duplicate_rows||0).toLocaleString()}</b><span>Excluded / duplicate rows</span></div><div><b>{Number(preview.invalid_rows||0).toLocaleString()}</b><span>Invalid rows</span></div></div><p>Created records will have verification status <b>Unverified</b> and public visibility <b>Off</b>. Product generic name, composition, strength, dosage form, release type, variant and pack details are saved only when supplied.</p>
         {readyToImport?<button className="primary-button" onClick={runImport} disabled={busy}><Package size={15}/>{batchStatus==="importing"?"Continue catalogue import":"Start catalogue import"}</button>:batchStatus==="completed"?<div className="auth-message">This batch is already completed.</div>:null}
       </div>}
     </div>
