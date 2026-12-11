@@ -710,7 +710,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   const [file,setFile]=useState<File|null>(null);
   const [rows,setRows]=useState<CatalogueCsvRecord[]>([]);
   const [reviewRows,setReviewRows]=useState<ReviewRow[]>([]);
-  const [existingMatches,setExistingMatches]=useState<Record<string,any[]>>({});
+  const [existingMatches,setExistingMatches]=useState<Record<string,any>>({});
   const [knownCompanies,setKnownCompanies]=useState<any[]>([]);
   const [preview,setPreview]=useState<any>(null);
   const [batchId,setBatchId]=useState("");
@@ -754,15 +754,17 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       firstCompanyRows.add(catalogueKey(r.company_name));
       if(candidates.length){
         const top=candidates[0];
-        const conflict=(top.reason||"").toLowerCase().includes("strength differs")||(top.reason||"").toLowerCase().includes("dosage form differs");
-        return {...r,category:conflict?"variant":"existing_match",selected:conflict&&(!companyCandidates.length||!!exactCompany),related,candidates,companyCandidates,matchedProductId:"",matchedCompanyId:exactCompany?.id||"",reason:top.reason||"Possible match found in the existing Pharma Grid product master. Review before importing."} as ReviewRow;
+        const reason=String(top.reason||"");
+        const conflict=/strength differs|dosage form differs|composition differs|release type differs|product variant differs/i.test(reason);
+        return {...r,category:conflict?"variant":"existing_match",selected:conflict&&(!companyCandidates.length||!!exactCompany),related,candidates,companyCandidates,matchedProductId:"",matchedCompanyId:exactCompany?.id||"",reason:reason||"Possible match found in the existing Pharma Grid product master. Review before importing."} as ReviewRow;
       }
       if(related.length){
         const other=parseProductIdentity(related[0].product_name,{strengths:related[0].strength?[related[0].strength]:[],dosageForm:related[0].dosage_form||undefined});
         const sameIdentity=identity.strengths.join("|")===other.strengths.join("|")&&identity.dosageForm===other.dosageForm&&identity.releaseType===other.releaseType;
         return {...r,category:sameIdentity?"possible":"variant",selected:!sameIdentity,related,candidates,companyCandidates,matchedProductId:"",matchedCompanyId:exactCompany?.id||"",reason:sameIdentity?"Similar base name and identity detected within this CSV. Confirm whether this is the same product or a separate catalogue entry.":"Similar base name, but strength/form/release differs. Kept selected as a separate product variant."} as ReviewRow;
       }
-      return {...r,category:isFirstCompany?"new_company":"new_product",selected:true,related,candidates,matchedProductId:"",reason:isFirstCompany?"New company and product. Selected automatically.":"New product under an existing company or a company already listed in this file. Selected automatically."} as ReviewRow;
+      if(!isKnownCompany&&companyCandidates.length)return {...r,category:"company_match",selected:false,related,candidates,companyCandidates,matchedProductId:"",matchedCompanyId:"",reason:"Possible existing company name found. Confirm the company or explicitly choose to create a new company."} as ReviewRow;
+      return {...r,category:isFirstCompany?"new_company":"new_product",selected:true,related,candidates,companyCandidates,matchedProductId:"",matchedCompanyId:exactCompany?.id||"",reason:isKnownCompany?"Existing company confirmed; new product selected automatically.":isFirstCompany?"New company and product. Selected automatically.":"New product under a company already listed in this file. Selected automatically."} as ReviewRow;
     });
     return {marked,withCategories,duplicate,invalid,uniqueCompanies,divisions,brands,valid:rows.length-duplicate-invalid};
   },[rows,existingMatches,knownCompanies]);
@@ -789,7 +791,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       const [companyOptions]=await Promise.all([fetchProductEditorOptions(session,"companies")]);
       setKnownCompanies(companyOptions||[]);
       const unique=parsed.filter((r,i)=>parsed.findIndex(x=>catalogueKey(x.company_name)===catalogueKey(r.company_name)&&catalogueKey(x.product_name)===catalogueKey(r.product_name))===i&&r.company_name.trim()&&r.product_name.trim());
-      const matchMap:Record<string,any[]>={};const chunks:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string}[][]=[];
+      const matchMap:Record<string,any>={};const chunks:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string;composition:string;release_type:string;product_variant:string}[][]=[];
       for(let i=0;i<unique.length;i+=500)chunks.push(unique.slice(i,i+500).map(r=>({row_number:r.row_number,product_name:r.product_name,company_name:r.company_name,strength:r.strength,dosage_form:r.dosage_form,generic_name:r.generic_name,composition:r.composition,release_type:r.release_type,product_variant:r.product_variant})));
       for(let i=0;i<chunks.length;i+=3){
         const results=await Promise.all(chunks.slice(i,i+3).map(chunk=>findCatalogueProductMatches(session,chunk)));
