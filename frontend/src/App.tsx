@@ -904,27 +904,30 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     setBusy(true);setError("");setProgress(0);
     try{
       let remaining=1;let imported=0;let skipped=0;let completed=false;let chunksDone=0;
-      const sessionStartedAt=Date.now();
-      setBatchStatus("importing");setStatus("Processing the existing batch in safe, resumable chunks…");
-      // Each database request handles only 100 rows. Continue for up to 25 seconds
-      // per click, avoiding the long single-request timeout that stopped the old import.
-      while(chunksDone<100&&remaining>0&&(chunksDone===0||Date.now()-sessionStartedAt<25000)){
+      const targetRowsPerClick=5000;
+      const safeRowsPerRequest=100;
+      const maxChunksPerClick=targetRowsPerClick/safeRowsPerRequest;
+      setBatchStatus("importing");setStatus("Processing up to 5,000 products in safe, resumable database chunks…");
+      // The button targets 5,000 rows per click. Each database request remains
+      // limited to 100 rows to avoid the timeout that affected larger RPC calls.
+      // If a request fails, completed chunks remain committed and the same batch resumes safely.
+      while(chunksDone<maxChunksPerClick&&remaining>0){
         // The SQL routine performs several lookups/inserts per row. Small chunks
         // avoid statement timeouts on large catalogues; every completed row is
         // marked in the database before the next request begins.
-        const result:any=await processCatalogueImportChunk(session,batchId,100);
+        const result:any=await processCatalogueImportChunk(session,batchId,safeRowsPerRequest);
         imported+=Number(result.inserted_this_chunk||0);skipped+=Number(result.skipped_this_chunk||0);
         remaining=Number(result.remaining_rows||0);chunksDone++;
         const total=Number(preview.staged_rows||rows.length||1);
         setProgress(Math.min(99,Math.round((total-remaining)/total*100)));
-        setStatus("This session: "+imported.toLocaleString()+" products imported; "+remaining.toLocaleString()+" rows still waiting.");
+        setStatus("This click: "+imported.toLocaleString()+" products imported; "+remaining.toLocaleString()+" rows still waiting ("+Math.min(targetRowsPerClick,chunksDone*safeRowsPerRequest).toLocaleString()+" of 5,000 rows processed).");
         if(result.status==="completed"){completed=true;break;}
       }
       if(completed||remaining===0){
         setBatchStatus("completed");setProgress(100);setStatus("Import completed. "+imported.toLocaleString()+" products created in this session; "+skipped.toLocaleString()+" existing product-company combinations skipped.");
         await refreshHistory();onNotice("Catalogue import completed. All imported records remain unpublished and unverified.");
       }else{
-        setBatchStatus("importing");setStatus("Safe pause after "+(chunksDone*100).toLocaleString()+" rows in this session. "+imported.toLocaleString()+" products imported in this session; "+remaining.toLocaleString()+" rows remain. Select Continue import to process the next group.");
+        setBatchStatus("importing");setStatus("This click processed "+(chunksDone*safeRowsPerRequest).toLocaleString()+" rows (maximum 5,000). "+imported.toLocaleString()+" products imported in this click; "+remaining.toLocaleString()+" rows remain. Select Continue import for the next 5,000.");
         await refreshHistory();
       }
     }catch(e){setError(e instanceof Error?e.message:"Catalogue import stopped. You can continue the same batch safely.");await refreshHistory();}
