@@ -587,8 +587,6 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [newIngredientName,setNewIngredientName]=useState("");
   const [componentStrength,setComponentStrength]=useState("");
   const [componentUnit,setComponentUnit]=useState("mg");
-  const [componentSalt,setComponentSalt]=useState("");
-  const [componentBasis,setComponentBasis]=useState("per unit");
   const [newSubsidiaryName,setNewSubsidiaryName]=useState("");
   const [newDivisionName,setNewDivisionName]=useState("");
   const [newBrandName,setNewBrandName]=useState("");
@@ -701,11 +699,19 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     catch(e){setError(e instanceof Error?e.message:"Could not add ingredient.");}
     finally{setAddingDirectory(null);}
   };
+  const applyIngredientMasterSelection=(id:string)=>{
+    setSelectedIngredientId(id);
+    const selected=ingredientOptions.find((x:any)=>x.id===id);if(!selected)return;
+    const match=String(selected.name||"").match(/(?:^|\\s)(\\d+(?:\\.\\d+)?)\\s*(mg\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*ml|mcg\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*ml|g\\s*\\/\\s*\\d+(?:\\.\\d+)?\\s*ml|mg|mcg|µg|ug|gm|g|iu|%|ml)\\s*$/i);
+    if(match){setComponentStrength(match[1]);setComponentUnit(match[2].replace(/\\s+/g,"").toLowerCase());}
+    else {const number=String(selected.name||"").match(/(?:^|\\s)(\\d+(?:\\.\\d+)?)\\s*$/);if(number)setComponentStrength(number[1]);}
+  };
   const addIngredientComponent=()=>{
     const selected=ingredientOptions.find((x:any)=>x.id===selectedIngredientId);if(!selected){setError("Select an ingredient from the master list.");return;}
+    if(!componentStrength.trim()||!componentUnit.trim()){setError("Enter the exact strength value and unit.");return;}
     if(ingredientRows.some((x:any)=>x.ingredient_id===selected.id)){setError("This ingredient is already listed for this product.");return;}
-    setIngredientRows(old=>[...old,{ingredient_id:selected.id,ingredient_name:selected.name,ingredient_status:selected.verification_status,strength_value:componentStrength,strength_unit:componentUnit,salt_form:componentSalt,strength_basis:componentBasis,verification_status:"pending_review",source_note:""}]);
-    setComponentStrength("");setComponentSalt("");setError("");
+    setIngredientRows(old=>[...old,{ingredient_id:selected.id,ingredient_name:selected.name,ingredient_status:selected.verification_status,strength_value:componentStrength,strength_unit:componentUnit,salt_form:"",strength_basis:"per unit",verification_status:"pending_review",source_note:""}]);
+    setComponentStrength("");setError("");
   };
   const updateIngredientRow=(index:number,key:string,value:string)=>setIngredientRows(old=>old.map((r:any,i:number)=>i===index?{...r,[key]:value}:r));
   const createLinkedEntry=async(kind:"subsidiary"|"division"|"brand")=>{
@@ -763,22 +769,17 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
             <div className="product-inline-create"><input value={newBrandName} onChange={e=>setNewBrandName(e.target.value)} placeholder="New brand name"/><button type="button" className="outline-button" disabled={!form.company_id||addingDirectory!==null} onClick={()=>createLinkedEntry("brand")}>{addingDirectory==="brand"?"Adding…":"+ Add brand"}</button></div>
           </div></div>
           <div className="product-form-section ingredient-editor-section"><div className="product-form-section-title"><h4>Structured active ingredients</h4><span className="product-form-help">Used for exact composition filters and substitute checks</span></div>
-            <p className="product-form-help">Add every active ingredient separately with its exact strength, unit, salt form (if applicable) and basis. Free-text composition below is retained for display/reference only; it does not qualify a product for exact substitute matching.</p>
+            <p className="product-form-help">Add every active ingredient separately. Keep the ingredient and its strength together in the Ingredient Master, for example Ethosuximide 50 mg/ml, Amitriptyline 25, Paracetamol 500 mg or Paracetamol 125 mg/5 ml. Enter or confirm its numeric strength and unit below. For liquid strengths, include the denominator in the unit, such as mg/5ml.</p>
             <div className="ingredient-add-grid">
-              <label>Ingredient master<select value={selectedIngredientId} onChange={e=>setSelectedIngredientId(e.target.value)}><option value="">Select active ingredient</option>{ingredientOptions.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {x.verification_status}</option>)}</select></label>
+              <label>Ingredient master<select value={selectedIngredientId} onChange={e=>applyIngredientMasterSelection(e.target.value)}><option value="">Select active ingredient</option>{ingredientOptions.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {x.verification_status}</option>)}</select></label>
               <label>Strength value<input value={componentStrength} onChange={e=>setComponentStrength(e.target.value)} inputMode="decimal" placeholder="e.g. 500"/></label>
               <label>Unit<input value={componentUnit} onChange={e=>setComponentUnit(e.target.value)} placeholder="mg, mcg, IU, %"/></label>
-              <label>Salt / chemical form<input value={componentSalt} onChange={e=>setComponentSalt(e.target.value)} placeholder="e.g. sodium, trihydrate"/></label>
-              <label>Strength basis<select value={componentBasis} onChange={e=>setComponentBasis(e.target.value)}><option value="per unit">Per tablet / capsule / unit</option><option value="per 5 ml">Per 5 ml</option><option value="per 1 ml">Per 1 ml</option><option value="per gram">Per gram</option><option value="per 100 g">Per 100 g</option><option value="per 100 ml">Per 100 ml</option><option value="w/w">Percent weight / weight</option><option value="w/v">Percent weight / volume</option><option value="v/v">Percent volume / volume</option><option value="per actuation">Per actuation</option><option value="per vial">Per vial</option><option value="other">Other / specify in notes</option></select></label>
               <button type="button" className="outline-button" onClick={addIngredientComponent}>+ Add to composition</button>
             </div>
-            <div className="ingredient-master-add"><input value={newIngredientName} onChange={e=>setNewIngredientName(e.target.value)} placeholder="New active ingredient not in master list"/><button type="button" className="outline-button" disabled={addingDirectory!==null} onClick={addIngredientMaster}>{addingDirectory==="brand"?"Adding…":"+ Add ingredient to master"}</button></div>
-            {ingredientRows.length===0?<div className="product-form-help">No structured ingredients added yet. This product will not qualify for exact composition substitute matching until all active ingredients and strengths are entered and reviewed.</div>:<div className="ingredient-component-list">{ingredientRows.map((r:any,i:number)=><div className="ingredient-component-row" key={r.id||r.ingredient_id}><div className="ingredient-component-name"><b>{r.ingredient_name}</b><small>Master: {r.ingredient_status}</small></div><label>Strength<input value={r.strength_value} onChange={e=>updateIngredientRow(i,"strength_value",e.target.value)} inputMode="decimal" placeholder="Required"/></label><label>Unit<input value={r.strength_unit} onChange={e=>updateIngredientRow(i,"strength_unit",e.target.value)} placeholder="mg"/></label><label>Salt / form<input value={r.salt_form} onChange={e=>updateIngredientRow(i,"salt_form",e.target.value)} placeholder="Optional"/></label><label>Master status<select value={r.ingredient_status} onChange={e=>updateIngredientRow(i,"ingredient_status",e.target.value)}><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><label>Component status<select value={r.verification_status} onChange={e=>updateIngredientRow(i,"verification_status",e.target.value)}><option value="unverified">Unverified</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><button type="button" className="remove-pack-button" onClick={()=>setIngredientRows(old=>old.filter((_:any,j:number)=>j!==i))} aria-label="Remove ingredient"><Trash2 size={14}/></button></div>)}</div>}
+            <div className="ingredient-master-add"><input value={newIngredientName} onChange={e=>setNewIngredientName(e.target.value)} placeholder="e.g. Paracetamol 500 mg / Ethosuximide 50 mg/ml"/><button type="button" className="outline-button" disabled={addingDirectory!==null} onClick={addIngredientMaster}>{addingDirectory==="brand"?"Adding…":"+ Add ingredient to master"}</button></div>
+            {ingredientRows.length===0?<div className="product-form-help">No structured ingredients added yet. This product will not qualify for exact composition substitute matching until all active ingredients and strengths are entered and reviewed.</div>:<div className="ingredient-component-list">{ingredientRows.map((r:any,i:number)=><div className="ingredient-component-row" key={r.id||r.ingredient_id}><div className="ingredient-component-name"><b>{r.ingredient_name}</b><small>Master: {r.ingredient_status}</small></div><label>Strength<input value={r.strength_value} onChange={e=>updateIngredientRow(i,"strength_value",e.target.value)} inputMode="decimal" placeholder="Required"/></label><label>Unit<input value={r.strength_unit} onChange={e=>updateIngredientRow(i,"strength_unit",e.target.value)} placeholder="mg"/></label><label>Master status<select value={r.ingredient_status} onChange={e=>updateIngredientRow(i,"ingredient_status",e.target.value)}><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><label>Component status<select value={r.verification_status} onChange={e=>updateIngredientRow(i,"verification_status",e.target.value)}><option value="unverified">Unverified</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><button type="button" className="remove-pack-button" onClick={()=>setIngredientRows(old=>old.filter((_:any,j:number)=>j!==i))} aria-label="Remove ingredient"><Trash2 size={14}/></button></div>)}</div>}
             <p className="product-form-help">A component can participate in substitute matching only when its ingredient master record and product component are both verified, with a numeric strength and unit. The product itself must also be verified and published.</p>
           </div>
-          <div className="product-form-section"><h4>Composition text (label transcription)</h4>
-            <label className="wide-field">Composition as printed on pack<textarea value={form.composition} onChange={e=>setField("composition",e.target.value)} placeholder="e.g. Aspirin 75 mg + Rosuvastatin 10 mg + Clopidogrel 75 mg" rows={3}/></label>
-            <p className="product-form-help">Keep the wording as printed on the product label. This text is for display and reference only; exact substitute matching uses the structured ingredient rows above. Do not guess missing ingredients or strengths.</p>
             <details className="product-advanced-details"><summary>Additional medicine details (optional)</summary><div className="product-form-grid">
               <label>Generic name<input value={form.generic_name} onChange={e=>setField("generic_name",e.target.value)} placeholder="Optional generic / molecule name"/></label>
               <label>Strength (as written)<input value={form.strength_text} onChange={e=>setField("strength_text",e.target.value)} placeholder="e.g. 500 mg + 125 mg"/></label>
@@ -842,9 +843,9 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
   const [showAll,setShowAll]=useState(false);
   const downloadTemplate=()=>{
     const csv=[
-      "product_id,product_name,company_name,ingredient_name,strength_value,strength_unit,salt_form,strength_basis,dosage_form,release_type,product_variant,source_note,component_order",
-      ",Example Combination Tablet,Example Pharma Ltd,Paracetamol,325,mg,,per unit,Tablet,Immediate Release,Standard,Pack label,1",
-      ",Example Combination Tablet,Example Pharma Ltd,Ibuprofen,200,mg,,per unit,Tablet,Immediate Release,Standard,Pack label,2"
+      "product_id,product_name,company_name,ingredient_name,strength_value,strength_unit,dosage_form,release_type,product_variant,source_note,component_order",
+      ",Example Combination Tablet,Example Pharma Ltd,Paracetamol 325 mg,325,mg,Tablet,Immediate Release,Standard,Pack label,1",
+      ",Example Combination Tablet,Example Pharma Ltd,Ibuprofen 200 mg,200,mg,Tablet,Immediate Release,Standard,Pack label,2"
     ].join("\r\n");
     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-template.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
   };
@@ -885,7 +886,7 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
     <div className="page-intro"><p className="eyebrow">PRODUCT DATA ENRICHMENT</p><h2>Bulk composition upload</h2><p className="muted">Import multiple active ingredients per product. Pharma Grid matches each product to the existing catalogue, checks the rows and saves composition records for administrator review.</p></div>
     <div className="composition-import-card">
       <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload composition CSV</b><small>One row per active ingredient · Multiple rows per product are grouped automatically</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
-      <div className="composition-upload-guidance"><b>Required columns</b><span>product_name · ingredient_name · strength_value · strength_unit · company_name (unless product_id is supplied)</span><small>Optional: product_id, salt_form, strength_basis, dosage_form, release_type, product_variant, source_note, component_order.</small></div>
+      <div className="composition-upload-guidance"><b>Required columns</b><span>product_name · ingredient_name · strength_value · strength_unit · company_name (unless product_id is supplied)</span><small>Use complete ingredient labels such as Paracetamol 500 mg or Paracetamol 125 mg/5 ml. Optional: product_id, dosage_form, release_type, product_variant, source_note, component_order.</small></div>
       <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value="";chooseFile(file);}}/></label>
       {fileName&&<div className="catalogue-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} ingredient rows · {new Set(rows.map(compositionGroupKey)).size.toLocaleString()} product groups</span></div>}
       {message&&<div className="catalogue-status">{message}</div>}
