@@ -901,7 +901,6 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
         imported+=Number(result.inserted_this_chunk||0);skipped+=Number(result.skipped_this_chunk||0);
         remaining=Number(result.remaining_rows||0);chunksDone++;
         const total=Number(preview.staged_rows||rows.length||1);
-        const done=Number(result.processed_rows||0);
         setProgress(Math.min(99,Math.round((total-remaining)/total*100)));
         setStatus("This session: "+imported.toLocaleString()+" products imported; "+remaining.toLocaleString()+" rows still waiting.");
         if(result.status==="completed"){completed=true;break;}
