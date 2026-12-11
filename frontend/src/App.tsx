@@ -851,7 +851,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     try{
       let remaining=Number(preview.valid_rows||0);let imported=0;let skipped=0;
       setBatchStatus("importing");setStatus("Creating unpublished company, division, brand and product records in controlled batches…");
-      for(let attempt=0;attempt<200&&remaining>0;attempt++){
+      for(let attempt=0;attempt<200&&(remaining>0||attempt===0);attempt++){
         const result:any=await processCatalogueImportChunk(session,batchId,1000);
         imported+=Number(result.inserted_this_chunk||0);skipped+=Number(result.skipped_this_chunk||0);
         remaining=Number(result.remaining_rows||0);
@@ -905,7 +905,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
           </div>)}</div>
           {tabRows.length>visibleCount&&<button className="outline-button catalogue-show-more" onClick={()=>setVisibleCount(v=>Math.min(v+100,tabRows.length))}>Show next 100 rows · {Math.max(0,tabRows.length-visibleCount).toLocaleString()} remaining</button>}
         </div>
-        <div className="catalogue-actions"><button className="primary-button" onClick={stageFile} disabled={busy||counts.selected<1}><UploadCloud size={15}/>{busy&&batchStatus==="staging"?"Staging…":"Stage selected rows"}</button><button className="outline-button" onClick={()=>{setFile(null);setRows([]);setReviewRows([]);setPreview(null);setBatchId("");setBatchStatus("");setStatus("");setError("");}} disabled={busy}>Clear selection</button></div>
+        <div className="catalogue-actions"><button className="primary-button" onClick={stageFile} disabled={busy||!reviewRows.some(r=>r.selected||r.matchedProductId)}><UploadCloud size={15}/>{busy&&batchStatus==="staging"?"Staging…":"Stage selected rows"}</button><button className="outline-button" onClick={()=>{setFile(null);setRows([]);setReviewRows([]);setPreview(null);setBatchId("");setBatchStatus("");setStatus("");setError("");}} disabled={busy}>Clear selection</button></div>
       </>}
       {busy&&<div className="catalogue-progress"><div><i style={{width:progress+"%"}}/></div><span>{progress}%</span></div>}
       {preview&&<div className="catalogue-review-panel"><h3>Import validation summary</h3><div className="catalogue-summary-grid compact"><div><b>{Number(preview.staged_rows||0).toLocaleString()}</b><span>Rows staged</span></div><div><b>{Number(preview.valid_rows||0).toLocaleString()}</b><span>Selected rows to import</span></div><div><b>{Number(preview.duplicate_rows||0).toLocaleString()}</b><span>Excluded / duplicate rows</span></div><div><b>{Number(preview.matched_rows||0).toLocaleString()}</b><span>Matched existing products</span></div><div><b>{Number(preview.invalid_rows||0).toLocaleString()}</b><span>Invalid rows</span></div></div><p>Created records will have verification status <b>Unverified</b> and public visibility <b>Off</b>. Product generic name, composition, strength, dosage form, release type, variant and pack details are saved only when supplied.</p>
