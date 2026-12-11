@@ -195,7 +195,9 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
     if(ch==='"' && quoted && source[i+1]==='"'){cell+='"';i++;}
     else if(ch==='"'){quoted=!quoted;}
     else if(ch===","&&!quoted){row.push(cell.trim());cell="";}
-    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
+    else if((ch==="
+"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="
+")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
     else cell+=ch;
   }
   row.push(cell.trim());if(row.some(v=>v))rows.push(row);
@@ -976,7 +978,8 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     finally{setBusy(false);}
   };
   const downloadTemplate=()=>{
-    const csv="product_name,company_name,division_name,brand_name,generic_name,composition,strength,dosage_form,release_type,product_variant,pack_size\nExample 500 mg Tablet,Example Pharma Ltd,General Division,Example Brand,Example molecule,Example active ingredient 500 mg,500 mg,Tablet,Immediate release,Standard,10 tablets";
+    const csv="product_name,company_name,division_name,brand_name,generic_name,composition,strength,dosage_form,release_type,product_variant,pack_size
+Example 500 mg Tablet,Example Pharma Ltd,General Division,Example Brand,Example molecule,Example active ingredient 500 mg,500 mg,Tablet,Immediate release,Standard,10 tablets";
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="pharma-grid-catalogue-template.csv";link.click();URL.revokeObjectURL(url);
   };
   const stageFile=async()=>{
@@ -1238,7 +1241,10 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [pinStatus,setPinStatus] = useState("");
   const updateClaim = (id:string,key:keyof Omit<DistributorshipClaim,"id">,value:string) => setClaims(items=>items.map(item=>item.id===id?{...item,[key]:value}:item));
   const addClaim = () => setClaims(items=>[...items,{id:"claim-"+Date.now(),level:"Product",company:"",division:"",brand:"",product:""}]);
-  const downloadSampleCsv = () => { const content = "Parent Company,Subsidiary Company,Division,Brand,Product Name\r\nExample Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 500 mg Tablet\r\nExample Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 250 mg Syrup\r\nExample Pharma Group,Example Pharma Ltd,Speciality Division,Another Brand,Example Injection"; const blob = new Blob([content],{type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href=url; link.download="pharma-grid-distributorship-template.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); };
+  const downloadSampleCsv = () => { const content = "Parent Company,Subsidiary Company,Division,Brand,Product Name\r
+Example Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 500 mg Tablet\r
+Example Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 250 mg Syrup\r
+Example Pharma Group,Example Pharma Ltd,Speciality Division,Another Brand,Example Injection"; const blob = new Blob([content],{type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href=url; link.download="pharma-grid-distributorship-template.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); };
   const handleCsvFile = async (file?:File) => {
     if(!file)return;
     if(!file.name.toLowerCase().endsWith(".csv")){setCsvStatus("Please select a CSV file. Excel upload will be added separately.");return;}
