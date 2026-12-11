@@ -311,3 +311,8 @@
  .catalogue-review-row{gap:7px;padding:10px}
  .catalogue-row-tag{max-width:82px;font-size:6px}
 }
+
+.catalogue-match-select{display:grid;gap:4px;max-width:560px;margin-top:7px;color:#47677b;font-size:8px;font-weight:800}
+.catalogue-match-select select{width:100%;padding:8px 9px;border:1px solid #d7e3e9;border-radius:7px;background:#fff;color:#294a60;font:500 9px "DM Sans",sans-serif}
+.catalogue-match-select small{color:#8193a1;font-size:8px;font-weight:500;line-height:1.4}
+.catalogue-row-tag.existing_match{background:#fff1db;color:#8d6018}
