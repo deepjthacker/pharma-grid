@@ -723,7 +723,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   const [historyLoading,setHistoryLoading]=useState(true);
   const [reviewSearch,setReviewSearch]=useState("");
   const [reviewTab,setReviewTab]=useState("new");
-  const [showAll,setShowAll]=useState(false);
+  const [visibleCount,setVisibleCount]=useState(100);
   const refreshHistory=async()=>{try{setHistory(await fetchCatalogueImportBatches(session)||[]);}catch(e){setError(e instanceof Error?e.message:"Could not load import history.");}finally{setHistoryLoading(false);}};
   useEffect(()=>{refreshHistory();},[session]);
   const analyzed=useMemo(()=>{
@@ -785,6 +785,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     setError("");setPreview(null);setBatchId("");setBatchStatus("");setProgress(0);setStatus("");setReviewRows([]);setExistingMatches({});
     if(!next.name.toLowerCase().endsWith(".csv")){setFile(null);setRows([]);setError("Please upload a CSV file. Excel files are not enabled in this import screen yet.");return;}
     if(next.size>50*1024*1024){setFile(null);setRows([]);setError("This CSV is larger than the 50 MB upload limit.");return;}
+    setBusy(true);setProgress(0);
     try{
       const parsed=parseCatalogueCsv(await next.text());setFile(next);setRows(parsed);
       setStatus(parsed.length.toLocaleString()+" rows read. Checking existing product matches and company records…");
@@ -801,6 +802,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       setExistingMatches(matchMap);
       setStatus(parsed.length.toLocaleString()+" rows reviewed. "+Object.keys(matchMap).length.toLocaleString()+" rows have possible matches in the existing product master.");}
     catch(e){setFile(null);setRows([]);setError(e instanceof Error?e.message:"Could not read this CSV file.");}
+    finally{setBusy(false);}
   };
   const downloadTemplate=()=>{
     const csv="product_name,company_name,division_name,brand_name,generic_name,composition,strength,dosage_form,release_type,product_variant,pack_size\nExample 500 mg Tablet,Example Pharma Ltd,General Division,Example Brand,Example molecule,Example active ingredient 500 mg,500 mg,Tablet,Immediate release,Standard,10 tablets";
@@ -860,7 +862,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     const tab=reviewTab==="new"?(r.category==="new_company"||r.category==="new_product"):reviewTab==="possible"?(r.category==="possible"||r.category==="variant"||r.category==="existing_match"||r.category==="company_match"):reviewTab==="duplicates"?r.category==="duplicate":reviewTab==="invalid"?r.category==="invalid":true;
     return match&&tab;
   });
-  const shownRows=showAll?tabRows:tabRows.slice(0,100);
+  const shownRows=tabRows.slice(0,visibleCount);
   return <div className="catalogue-import-page">
     <div className="page-intro"><p className="eyebrow">PRODUCT MASTER · BULK UPLOAD</p><h2>Bulk upload products</h2><p className="muted">Upload a catalogue, review new records and possible duplicates separately, confirm which rows should be imported, then run the import. Nothing is published automatically.</p></div>
     <div className="catalogue-import-card">
@@ -876,7 +878,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
         <div className="catalogue-meta-line">Identity review keeps different strengths, dosage forms and release types separate. Similar names are suggestions only; they are not automatically merged. The matcher checks existing companies and products. Product candidates show company, strength and dosage-form context. Similarity is a suggestion, never an automatic merge.</div>
         <div className="catalogue-review-workspace">
           <div className="catalogue-review-tabs">
-            <button className={reviewTab==="new"?"active":""} onClick={()=>{setReviewTab("new");setShowAll(false);}}>New records <b>{counts.new}</b></button>
+            <button className={reviewTab==="new"?"active":""} onClick={()=>{setReviewTab("new");setVisibleCount(100);}}>New records <b>{counts.new}</b></button>
             <button className={reviewTab==="possible"?"active":""} onClick={()=>{setReviewTab("possible");setShowAll(false);}}>Possible matches / variants <b>{counts.possible+counts.variants+counts.existing+counts.companyMatches}</b></button>
             <button className={reviewTab==="duplicates"?"active":""} onClick={()=>{setReviewTab("duplicates");setShowAll(false);}}>Duplicates <b>{counts.duplicates}</b></button>
             <button className={reviewTab==="invalid"?"active":""} onClick={()=>{setReviewTab("invalid");setShowAll(false);}}>Incomplete <b>{counts.invalid}</b></button>
@@ -890,8 +892,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
             <div className="catalogue-review-main"><b>{r.product_name||"Missing product name"}</b><span>{r.company_name||"Missing company"}{r.division_name?" · "+r.division_name:""}{r.brand_name?" · "+r.brand_name:""}</span><small>CSV row {r.row_number} · {r.reason}</small>{r.related.length>0&&<small className="catalogue-related">Similar entry: {r.related[0].product_name} ({r.related[0].strength||"strength not supplied"}). Different strength/form records remain separate.</small>}{r.candidates.length>0&&<label className="catalogue-match-select">Existing product match<select value={r.matchedProductId} onChange={e=>{const m=r.candidates.find((x:any)=>x.product_id===e.target.value);setReviewRows(old=>old.map(x=>x.row_number===r.row_number?{...x,matchedProductId:e.target.value,matchedCompanyId:m?.company_id||x.matchedCompanyId,selected:!e.target.value}:x));}}><option value="">Keep as a new product / review manually</option>{r.candidates.map((m:any)=><option key={m.product_id} value={m.product_id}>{m.product_name} · {m.company_name} · {m.confidence}% match</option>)}</select><small>{r.matchedProductId?"This row will be recorded as matched and will not create a second product.":"Select an existing record to prevent a duplicate, or keep it as a new product after checking identity."}</small></label>}{r.companyCandidates.length>0&&<label className="catalogue-match-select">Existing company match<select value={r.matchedCompanyId} onChange={e=>setReviewRows(old=>old.map(x=>x.row_number===r.row_number?{...x,matchedCompanyId:e.target.value==="__new__"?"":e.target.value,selected:e.target.value!==""}:x))}><option value="">Choose company before importing</option>{r.companyCandidates.map((m:any)=><option key={m.company_id} value={m.company_id}>{m.company_name} · {m.confidence}% match</option>)}<option value="__new__">Create a new company instead</option></select><small>{r.matchedCompanyId?"The new product will be linked to this existing company.":"Do not create a second company until you confirm the match or explicitly choose a new company."}</small></label>}{r.matchedCompanyId&&!r.companyCandidates.length&&<small className="catalogue-related">Company already exists in Pharma Grid; new product will be linked to it.</small>}</div>
             <span className={"catalogue-row-tag "+r.category}>{r.category==="new_company"?"New company + product":r.category==="new_product"?"New product":r.category==="existing_match"?"Existing product":r.category==="company_match"?"Company match":r.category==="possible"?"Possible match":r.category==="variant"?"Separate variant":r.category==="duplicate"?"Duplicate": "Incomplete"}</span>
           </div>)}</div>
-          {tabRows.length>100&&!showAll&&<button className="outline-button catalogue-show-more" onClick={()=>setShowAll(true)}>Show all {tabRows.length.toLocaleString()} rows in this group</button>}
-          {showAll&&tabRows.length>100&&<button className="outline-button catalogue-show-more" onClick={()=>setShowAll(false)}>Show first 100 rows</button>}
+          {tabRows.length>visibleCount&&<button className="outline-button catalogue-show-more" onClick={()=>setVisibleCount(v=>Math.min(v+100,tabRows.length))}>Show next 100 rows · {Math.max(0,tabRows.length-visibleCount).toLocaleString()} remaining</button>}
         </div>
         <div className="catalogue-actions"><button className="primary-button" onClick={stageFile} disabled={busy||counts.selected<1}><UploadCloud size={15}/>{busy&&batchStatus==="staging"?"Staging…":"Stage selected rows"}</button><button className="outline-button" onClick={()=>{setFile(null);setRows([]);setReviewRows([]);setPreview(null);setBatchId("");setBatchStatus("");setStatus("");setError("");}} disabled={busy}>Clear selection</button></div>
       </>}
