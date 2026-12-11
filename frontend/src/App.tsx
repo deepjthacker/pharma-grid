@@ -208,8 +208,8 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
 
 type CompositionMasterCsvRow={ingredient_master_entry:string;strength_value:string;strength_unit:string;row_number:number};
 function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
-  const input=source.replace(/^\\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
+  const input=source.replace(/^\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("The CSV must contain a header row and at least one ingredient.");
   const headers=matrix[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const find=(...names:string[])=>headers.findIndex(h=>names.includes(h));
@@ -223,7 +223,7 @@ function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
     if(!r.ingredient_master_entry)throw new Error("Row "+r.row_number+": ingredient_master_entry is blank.");
     if(!r.strength_value||!Number.isFinite(Number(r.strength_value))||Number(r.strength_value)<=0)throw new Error("Row "+r.row_number+": enter a positive numeric strength_value.");
     if(!r.strength_unit)throw new Error("Row "+r.row_number+": strength_unit is required (for example mg, mcg or mg/5ml).");
-    const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+    const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     if(seen.has(key))throw new Error("Duplicate ingredient master entry in the CSV: "+r.ingredient_master_entry+" (row "+r.row_number+").");
     seen.add(key);
   }
@@ -840,7 +840,6 @@ async function sha256File(file:File){
 function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
   const [fileName,setFileName]=useState("");
   const [rows,setRows]=useState<CompositionMasterCsvRow[]>([]);
-  const [existing,setExisting]=useState<any[]>([]);
   const [preview,setPreview]=useState<{newRows:CompositionMasterCsvRow[];duplicates:CompositionMasterCsvRow[];fileDuplicates:CompositionMasterCsvRow[]}|null>(null);
   const [loading,setLoading]=useState(false);
   const [importing,setImporting]=useState(false);
@@ -868,7 +867,7 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
   const runPreview=async()=>{
     if(!rows.length)return;setLoading(true);setError("");setMessage("");
     try{
-      const master=await fetchIngredientMaster(session);setExisting(master||[]);
+      const master=await fetchIngredientMaster(session);
       const key=(v:string)=>v.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
       const existingKeys=new Set((master||[]).map((x:any)=>key(x.name||"")));
       const seen=new Set<string>();const newRows:CompositionMasterCsvRow[]=[];const duplicates:CompositionMasterCsvRow[]=[];const fileDuplicates:CompositionMasterCsvRow[]=[];
