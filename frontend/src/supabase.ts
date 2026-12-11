@@ -80,6 +80,9 @@ export async function reviewAdminItem(session:AuthSession,kind:"applications"|"c
   return apiRequest(`rpc/${fn}`,session,"POST",{[idKey]:id,p_decision:decision,p_note:note||null});
 }
 
+export async function createAdminDirectoryOption(session:AuthSession,table:"subsidiary_companies"|"divisions"|"brands",payload:Record<string,unknown>){
+  return apiRequest(table,session,"POST",payload,"return=representation");
+}
 export async function fetchProductEditorOptions(session:AuthSession,table:"companies"|"subsidiary_companies"|"divisions"|"brands"){
   const fields=table==="companies"?"id,name":table==="subsidiary_companies"?"id,name,parent_company_id":table==="divisions"?"id,name,company_id,subsidiary_company_id":"id,name,company_id,division_id";
   return apiRequest(table+"?select="+fields+"&order=name.asc&limit=5000",session);
