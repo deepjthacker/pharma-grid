@@ -778,7 +778,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     setBusy(true);setProgress(0);
     try{
       setStatus("Reading and checking the CSV in a background worker…");
-      const parsed=await parseCatalogueCsvInWorker(next);setFile(next);setRows(parsed);
+      const parsed=await parseCatalogueCsvInWorker(next);setFile(next);
       setStatus(parsed.length.toLocaleString()+" rows read. Checking existing product matches and company records…");
       const [companyOptions]=await Promise.all([fetchProductEditorOptions(session,"companies")]);
       setKnownCompanies(companyOptions||[]);
@@ -802,7 +802,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
         setProgress(100);
         setStatus("No existing company records found. Skipping unnecessary product-match requests for this first catalogue upload.");
       }
-      setExistingMatches(matchMap);
+      setExistingMatches(matchMap);setRows(parsed);
       setStatus(parsed.length.toLocaleString()+" rows reviewed. "+Object.keys(matchMap).length.toLocaleString()+" rows have possible matches in the existing product master.");}
     catch(e){setFile(null);setRows([]);setError(e instanceof Error?e.message:"Could not read this CSV file.");}
     finally{setBusy(false);}
