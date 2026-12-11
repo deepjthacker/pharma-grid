@@ -182,7 +182,7 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
   { id: "products", label: "Product management", icon: Package },
-  { id: "imports", label: "Import spreadsheet", icon: FileSpreadsheet },
+  { id: "imports", label: "Bulk upload products", icon: UploadCloud },
   { id: "territories", label: "Cities & coverage", icon: MapPin },
   { id: "analytics", label: "Usage insights", icon: Activity }
 ];
@@ -322,7 +322,7 @@ function AdminHome({session,onNavigate}:{session:AuthSession;onNavigate:(p:Admin
       <TaskCard number="01" title="Approve distributor accounts" text="Verify business identity and contact information before granting distributor portal access." action="Open registrations" onClick={() => onNavigate("applications")} icon={<Users/>}/>
       <TaskCard number="02" title="Approve distributorship claims" text="Review each company, division, brand or product claim separately after account approval." action="Review claims" onClick={() => onNavigate("changes")} icon={<ClipboardList/>}/>
       <TaskCard number="03" title="Manage directory records" text="Maintain company, subsidiary, division, brand and product records." action="Manage directory" onClick={() => onNavigate("directory")} icon={<Building2/>}/>
-      <TaskCard number="04" title="Review staged imports" text="Uploaded rows remain staged and unverified until an administrator reviews them." action="Open imports" onClick={() => onNavigate("imports")} icon={<UploadCloud/>}/>
+      <TaskCard number="04" title="Bulk upload products" text="Upload the full product catalogue CSV, review duplicates and import in controlled batches." action="Open bulk upload" onClick={() => onNavigate("imports")} icon={<UploadCloud/>}/>
       <TaskCard number="05" title="Match products and prevent duplicates" text="Compare submitted products with verified master records before approving claims." action="Open product matching" onClick={() => onNavigate("matches")} icon={<PackageSearch/>}/>
     </div>
     <div className="principle-strip"><ShieldCheck size={20}/><div><b>Nothing is published just because an account is approved.</b><p>Every distributorship claim has its own pending, approved, rejected or correction-requested status.</p></div></div>
@@ -791,7 +791,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
   };
   const readyToImport=!!batchId&&!!preview&&["ready","importing"].includes(batchStatus);
   return <div className="catalogue-import-page">
-    <div className="page-intro"><p className="eyebrow">INITIAL MASTER CATALOGUE</p><h2>Bulk product catalogue import</h2><p className="muted">Upload the 8-column Pharma Grid catalogue CSV. The system checks repeated product-company pairs, stages the file, and imports in controlled batches. Nothing is published automatically.</p></div>
+    <div className="page-intro"><p className="eyebrow">PRODUCT MASTER · BULK UPLOAD</p><h2>Bulk upload products</h2><p className="muted">Upload your complete product catalogue in one CSV file, review the validation report, and import it in controlled batches. This is the dedicated product bulk-upload workspace for Pharma Grid.</p></div>
     <div className="catalogue-import-card">
       <div className="catalogue-import-head"><div><span className="catalogue-import-icon"><FileSpreadsheet size={20}/></span><div><b>Upload catalogue CSV</b><small>Required: product_name and company_name · Optional: division, brand and product details</small></div></div><button className="outline-button" onClick={downloadTemplate}>Download CSV template</button></div>
       <label className="catalogue-file-picker"><UploadCloud size={18}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const selected=e.target.files?.[0];if(selected)selectFile(selected);e.target.value="";}}/></label>
