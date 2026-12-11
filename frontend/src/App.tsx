@@ -560,7 +560,8 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [companies,setCompanies]=useState<Option[]>([]);
   const [subsidiaries,setSubsidiaries]=useState<Option[]>([]);
   const [divisions,setDivisions]=useState<Option[]>([]);
-  const [brands,setBrands]=useState<Option[]>([]);\n  const [ingredientOptions,setIngredientOptions]=useState<any[]>([]);\n  const [ingredientRows,setIngredientRows]=useState<any[]>([]);\n  const [ingredientsLoaded,setIngredientsLoaded]=useState(true);\n  const [selectedIngredientId,setSelectedIngredientId]=useState("");\n  const [newIngredientName,setNewIngredientName]=useState("");\n  const [componentStrength,setComponentStrength]=useState("");\n  const [componentUnit,setComponentUnit]=useState("mg");\n  const [componentSalt,setComponentSalt]=useState("");\n  const [componentBasis,setComponentBasis]=useState("per unit");
+  const [brands,setBrands]=useState<Option[]>([]);
+  const [ingredientOptions,setIngredientOptions]=useState<any[]>([]);\n  const [ingredientRows,setIngredientRows]=useState<any[]>([]);\n  const [ingredientsLoaded,setIngredientsLoaded]=useState(true);\n  const [selectedIngredientId,setSelectedIngredientId]=useState("");\n  const [newIngredientName,setNewIngredientName]=useState("");\n  const [componentStrength,setComponentStrength]=useState("");\n  const [componentUnit,setComponentUnit]=useState("mg");\n  const [componentSalt,setComponentSalt]=useState("");\n  const [componentBasis,setComponentBasis]=useState("per unit");
   const [newSubsidiaryName,setNewSubsidiaryName]=useState("");
   const [newDivisionName,setNewDivisionName]=useState("");
   const [newBrandName,setNewBrandName]=useState("");
@@ -614,10 +615,12 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const openNew=()=>{setSelectedId("");setForm(emptyForm());setPacks([]);setAliases([]);setSubstitutes([]);setIngredientRows([]);setIngredientsLoaded(true);setSelectedIngredientId("");setNewIngredientName("");setNewAlias("");setError("");setEditorOpen(true);};
   const openProduct=async(product:ProductRow)=>{
     setSelectedId(product.id);setForm({...emptyForm(),name:product.name,company_id:product.company_id||"",subsidiary_company_id:product.subsidiary_company_id||"",division_id:product.division_id||"",brand_id:product.brand_id||"",generic_name:product.generic_name||"",strength_text:product.strength_text||"",composition:product.composition||"",strength_value:product.strength_value===null?"":String(product.strength_value),strength_unit:product.strength_unit||"",dosage_form:product.dosage_form||"",release_type:product.release_type||"",product_variant:product.product_variant||"",verification_status:product.verification_status||"unverified",is_published:!!product.is_published});
-    setEditorOpen(true);setDetailLoading(true);setError("");
+    setEditorOpen(true);setDetailLoading(true);setIngredientsLoaded(false);setError("");
     try{
-      const [detail,similar]=await Promise.all([fetchProductEditorDetails(session,product.id),fetchProductSubstitutes(session,product.id)]);
+      const [detail,similar,components]=await Promise.all([fetchProductEditorDetails(session,product.id),fetchProductSubstitutes(session,product.id),fetchProductIngredients(session,product.id)]);
       setSubstitutes(Array.isArray(similar)?similar:[]);
+      setIngredientRows((components||[]).map((r:any)=>({id:r.id,ingredient_id:r.ingredient_id,ingredient_name:r.active_ingredients?.name||"Unknown ingredient",ingredient_status:r.active_ingredients?.verification_status||"pending_review",strength_value:r.strength_value===null?"":String(r.strength_value),strength_unit:r.strength_unit||"",salt_form:r.salt_form||"",strength_basis:r.strength_basis||"per unit",sort_order:r.sort_order||0,verification_status:r.verification_status||"unverified",source_note:r.source_note||""})));
+      setIngredientsLoaded(true);
       setPacks((detail.packs||[]).map((p:any)=>({id:p.id,pack_description:p.pack_description,normalized_pack:p.normalized_pack,pack_quantity:p.pack_quantity===null?"":String(p.pack_quantity),pack_unit:p.pack_unit||"",verification_status:p.verification_status})));
       setAliases(detail.aliases||[]);
       setField("identity_notes",detail.identity?.identity_notes||"");
@@ -628,7 +631,8 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const updatePack=(index:number,key:keyof Pack,value:string)=>setPacks(old=>old.map((p,i)=>i===index?{...p,[key]:value}:p));
   const removePack=(index:number)=>setPacks(old=>old.filter((_,i)=>i!==index));
   const save=async()=>{
-    if(!form.name.trim()){setError("Enter the product name before saving.");return;}\n    if(!ingredientsLoaded){setError("Structured ingredients have not finished loading. Close and reopen this product before saving.");return;}
+    if(!form.name.trim()){setError("Enter the product name before saving.");return;}
+    if(!ingredientsLoaded){setError("Structured ingredients have not finished loading. Close and reopen this product before saving.");return;}
     if(form.is_published&&form.verification_status!=="verified"){setError("A product can only be published after its verification status is set to Verified.");return;}
     if(form.is_published&&!form.company_id){setError("Select the parent company before publishing a product.");return;}
     setSaving(true);setError("");
@@ -643,6 +647,8 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
       const saved=await saveAdminProduct(session,selectedId||null,payload);
       const productId=selectedId||saved.id;
       if(!productId)throw new Error("The product was saved but its record ID was not returned. Reload the product list before editing packs.");
+      for(const item of ingredientRows){const master=ingredientOptions.find((x:any)=>x.id===item.ingredient_id);if(master&&master.verification_status!==item.ingredient_status){await updateAdminIngredient(session,item.ingredient_id,{verification_status:item.ingredient_status,updated_at:new Date().toISOString()});master.verification_status=item.ingredient_status;}}
+      await saveAdminProductIngredients(session,productId,ingredientRows.map((item:any,index:number)=>({ingredient_id:item.ingredient_id,strength_value:item.strength_value!==""&&item.strength_value!==null?Number(item.strength_value):null,strength_unit:item.strength_unit,salt_form:item.salt_form,strength_basis:item.strength_basis,sort_order:index+1,verification_status:item.verification_status,source_note:item.source_note||""})));
       await saveProductIdentityNotes(session,productId,form.identity_notes,form.verification_status);
       for(const p of packs){
         if(!p.pack_description.trim())continue;
