@@ -219,7 +219,7 @@ function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
   const seen=new Set<string>();
   for(const r of parsed){
     if(!r.ingredient_master_entry)throw new Error("Row "+r.row_number+": ingredient_master_entry is blank.");
-    if(!r.strength||!/^\d+(?:\.\d+)?\s*[^\s,]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[^\s,]+)?$/i.test(r.strength))throw new Error("Row "+r.row_number+": enter strength with its unit together, e.g. 500 mg, 125 mg/5ml or 50 mg/ml.");
+    if(!r.strength||!/^\d+(?:\.\d+)?\s*[a-zA-Zµμ%]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ]+)?$/i.test(r.strength))throw new Error("Row "+r.row_number+": enter strength with its unit together, e.g. 500 mg, 125 mg/5ml or 50 mg/ml.");
     const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     if(seen.has(key))throw new Error("Duplicate ingredient master entry in the CSV: "+r.ingredient_master_entry+" (row "+r.row_number+").");
     seen.add(key);
@@ -706,12 +706,12 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const applyIngredientMasterSelection=(id:string)=>{
     setSelectedIngredientId(id);
     const selected=ingredientOptions.find((x:any)=>x.id===id);if(!selected)return;
-    const match=String(selected.name||"").match(/(?:^|\s)(\d+(?:\.\d+)?\s*[^\s]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[^\s]+)?)\s*$/i);
+    const match=String(selected.name||"").match(/(?:^|\s)(\d+(?:\.\d+)?\s*[a-zA-Zµμ%]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ]+)?)\s*$/i);
     setComponentStrength(match?match[1].replace(/\s+/g," ").trim():"");
   };
   const addIngredientComponent=()=>{
     const selected=ingredientOptions.find((x:any)=>x.id===selectedIngredientId);if(!selected){setError("Select an ingredient from the master list.");return;}
-    if(!componentStrength.trim()||!/^\d+(?:\.\d+)?\s*[^\s,]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[^\s,]+)?$/i.test(componentStrength.trim())){setError("Enter the exact strength with its unit, e.g. 500 mg or 125 mg/5ml.");return;}
+    if(!componentStrength.trim()||!/^\d+(?:\.\d+)?\s*[a-zA-Zµμ%]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ]+)?$/i.test(componentStrength.trim())){setError("Enter the exact strength with its unit, e.g. 500 mg or 125 mg/5ml.");return;}
     if(ingredientRows.some((x:any)=>x.ingredient_id===selected.id)){setError("This ingredient is already listed for this product.");return;}
     setIngredientRows(old=>[...old,{ingredient_id:selected.id,ingredient_name:selected.name,ingredient_status:selected.verification_status,strength_text:componentStrength.trim(),salt_form:"",strength_basis:"per unit",verification_status:"pending_review",source_note:""}]);
     setComponentStrength("");setError("");
