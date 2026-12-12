@@ -1291,9 +1291,33 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   const [error,setError]=useState("");
   const [showForm,setShowForm]=useState(false);
   const [deletingId,setDeletingId]=useState("");
+  const [pinDistrict,setPinDistrict]=useState("");
+  const [pinState,setPinState]=useState("");
+  const [pinStatus,setPinStatus]=useState("");
+  const [checkingPin,setCheckingPin]=useState(false);
   const blank=()=>({business:"",contact:"",email:"",mobile:"",whatsapp:"",gstin:"",drugLicence:"",address:"",pincode:"",cityId:""});
   const [form,setForm]=useState(blank);
   const field=(key:keyof ReturnType<typeof blank>,value:string)=>setForm(old=>({...old,[key]:value}));
+  const normalizeLocation=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/district$/,"");
+  const matchingCities=cities.filter(city=>pinDistrict&&pinState&&normalizeLocation(city.district_name)===normalizeLocation(pinDistrict)&&normalizeStateName(city.state_name)===normalizeStateName(pinState));
+  const lookupDistributorPin=async()=>{
+    if(!/^\\d{6}$/.test(form.pincode)){setPinStatus("Enter a valid 6-digit PIN code.");setPinDistrict("");setPinState("");return;}
+    setCheckingPin(true);setPinStatus("Checking PIN code…");setPinDistrict("");setPinState("");field("cityId","");
+    try{
+      const response=await fetch("https://api.postalpincode.in/pincode/"+form.pincode);
+      if(!response.ok)throw new Error("Lookup unavailable");
+      const payload=await response.json();
+      const result=Array.isArray(payload)?payload[0]:null;
+      const records=result?.Status==="Success"&&Array.isArray(result.PostOffice)?result.PostOffice:[];
+      if(!records.length){setPinStatus("No location found for this PIN code. Check the number and try again.");return;}
+      const districts:Array<string>=Array.from(new Set<string>(records.map((item:any)=>String(item.District||"").trim()).filter((value:string)=>value.length>0)));
+      const states:Array<string>=Array.from(new Set<string>(records.map((item:any)=>String(item.State||"").trim()).filter((value:string)=>value.length>0)));
+      if(districts.length!==1||states.length!==1){setPinStatus("This PIN returned more than one district or state. Please contact Pharma Grid admin for verification.");return;}
+      setPinDistrict(districts[0]||"");setPinState(states[0]||"");
+      setPinStatus("PIN verified. "+districts[0]+", "+states[0]+". Select a verified city in this district.");
+    }catch{setPinStatus("PIN lookup is temporarily unavailable. You can retry later.");}
+    finally{setCheckingPin(false);}
+  };
   const load=async()=>{
     setLoading(true);setError("");
     try{const [accounts,locations]=await Promise.all([fetchAdminDistributors(session),fetchAdminDistributorLocations(session)]);
@@ -1307,9 +1331,9 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
     return text.includes(query.toLowerCase())&&(!statusFilter||row.account_status===statusFilter);
   });
   const save=async()=>{
-    const city=cities.find(item=>item.id===form.cityId);
-    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(form.pincode)||!city){
-      setError("Complete business name, contact person, email, 10-digit mobile, address, 6-digit PIN and verified city.");
+    const city=matchingCities.find(item=>item.id===form.cityId);
+    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(form.pincode)||!pinDistrict||!pinState||!city){
+      setError("Complete the required business and contact fields, verify the 6-digit PIN, and select a verified city in the returned district.");
       return;
     }
     setSaving(true);setError("");
@@ -1318,12 +1342,12 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         legal_business_name:form.business.trim(),contact_person:form.contact.trim(),login_email:form.email.trim().toLowerCase(),
         contact_mobile:form.mobile.trim(),gstin:form.gstin.trim()||null,drug_license_number:form.drugLicence.trim()||null,
         business_address:form.address.trim(),business_pincode:form.pincode,city_id:city.id,district_id:city.district_id,state_id:city.state_id,
-        business_city_name:city.name,business_district_name:city.district_name,business_state_name:city.state_name,
+        business_city_name:city.name,business_district_name:pinDistrict,business_state_name:pinState,
         account_status:"approved",created_by:session.user.id
       },{
         display_name:form.business.trim(),public_phone:form.mobile.trim(),public_whatsapp:form.whatsapp.trim()||form.mobile.trim(),
         public_email:form.email.trim().toLowerCase(),public_address:form.address.trim(),
-        city_name:city.name,district_name:city.district_name,state_name:city.state_name
+        city_name:city.name,district_name:pinDistrict,state_name:pinState
       });
       setForm(blank());setShowForm(false);await load();
       onNotice("Distributor profile created. Login access has not been issued; the login invitation process is separate.");
@@ -1340,7 +1364,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   };
   return <><div className="page-intro"><p className="eyebrow">DISTRIBUTOR DIRECTORY</p><h2>All distributors</h2><p className="muted">Create and manage distributor business profiles. Registration approval and distributorship claim approval remain separate review processes.</p></div>
     <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search business, contact, mobile, email or city…"/></div><button className="primary-button" onClick={()=>{setForm(blank());setError("");setShowForm(v=>!v);}}><Plus size={16}/>{showForm?"Close form":"Add distributor"}</button></div>
-    {showForm&&<div className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>Create distributor profile</h3><p>Use a verified city from the location master. This creates the business profile only, not a login account.</p></div></div>
+    {showForm&&<div className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>Create distributor profile</h3><p>Enter the PIN and check it to fill district and state automatically, then select a verified city in that district. This creates the business profile only, not a login account.</p></div></div>
       <div className="product-form-grid">
         <label>Business / legal name *<input value={form.business} onChange={e=>field("business",e.target.value)} placeholder="Distributor business name"/></label>
         <label>Contact person *<input value={form.contact} onChange={e=>field("contact",e.target.value)} placeholder="Full name"/></label>
@@ -1349,8 +1373,12 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>WhatsApp number<input value={form.whatsapp} onChange={e=>field("whatsapp",e.target.value)} placeholder="If different from mobile"/></label>
         <label>GST number<input value={form.gstin} onChange={e=>field("gstin",e.target.value.toUpperCase())} placeholder="GSTIN (optional)"/></label>
         <label>Drug licence number<input value={form.drugLicence} onChange={e=>field("drugLicence",e.target.value)} placeholder="Drug licence (optional)"/></label>
-        <label>PIN code *<input value={form.pincode} maxLength={6} onChange={e=>field("pincode",e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="6-digit PIN"/></label>
-        <label>City / town *<select value={form.cityId} onChange={e=>field("cityId",e.target.value)}><option value="">Select verified city</option>{cities.map(city=><option key={city.id} value={city.id}>{city.name} — {city.district_name}, {city.state_name}</option>)}</select></label>
+        <label>6-digit PIN code *<input inputMode="numeric" value={form.pincode} maxLength={6} onChange={e=>{field("pincode",e.target.value.replace(/\\D/g,"").slice(0,6));setPinDistrict("");setPinState("");setPinStatus("");field("cityId","");}} placeholder="Enter business PIN code"/></label>
+        <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" disabled={checkingPin||form.pincode.length!==6} onClick={lookupDistributorPin}>{checkingPin?"Checking…":"Check PIN code"}</button></label>
+        <label>City / town *<select value={form.cityId} disabled={!pinDistrict||!pinState||matchingCities.length===0} onChange={e=>field("cityId",e.target.value)}><option value="">{!pinDistrict?"Verify PIN first":matchingCities.length?"Select verified city / town":"No verified city in this district"}</option>{matchingCities.map(city=><option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
+        <label>District<input value={pinDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
+        <label>State<input value={pinState} readOnly placeholder="Filled after PIN lookup"/></label>
+        {pinStatus&&<div className="pin-status">{pinStatus}</div>}
         <label className="wide-field">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>
       </div><div className="portal-actions"><button className="outline-button" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-button" disabled={saving} onClick={save}>{saving?"Saving…":"Create distributor"}</button></div>
     </div>}
