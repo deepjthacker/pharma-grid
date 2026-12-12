@@ -606,6 +606,14 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const [companyId,setCompanyId]=useState("");
   const [status,setStatus]=useState("unverified");
   const [published,setPublished]=useState(false);
+  const [officialWebsite,setOfficialWebsite]=useState("");
+  const [headquartersCity,setHeadquartersCity]=useState("");
+  const [headquartersState,setHeadquartersState]=useState("");
+  const [headquartersCountry,setHeadquartersCountry]=useState("");
+  const [officialEmail,setOfficialEmail]=useState("");
+  const [officialPhone,setOfficialPhone]=useState("");
+  const [companyDescription,setCompanyDescription]=useState("");
+  const [officialSourceUrl,setOfficialSourceUrl]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const title=kind==="companies"?"Companies":kind==="subsidiary_companies"?"Subsidiary companies":kind==="divisions"?"Divisions":"Brands";
@@ -626,7 +634,16 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const edit=(row:Row|null)=>{
     setSelected(row);setName(row?.name||"");setStatus(row?.verification_status||"unverified");setPublished(Boolean(row?.is_published));
     setParentId(kind==="subsidiary_companies"?(row?.parent_company_id||""):kind==="divisions"?(row?.subsidiary_company_id||""):(row?.division_id||""));
-    setCompanyId(row?.company_id||"");setError("");
+    setCompanyId(row?.company_id||"");
+    setOfficialWebsite((row as any)?.official_website_url||"");
+    setHeadquartersCity((row as any)?.headquarters_city||"");
+    setHeadquartersState((row as any)?.headquarters_state||"");
+    setHeadquartersCountry((row as any)?.headquarters_country||"");
+    setOfficialEmail((row as any)?.official_contact_email||"");
+    setOfficialPhone((row as any)?.official_contact_phone||"");
+    setCompanyDescription((row as any)?.company_description||"");
+    setOfficialSourceUrl((row as any)?.official_source_url||"");
+    setError("");
   };
   const save=async()=>{
     if(!name.trim()){setError("Enter a name.");return;}
@@ -636,6 +653,16 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     setBusy(true);setError("");
     const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     const payload:any={name:name.trim(),normalized_name:normalized,verification_status:status,is_published:published};
+    if(kind==="companies"){
+      payload.official_website_url=officialWebsite.trim()||null;
+      payload.headquarters_city=headquartersCity.trim()||null;
+      payload.headquarters_state=headquartersState.trim()||null;
+      payload.headquarters_country=headquartersCountry.trim()||null;
+      payload.official_contact_email=officialEmail.trim()||null;
+      payload.official_contact_phone=officialPhone.trim()||null;
+      payload.company_description=companyDescription.trim()||null;
+      payload.official_source_url=officialSourceUrl.trim()||null;
+    }
     if(kind==="subsidiary_companies")payload.parent_company_id=parentId;
     if(kind==="divisions"){payload.company_id=companyId||null;payload.subsidiary_company_id=parentId||null;}
     if(kind==="brands"){payload.company_id=companyId;payload.division_id=parentId||null;}
@@ -656,6 +683,16 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
       </div>
       <div className="directory-entity-editor"><h3>{selected?"Edit selected record":"Add new record"}</h3>
         <label>Official name<input value={name} onChange={e=>setName(e.target.value)} placeholder={"Enter "+title.toLowerCase()+" name"}/></label>
+        {kind==="companies"&&<div className="directory-company-official-fields">
+          <h4>Official company details</h4>
+          <label>Official website<input type="url" value={officialWebsite} onChange={e=>setOfficialWebsite(e.target.value)} placeholder="https://www.company.com"/></label>
+          <div className="directory-company-field-row"><label>Headquarters city<input value={headquartersCity} onChange={e=>setHeadquartersCity(e.target.value)} placeholder="City"/></label><label>Headquarters state<input value={headquartersState} onChange={e=>setHeadquartersState(e.target.value)} placeholder="State / region"/></label></div>
+          <label>Headquarters country<input value={headquartersCountry} onChange={e=>setHeadquartersCountry(e.target.value)} placeholder="Country"/></label>
+          <div className="directory-company-field-row"><label>Official contact email<input type="email" value={officialEmail} onChange={e=>setOfficialEmail(e.target.value)} placeholder="official@company.com"/></label><label>Official contact phone<input type="tel" value={officialPhone} onChange={e=>setOfficialPhone(e.target.value)} placeholder="Official phone number"/></label></div>
+          <label>Company description<textarea value={companyDescription} onChange={e=>setCompanyDescription(e.target.value)} rows={3} placeholder="Brief company profile from an official source"/></label>
+          <label>Official source URL<input type="url" value={officialSourceUrl} onChange={e=>setOfficialSourceUrl(e.target.value)} placeholder="Link used to verify these details"/></label>
+          <p className="decision-footnote">Only enter details supported by an official company source. These fields do not automatically verify or publish the company.</p>
+        </div>}
         {kind==="subsidiary_companies"&&<label>Parent company<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select parent company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
         {kind==="divisions"&&<><label>Parent company<select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select parent company (if applicable)</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Subsidiary company (optional)<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">No subsidiary</option>{subsidiaries.filter(x=>!companyId||x.parent_company_id===companyId).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></>}
         {kind==="brands"&&<><label>Linked company<select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Linked division (optional)<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Company-level brand</option>{divisions.filter(x=>!companyId||x.company_id===companyId).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></>}
