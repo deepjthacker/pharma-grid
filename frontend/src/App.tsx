@@ -827,92 +827,60 @@ async function sha256File(file:File){
 }
 
 function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
+  type IngredientGroup={name:string;normalized_name:string;strengths:string[];rows:number[]};
   const [fileName,setFileName]=useState("");
   const [rows,setRows]=useState<CompositionMasterCsvRow[]>([]);
-  const [preview,setPreview]=useState<{newRows:CompositionMasterCsvRow[];duplicates:CompositionMasterCsvRow[];fileDuplicates:CompositionMasterCsvRow[]}|null>(null);
-  const [loading,setLoading]=useState(false);
-  const [importing,setImporting]=useState(false);
-  const [progress,setProgress]=useState({done:0,total:0});
-  const [error,setError]=useState("");
-  const [message,setMessage]=useState("");
-  const downloadTemplate=()=>{
-    const csv=[
-      "ingredient_master_entry,strength",
-      "Paracetamol 500 mg,500 mg",
-      "Paracetamol 125 mg/5 ml,125 mg/5ml",
-      "Amoxicillin 500 mg,500 mg",
-      "Clavulanic Acid 125 mg,125 mg",
-      "Ethosuximide 50 mg/ml,50 mg/ml"
-    ].join("\r\n");
-    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-ingredient-master.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-  };
-  const chooseFile=async(file?:File)=>{
-    if(!file)return;setError("");setMessage("");setPreview(null);setRows([]);
-    if(!file.name.toLowerCase().endsWith(".csv")){setError("Please choose a CSV file.");return;}
-    if(file.size>10*1024*1024){setError("File is larger than 10 MB. Split it into smaller CSV files.");return;}
-    try{
-      const bytes=await file.arrayBuffer();
-      let csvText:string;
-      try{csvText=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
-      catch{csvText=new TextDecoder("windows-1252").decode(bytes);}
-      const parsed=parseCompositionMasterCsv(csvText);
-      if(parsed.length>12000)throw new Error("This upload has more than 12,000 ingredient rows. Split it into smaller files.");
-      setFileName(file.name);setRows(parsed);
-      setMessage(parsed.length.toLocaleString()+" ingredient rows read. Repeated ingredient names will be grouped during duplicate review.");
-    }
-    catch(e){setError(e instanceof Error?e.message:"Could not read this CSV.");}
-  };
-  const runPreview=async()=>{
-    if(!rows.length)return;setLoading(true);setError("");setMessage("");
-    try{
-      const master=await fetchIngredientMaster(session);
-      const key=(v:string)=>v.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
-      const existingKeys=new Set((master||[]).map((x:any)=>key(x.name||"")));
-      const seen=new Set<string>();const newRows:CompositionMasterCsvRow[]=[];const duplicates:CompositionMasterCsvRow[]=[];const fileDuplicates:CompositionMasterCsvRow[]=[];
-      for(const r of rows){const k=key(r.ingredient_master_entry);if(existingKeys.has(k))duplicates.push(r);else if(seen.has(k))fileDuplicates.push(r);else{seen.add(k);newRows.push(r);}}
-      setPreview({newRows,duplicates,fileDuplicates});
-      setMessage("Review complete. Existing entries and repeated rows in this file will not be added again.");
-    }catch(e){setError(e instanceof Error?e.message:"Could not check the ingredient master.");}
-    finally{setLoading(false);}
-  };
-  const importNew=async()=>{
-    if(!preview?.newRows.length)return;setImporting(true);setError("");setMessage("");setProgress({done:0,total:preview.newRows.length});
-    let done=0,added=0,failed=0;
-    try{
-      for(const row of preview.newRows){
-        try{await createAdminIngredient(session,row.ingredient_master_entry);added++;}
-        catch(e){failed++;if(failed===1)setError("Some entries could not be saved. The remaining rows will continue; you can upload the same file again safely. "+(e instanceof Error?e.message:""));}
-        done++;setProgress({done,total:preview.newRows.length});
-      }
-      setMessage("Ingredient master import finished: "+added+" added, "+preview.duplicates.length+" already existed, "+preview.fileDuplicates.length+" repeated rows skipped, "+failed+" failed.");
-      onNotice("Composition ingredient master updated. New entries remain pending review.");
-      setPreview(null);setRows([]);setFileName("");
-    }finally{setImporting(false);}
-  };
+  const [preview,setPreview]=useState<{newIngredients:IngredientGroup[];existingIngredients:IngredientGroup[];newStrengths:Array<{ingredient_id:string;ingredient_name:string;strength_text:string;normalized_strength:string}>;existingStrengths:number;blankStrengths:number;repeatedPairs:number}|null>(null);
+  const [loading,setLoading]=useState(false);const [importing,setImporting]=useState(false);const [error,setError]=useState("");const [message,setMessage]=useState("");
+  const normalizeName=(v:string)=>v.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+  const normalizeStrength=(v:string)=>v.toLowerCase().replace(/[µμ]/g,"u").replace(/\s+/g," ").trim();
+  const downloadTemplate=()=>{const csv=["ingredient_master_entry,strength","Paracetamol,500 mg","Paracetamol,650 mg","Amoxicillin,250 mg","Amoxicillin,500 mg","Clavulanic Acid,125 mg","Ethosuximide,50 mg/ml"].join("\r\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-ingredient-master.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);};
+  const chooseFile=async(file?:File)=>{if(!file)return;setError("");setMessage("");setPreview(null);setRows([]);if(!file.name.toLowerCase().endsWith(".csv")){setError("Please choose a CSV file.");return;}if(file.size>10*1024*1024){setError("File is larger than 10 MB. Split it into smaller files.");return;}try{const bytes=await file.arrayBuffer();let csvText:string;try{csvText=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}catch{csvText=new TextDecoder("windows-1252").decode(bytes);}const parsed=parseCompositionMasterCsv(csvText);if(parsed.length>12000)throw new Error("This upload has more than 12,000 ingredient rows. Split it into smaller files.");setFileName(file.name);setRows(parsed);setMessage(parsed.length.toLocaleString()+" rows read. Different strengths for the same ingredient will be preserved.");}catch(e){setError(e instanceof Error?e.message:"Could not read this CSV.");}};
+  const runPreview=async()=>{if(!rows.length)return;setLoading(true);setError("");setMessage("");try{
+    const [master,strengthMaster]=await Promise.all([fetchIngredientMaster(session),fetchIngredientStrengths(session)]);
+    const grouped=new Map<string,IngredientGroup>();
+    for(const r of rows){const key=normalizeName(r.ingredient_master_entry);let g=grouped.get(key);if(!g){g={name:r.ingredient_master_entry.trim(),normalized_name:key,strengths:[],rows:[]};grouped.set(key,g);}g.rows.push(r.row_number);if(r.strength.trim()&&!g.strengths.some(s=>normalizeStrength(s)===normalizeStrength(r.strength)))g.strengths.push(r.strength.trim());}
+    const byName=new Map((master||[]).map(x=>[normalizeName(x.name),x]));const newIngredients:IngredientGroup[]=[];const existingIngredients:IngredientGroup[]=[];const newStrengths:Array<{ingredient_id:string;ingredient_name:string;strength_text:string;normalized_strength:string}>=[];
+    const existingPairs=new Set((strengthMaster||[]).map(s=>s.ingredient_id+"|"+normalizeStrength(s.normalized_strength||s.strength_text)));let existingStrengths=0,blankStrengths=0;
+    for(const g of grouped.values()){const existing=byName.get(g.normalized_name);if(existing)existingIngredients.push(g);else newIngredients.push(g);if(!g.strengths.length)blankStrengths+=g.rows.length;if(existing)for(const strength of g.strengths){const k=existing.id+"|"+normalizeStrength(strength);if(existingPairs.has(k))existingStrengths++;else newStrengths.push({ingredient_id:existing.id,ingredient_name:existing.name,strength_text:strength,normalized_strength:normalizeStrength(strength)});}}
+    const counts=new Map<string,number>();for(const r of rows){if(r.strength.trim()){const k=normalizeName(r.ingredient_master_entry)+"|"+normalizeStrength(r.strength);counts.set(k,(counts.get(k)||0)+1);}}
+    const repeatedPairs=[...counts.values()].reduce((n,c)=>n+Math.max(0,c-1),0);
+    setPreview({newIngredients,existingIngredients,newStrengths,existingStrengths,blankStrengths,repeatedPairs});setMessage("Review complete. Ingredient names are grouped once; every distinct strength is retained separately.");
+  }catch(e){setError(e instanceof Error?e.message:"Could not check the ingredient and strength masters.");}finally{setLoading(false);}};
+  const importNew=async()=>{if(!preview)return;setImporting(true);setError("");setMessage("");try{
+    const newRows=preview.newIngredients.map(g=>({name:g.name,normalized_name:g.normalized_name}));if(newRows.length)await createAdminIngredients(session,newRows);
+    const master=await fetchIngredientMaster(session);const byName=new Map((master||[]).map(x=>[normalizeName(x.name),x]));
+    const pending=[...preview.newStrengths];for(const g of preview.newIngredients){const ingredient=byName.get(g.normalized_name);if(!ingredient)throw new Error("Ingredient could not be confirmed after saving: "+g.name);for(const strength of g.strengths)pending.push({ingredient_id:ingredient.id,ingredient_name:ingredient.name,strength_text:strength,normalized_strength:normalizeStrength(strength)});}
+    const current=await fetchIngredientStrengths(session);const existing=new Set((current||[]).map(s=>s.ingredient_id+"|"+normalizeStrength(s.normalized_strength||s.strength_text)));
+    const toSave=pending.filter(s=>!existing.has(s.ingredient_id+"|"+s.normalized_strength)).map(({ingredient_id,strength_text,normalized_strength})=>({ingredient_id,strength_text,normalized_strength}));
+    if(toSave.length)await createAdminIngredientStrengths(session,toSave);
+    setMessage("Import complete: "+preview.newIngredients.length+" new ingredients, "+preview.existingIngredients.length+" existing ingredients matched, "+toSave.length+" new strengths saved, "+(preview.existingStrengths+pending.length-toSave.length)+" strengths already existed, "+preview.blankStrengths+" blank-strength rows retained for review. Product compositions were not changed.");
+    onNotice("Ingredient names and their available strengths have been imported. New records remain pending review.");setPreview(null);setRows([]);setFileName("");
+  }catch(e){setError(e instanceof Error?e.message:"Ingredient and strength import failed. Review and retry.");}finally{setImporting(false);}};
+  const totalStrengths=preview?preview.newStrengths.length+preview.newIngredients.reduce((n,g)=>n+g.strengths.length,0):0;
   return <div className="composition-import-page">
-    <div className="page-intro"><p className="eyebrow">COMPOSITION DATA MANAGEMENT</p><h2>Composition Ingredient Master</h2><p className="muted">Build the reusable list of active ingredient entries. This upload does not edit products or assign compositions to products.</p></div>
+    <div className="page-intro"><p className="eyebrow">COMPOSITION DATA MANAGEMENT</p><h2>Composition Ingredient Master</h2><p className="muted">One reusable record per ingredient, with its available strengths maintained separately. This upload does not assign compositions to products.</p></div>
     <div className="composition-import-card">
-      <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload ingredient master CSV</b><small>One row per ingredient master entry · No product details required</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
-      <div className="composition-upload-guidance"><b>Only two columns</b><span>ingredient_master_entry · strength</span><small>Use one active ingredient name per row. The strength column is accepted for reference during upload, but product-specific strengths are saved later when you link ingredients to a product in Product Management. Repeated ingredient names with different strengths are treated as one ingredient master entry.</small></div>
-      <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value="";chooseFile(file);}}/></label>
-      {fileName&&<div className="catalogue-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} ingredient master entries</span></div>}
-      {message&&<div className="catalogue-status">{message}</div>}
-      {error&&<div className="auth-error">{error}</div>}
-      <div className="composition-import-actions"><button className="primary-button" disabled={!rows.length||loading||importing} onClick={runPreview}>{loading?"Checking ingredient master…":"Review entries and duplicates"}</button><button className="outline-button" disabled={!rows.length||loading||importing} onClick={()=>{setRows([]);setPreview(null);setFileName("");setMessage("");setError("");}}>Clear file</button></div>
+      <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload ingredient master CSV</b><small>Two columns · One ingredient can have many strengths</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
+      <div className="composition-upload-guidance"><b>Required columns</b><span>ingredient_master_entry · strength</span><small>Enter the ingredient name without its strength. Repeat the same ingredient name on separate rows for different strengths. Pharma Grid stores the ingredient once and stores each distinct strength against it.</small></div>
+      <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>chooseFile(e.target.files?.[0])}/></label>
+      {fileName&&<div className="composition-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} CSV rows</span></div>}
+      {message&&<div className="catalogue-status">{message}</div>}{error&&<div className="auth-error">{error}</div>}
+      <div className="composition-import-actions"><button className="primary-button" disabled={!rows.length||loading||importing} onClick={runPreview}>{loading?"Checking ingredient and strength masters…":"Review ingredients and strengths"}</button><button className="outline-button" disabled={!rows.length||loading||importing} onClick={()=>{setRows([]);setPreview(null);setFileName("");setMessage("");setError("");}}>Clear file</button></div>
     </div>
     {preview&&<div className="composition-import-card">
-      <div className="catalogue-import-head"><div><span className="composition-import-icon"><Search size={18}/></span><span><b>Ingredient master review</b><small>Only new entries will be imported. No product compositions will be changed.</small></span></div></div>
-      <div className="composition-count-grid"><div><b>{rows.length}</b><span>CSV entries</span></div><div><b>{preview.newRows.length}</b><span>New entries</span></div><div><b>{preview.duplicates.length}</b><span>Already exist</span></div><div><b>{preview.fileDuplicates.length}</b><span>Repeated in CSV</span></div></div>
-      <div className="composition-review-list">{preview.newRows.slice(0,100).map(r=><div className="composition-review-row ready" key={r.row_number}><div className="composition-review-main"><b>{r.ingredient_master_entry}</b><span>{r.strength} · CSV row {r.row_number}</span></div><span className="composition-review-tag ready">new</span></div>)}</div>
-      {preview.newRows.length>100&&<p className="composition-warning">Showing first 100 of {preview.newRows.length.toLocaleString()} new entries. All new entries will be imported.</p>}
-      {preview.duplicates.length>0&&<p className="composition-warning">{preview.duplicates.length} entries already exist in the ingredient master and will be skipped.</p>}
-      {importing&&<div className="catalogue-progress"><span>Adding {progress.done} of {progress.total} ingredient entries</span><div><i style={{width:(progress.total?progress.done/progress.total*100:0)+"%"}}/></div></div>}
-      <div className="composition-import-actions"><button className="primary-button" disabled={!preview.newRows.length||importing} onClick={importNew}>{importing?"Adding entries…":"Add "+preview.newRows.length+" new ingredient entries"}</button></div>
+      <div className="catalogue-import-head"><div><span className="composition-import-icon"><Search size={18}/></span><span><b>Import review</b><small>{(preview.newIngredients.length+preview.existingIngredients.length).toLocaleString()} unique ingredient names across {rows.length.toLocaleString()} CSV rows.</small></span></div></div>
+      <div className="composition-count-grid"><div><b>{rows.length}</b><span>CSV rows</span></div><div><b>{preview.newIngredients.length}</b><span>New ingredients</span></div><div><b>{preview.existingIngredients.length}</b><span>Existing ingredients</span></div><div><b>{totalStrengths}</b><span>New strength options</span></div></div>
+      <p className="composition-warning">Repeated ingredient names are expected. {preview.repeatedPairs} exact ingredient-and-strength rows repeat; only identical pairs are deduplicated. {preview.blankStrengths} rows have blank strength and will not create a strength record.</p>
+      <div className="composition-review-list">{preview.newIngredients.slice(0,100).map(g=><div className="composition-review-row ready" key={g.normalized_name}><div className="composition-review-main"><b>{g.name}</b><span>{g.strengths.join(" · ")||"No strength supplied"} · {g.rows.length} CSV row(s)</span></div><span className="composition-review-tag ready">new ingredient</span></div>)}</div>
+      {preview.newIngredients.length>100&&<p className="composition-warning">Showing first 100 of {preview.newIngredients.length.toLocaleString()} new ingredients. All will be imported.</p>}
+      {preview.existingIngredients.length>0&&<p className="composition-warning">{preview.existingIngredients.length} existing ingredient names matched. Their new strengths will still be saved.</p>}
+      {importing&&<div className="catalogue-progress"><span>Saving ingredient and strength records…</span><div><i style={{width:"70%"}}/></div></div>}
+      <div className="composition-import-actions"><button className="primary-button" disabled={importing||(!preview.newIngredients.length&&!preview.newStrengths.length)} onClick={importNew}>{importing?"Saving…":"Import "+preview.newIngredients.length+" ingredients and "+totalStrengths+" strengths"}</button></div>
     </div>}
-    <div className="composition-import-card"><b>How this master will be used later</b><ul className="composition-rules"><li>Amoxicillin 500 mg and Clavulanic Acid 125 mg are two separate master entries.</li><li>When editing a product, select the first entry and use “Add to composition”, then select the second entry.</li><li>Retail search can display the combined composition from the linked product ingredients.</li><li>New ingredient master entries remain pending review and are not automatically treated as verified.</li></ul></div>
+    <div className="composition-import-card"><b>How this master works</b><ul className="composition-rules"><li>Paracetamol is stored once, with 500 mg, 650 mg and 1 g as separate strength options.</li><li>Each product composition links the ingredient and its own exact strength independently.</li><li>Combination products retain every ingredient-strength pair, such as Amoxicillin 500 mg + Clavulanic Acid 125 mg.</li><li>New ingredients and strengths remain pending review; they are not automatically verified or published.</li></ul></div>
   </div>;
 }
-
 function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
   type ReviewRow = CatalogueCsvRecord & { category:string; selected:boolean; related:CatalogueCsvRecord[]; candidates:any[]; companyCandidates:any[]; matchedProductId:string; matchedCompanyId:string; reason:string };
   const [file,setFile]=useState<File|null>(null);
