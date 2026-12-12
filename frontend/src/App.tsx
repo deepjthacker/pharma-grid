@@ -653,7 +653,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     <div className="directory-entity-toolbar"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={"Search "+title.toLowerCase()+"…"} onKeyDown={e=>{if(e.key==="Enter")void load();}}/><button className="outline-button" onClick={()=>void load()} disabled={busy}><Search size={15}/> Search</button><button className="primary-button" onClick={()=>edit(null)}><Plus size={15}/> Add {kind==="subsidiary_companies"?"subsidiary":kind.slice(0,-1)}</button></div>
     {error&&<div className="auth-error">{error}</div>}
     <div className="directory-entity-layout">
-      <div className="directory-entity-list"><div className="directory-entity-count">{rows.length.toLocaleString("en-IN")} records shown · maximum 500 per search</div>
+      <div className="directory-entity-list"><div className="directory-entity-count">{rows.length.toLocaleString("en-IN")} records shown · maximum 1,000 per search</div>
         {busy&&<p className="muted">Loading records…</p>}
         {rows.map(row=><button key={row.id} className={"directory-entity-row "+(selected?.id===row.id?"selected":"")} onClick={()=>edit(row)}><span><b>{row.name}</b><small>{parentName(row)}</small></span><span className={"status-pill "+row.verification_status}>{row.verification_status.replace(/_/g," ")}</span></button>)}
         {!busy&&!rows.length&&<p className="muted">No records found. Try another search or add a record.</p>}
