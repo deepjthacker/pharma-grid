@@ -753,7 +753,7 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
       }else {
         const allRows=Object.entries(data).flatMap(([table,rows])=>rows.map(row=>({table_name:table,...row})));
         const headers=[...new Set(allRows.flatMap(row=>Object.keys(row)))];
-        const quote=(value:unknown)=>{let text=String(value??"");if(typeof value==="string"&&/^[\\s]*[=+\\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
+        const quote=(value:unknown)=>{let text=String(value??"");if(typeof value==="string"&&/^\\s*[-=+@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
         const csv=[headers.map(quote).join(","),...allRows.map(row=>headers.map(h=>quote(typeof row[h]==="object"&&row[h]!==null?JSON.stringify(row[h]):row[h])).join(","))].join("\r\n");
         download("pharma-grid-full-directory-backup-"+stamp+".csv","\uFEFF"+csv,"text/csv");
       }
