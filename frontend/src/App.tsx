@@ -1301,7 +1301,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   const normalizeLocation=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/district$/,"");
   const matchingCities=cities.filter(city=>pinDistrict&&pinState&&normalizeLocation(city.district_name)===normalizeLocation(pinDistrict)&&normalizeStateName(city.state_name)===normalizeStateName(pinState));
   const lookupDistributorPin=async()=>{
-    if(!/^\\d{6}$/.test(form.pincode)){setPinStatus("Enter a valid 6-digit PIN code.");setPinDistrict("");setPinState("");return;}
+    if(!/^\d{6}$/.test(form.pincode)){setPinStatus("Enter a valid 6-digit PIN code.");setPinDistrict("");setPinState("");return;}
     setCheckingPin(true);setPinStatus("Checking PIN code…");setPinDistrict("");setPinState("");field("cityId","");
     try{
       const response=await fetch("https://api.postalpincode.in/pincode/"+form.pincode);
@@ -1373,7 +1373,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>WhatsApp number<input value={form.whatsapp} onChange={e=>field("whatsapp",e.target.value)} placeholder="If different from mobile"/></label>
         <label>GST number<input value={form.gstin} onChange={e=>field("gstin",e.target.value.toUpperCase())} placeholder="GSTIN (optional)"/></label>
         <label>Drug licence number<input value={form.drugLicence} onChange={e=>field("drugLicence",e.target.value)} placeholder="Drug licence (optional)"/></label>
-        <label>6-digit PIN code *<input inputMode="numeric" value={form.pincode} maxLength={6} onChange={e=>{field("pincode",e.target.value.replace(/\\D/g,"").slice(0,6));setPinDistrict("");setPinState("");setPinStatus("");field("cityId","");}} placeholder="Enter business PIN code"/></label>
+        <label>6-digit PIN code *<input inputMode="numeric" value={form.pincode} maxLength={6} onChange={e=>{field("pincode",e.target.value.replace(/\D/g,"").slice(0,6));setPinDistrict("");setPinState("");setPinStatus("");field("cityId","");}} placeholder="Enter business PIN code"/></label>
         <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" disabled={checkingPin||form.pincode.length!==6} onClick={lookupDistributorPin}>{checkingPin?"Checking…":"Check PIN code"}</button></label>
         <label>City / town *<select value={form.cityId} disabled={!pinDistrict||!pinState||matchingCities.length===0} onChange={e=>field("cityId",e.target.value)}><option value="">{!pinDistrict?"Verify PIN first":matchingCities.length?"Select verified city / town":"No verified city in this district"}</option>{matchingCities.map(city=><option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
         <label>District<input value={pinDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
