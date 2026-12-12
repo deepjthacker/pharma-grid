@@ -1340,8 +1340,8 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   };
   return <><div className="page-intro"><p className="eyebrow">DISTRIBUTOR DIRECTORY</p><h2>All distributors</h2><p className="muted">Create and manage distributor business profiles. Registration approval and distributorship claim approval remain separate review processes.</p></div>
     <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search business, contact, mobile, email or city…"/></div><button className="primary-button" onClick={()=>{setForm(blank());setError("");setShowForm(v=>!v);}}><Plus size={16}/>{showForm?"Close form":"Add distributor"}</button></div>
-    {showForm&&<div className="product-editor-card"><div className="section-heading"><div><h3>Create distributor profile</h3><p>Use a verified city from the location master. This creates the business profile only, not a login account.</p></div></div>
-      <div className="product-editor-grid">
+    {showForm&&<div className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>Create distributor profile</h3><p>Use a verified city from the location master. This creates the business profile only, not a login account.</p></div></div>
+      <div className="product-form-grid">
         <label>Business / legal name *<input value={form.business} onChange={e=>field("business",e.target.value)} placeholder="Distributor business name"/></label>
         <label>Contact person *<input value={form.contact} onChange={e=>field("contact",e.target.value)} placeholder="Full name"/></label>
         <label>Login email *<input type="email" value={form.email} onChange={e=>field("email",e.target.value)} placeholder="name@business.com"/></label>
@@ -1351,7 +1351,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>Drug licence number<input value={form.drugLicence} onChange={e=>field("drugLicence",e.target.value)} placeholder="Drug licence (optional)"/></label>
         <label>PIN code *<input value={form.pincode} maxLength={6} onChange={e=>field("pincode",e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="6-digit PIN"/></label>
         <label>City / town *<select value={form.cityId} onChange={e=>field("cityId",e.target.value)}><option value="">Select verified city</option>{cities.map(city=><option key={city.id} value={city.id}>{city.name} — {city.district_name}, {city.state_name}</option>)}</select></label>
-        <label className="full-width">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>
+        <label className="wide-field">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>
         <label>Account status<select value={form.status} onChange={e=>field("status",e.target.value)}><option value="approved">Approved</option><option value="pending">Pending review</option></select></label>
       </div><div className="portal-actions"><button className="outline-button" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-button" disabled={saving} onClick={save}>{saving?"Saving…":"Create distributor"}</button></div>
     </div>}
