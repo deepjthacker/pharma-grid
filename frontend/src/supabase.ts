@@ -36,7 +36,7 @@ async function apiRequest(path:string,session:AuthSession,method="GET",body?:unk
     if(!refreshed)throw new Error("Your session has expired. Please sign in again.");
     activeSession=refreshed;
   }
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json",...((method==="POST"||method==="PATCH")?{Prefer:prefer||"return=representation"}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json",...((method==="POST"||method==="PATCH"||method==="DELETE")?{Prefer:prefer||"return=representation"}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const data=await response.json().catch(()=>null);if(!response.ok)throw new Error(data?.message||data?.hint||data?.details||"Database request failed");return data;
 }
 export async function getAdminRole(session:AuthSession):Promise<boolean>{
@@ -180,7 +180,9 @@ export async function saveAdminProduct(session:AuthSession,id:string|null,payloa
 }
 export async function deleteAdminProduct(session:AuthSession,id:string){
   if(!id)throw new Error("Select a product before deleting.");
-  return apiRequest("products?id=eq."+encodeURIComponent(id),session,"DELETE");
+  const deleted=await apiRequest("products?id=eq."+encodeURIComponent(id),session,"DELETE",undefined,"return=representation");
+  if(!Array.isArray(deleted)||deleted.length===0)throw new Error("No product was deleted. Check that you are signed in with Admin access and that this product still exists.");
+  return deleted[0];
 }
 export async function saveProductIdentityNotes(session:AuthSession,productId:string,notes:string,productStatus:string){
   const status=productStatus==="pending"?"pending_review":productStatus;
