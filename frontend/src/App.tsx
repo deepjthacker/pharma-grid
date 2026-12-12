@@ -1291,7 +1291,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   const [error,setError]=useState("");
   const [showForm,setShowForm]=useState(false);
   const [deletingId,setDeletingId]=useState("");
-  const blank=()=>({business:"",contact:"",email:"",mobile:"",whatsapp:"",gstin:"",drugLicence:"",address:"",pincode:"",cityId:"",status:"approved"});
+  const blank=()=>({business:"",contact:"",email:"",mobile:"",whatsapp:"",gstin:"",drugLicence:"",address:"",pincode:"",cityId:""});
   const [form,setForm]=useState(blank);
   const field=(key:keyof ReturnType<typeof blank>,value:string)=>setForm(old=>({...old,[key]:value}));
   const load=async()=>{
@@ -1319,7 +1319,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         contact_mobile:form.mobile.trim(),gstin:form.gstin.trim()||null,drug_license_number:form.drugLicence.trim()||null,
         business_address:form.address.trim(),business_pincode:form.pincode,city_id:city.id,district_id:city.district_id,state_id:city.state_id,
         business_city_name:city.name,business_district_name:city.district_name,business_state_name:city.state_name,
-        account_status:form.status,created_by:session.user.id
+        account_status:"approved",created_by:session.user.id
       },{
         display_name:form.business.trim(),public_phone:form.mobile.trim(),public_whatsapp:form.whatsapp.trim()||form.mobile.trim(),
         public_email:form.email.trim().toLowerCase(),public_address:form.address.trim(),
@@ -1352,7 +1352,6 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>PIN code *<input value={form.pincode} maxLength={6} onChange={e=>field("pincode",e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="6-digit PIN"/></label>
         <label>City / town *<select value={form.cityId} onChange={e=>field("cityId",e.target.value)}><option value="">Select verified city</option>{cities.map(city=><option key={city.id} value={city.id}>{city.name} — {city.district_name}, {city.state_name}</option>)}</select></label>
         <label className="wide-field">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>
-        <label>Account status<select value={form.status} onChange={e=>field("status",e.target.value)}><option value="approved">Approved</option><option value="pending">Pending review</option></select></label>
       </div><div className="portal-actions"><button className="outline-button" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-button" disabled={saving} onClick={save}>{saving?"Saving…":"Create distributor"}</button></div>
     </div>}
     <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></label><button className="outline-button" onClick={load}><RefreshCw size={14}/> Refresh</button><span className="muted">{filtered.length} distributor records</span></div>
