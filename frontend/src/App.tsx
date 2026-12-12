@@ -805,10 +805,6 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
             <p className="product-form-help">A component can participate in substitute matching only when its ingredient master record and product component are both verified, with a complete strength. The product itself must also be verified and published.</p>
           </div>
             <details className="product-advanced-details"><summary>Additional medicine details (optional)</summary><div className="product-form-grid">
-              <label>Generic name<input value={form.generic_name} onChange={e=>setField("generic_name",e.target.value)} placeholder="Optional generic / molecule name"/></label>
-              <label>Strength (as written)<input value={form.strength_text} onChange={e=>setField("strength_text",e.target.value)} placeholder="e.g. 500 mg + 125 mg"/></label>
-              <label>Strength value<input value={form.strength_value} onChange={e=>setField("strength_value",e.target.value)} inputMode="decimal" placeholder="e.g. 20"/></label>
-              <label>Strength unit<input value={form.strength_unit} onChange={e=>setField("strength_unit",e.target.value)} placeholder="mg, mcg, IU, %…"/></label>
               <label>Dosage form<input value={form.dosage_form} onChange={e=>setField("dosage_form",e.target.value)} placeholder="Tablet, capsule, syrup, injection…"/></label>
               <label>Release type<input value={form.release_type} onChange={e=>setField("release_type",e.target.value)} placeholder="IR, SR, CR, ER, DR…"/></label>
               <label>Product variant<input value={form.product_variant} onChange={e=>setField("product_variant",e.target.value)} placeholder="Flavour, sugar-free, paediatric…"/></label>
