@@ -37,6 +37,10 @@ jobs:
       - name: Build React application with Vite
         working-directory: frontend
         run: npm run build
+      - name: Install ImageMagick for app icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
       - name: Assemble website and React preview
         run: |
           mkdir -p _site/app
