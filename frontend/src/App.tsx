@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveAdminLocationFromPin, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
@@ -1584,6 +1584,13 @@ function TerritoryPage({session,onNotice}:{session:AuthSession;onNotice:(message
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState("");
+  const [locationPincode,setLocationPincode]=useState("");
+  const [locationDistrict,setLocationDistrict]=useState("");
+  const [locationState,setLocationState]=useState("");
+  const [locationCityName,setLocationCityName]=useState("");
+  const [locationStatus,setLocationStatus]=useState("");
+  const [checkingLocation,setCheckingLocation]=useState(false);
+  const [savingLocation,setSavingLocation]=useState(false);
   const load=async()=>{
     setLoading(true);setError("");
     try{
@@ -1633,6 +1640,33 @@ function TerritoryPage({session,onNotice}:{session:AuthSession;onNotice:(message
     }catch(e){setError(e instanceof Error?e.message:"Could not save coverage record.");}
     finally{setSaving(false);}
   };
+  const checkLocationPin=async()=>{
+    if(!/^\\d{6}$/.test(locationPincode)){setLocationStatus("Enter a valid six-digit PIN code.");return;}
+    setCheckingLocation(true);setLocationStatus("Checking PIN code…");setLocationDistrict("");setLocationState("");
+    try{
+      const response=await fetch("https://api.postalpincode.in/pincode/"+locationPincode);
+      if(!response.ok)throw new Error("PIN lookup unavailable");
+      const payload=await response.json();const result=Array.isArray(payload)?payload[0]:null;
+      const records=result?.Status==="Success"&&Array.isArray(result.PostOffice)?result.PostOffice:[];
+      if(!records.length){setLocationStatus("No location found for this PIN code.");return;}
+      const districts:Array<string>=Array.from(new Set<string>(records.map((item:any)=>String(item.District||"").trim()).filter((x:string)=>!!x)));
+      const states:Array<string>=Array.from(new Set<string>(records.map((item:any)=>String(item.State||"").trim()).filter((x:string)=>!!x)));
+      if(districts.length!==1||states.length!==1){setLocationStatus("This PIN returned multiple districts or states. It needs manual verification.");return;}
+      setLocationDistrict(districts[0]);setLocationState(states[0]);setLocationStatus("PIN verified for "+districts[0]+", "+states[0]+". Enter the city or town name to add.");
+    }catch{setLocationStatus("PIN lookup is temporarily unavailable. Retry later.");}
+    finally{setCheckingLocation(false);}
+  };
+  const addVerifiedCity=async()=>{
+    if(!locationDistrict||!locationState||!locationCityName.trim()||!/^\\d{6}$/.test(locationPincode)){setLocationStatus("Check the PIN and enter a city or town name.");return;}
+    setSavingLocation(true);setLocationStatus("");
+    try{
+      await saveAdminLocationFromPin(session,locationPincode,locationDistrict,locationState,locationCityName.trim());
+      setLocationStatus("Verified city added to the location master.");
+      setLocationPincode("");setLocationDistrict("");setLocationState("");setLocationCityName("");
+      await load();onNotice("Verified city and PIN mapping saved.");
+    }catch(e){setLocationStatus(e instanceof Error?e.message:"Could not save the verified city.");}
+    finally{setSavingLocation(false);}
+  };
   const filtered=rows.filter(row=>{
     const text=[row.requested_name,row.requested_parent_name,row.distributor_accounts?.legal_business_name,row.companies?.name,row.divisions?.name,row.brands?.name,row.products?.name,row.location_cities?.name].filter(Boolean).join(" ").toLowerCase();
     return text.includes(query.toLowerCase())&&(!statusFilter||row.status===statusFilter);
@@ -1640,6 +1674,18 @@ function TerritoryPage({session,onNotice}:{session:AuthSession;onNotice:(message
   const statusOptions=["pending","approved","rejected","correction_requested","withdrawn"];
   return <>
     <div className="page-intro"><p className="eyebrow">SERVICE AREA MANAGEMENT</p><h2>Distributor coverage by city</h2><p className="muted">Manage each distributor’s approved company, division, brand or product coverage in a specific verified city. One coverage record represents one city.</p></div>
+    <section className="product-form-section distributor-create-card territory-location-master">
+      <div className="section-heading"><div><h3>Verified city & PIN master</h3><p>Check a six-digit PIN to verify its district and state, then enter the actual city or town name. Post-office names and branch categories are not stored as city names.</p></div></div>
+      <div className="product-form-grid">
+        <label>6-digit PIN code<input inputMode="numeric" maxLength={6} value={locationPincode} onChange={e=>{setLocationPincode(e.target.value.replace(/\\D/g,"").slice(0,6));setLocationDistrict("");setLocationState("");setLocationStatus("");}} placeholder="Enter PIN code"/></label>
+        <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" disabled={checkingLocation||locationPincode.length!==6} onClick={()=>void checkLocationPin()}>{checkingLocation?"Checking…":"Check PIN code"}</button></label>
+        <label>Verified district<input value={locationDistrict} readOnly placeholder="Filled after PIN check"/></label>
+        <label>Verified state<input value={locationState} readOnly placeholder="Filled after PIN check"/></label>
+        <label className="wide-field">City / town name<input value={locationCityName} onChange={e=>setLocationCityName(e.target.value)} placeholder="Enter actual city or town name"/></label>
+      </div>
+      {locationStatus&&<p className="pin-status">{locationStatus}</p>}
+      <div className="portal-actions"><button className="primary-button" disabled={savingLocation||!locationDistrict||!locationState||!locationCityName.trim()} onClick={()=>void addVerifiedCity()}>{savingLocation?"Saving…":"Add verified city to master"}</button></div>
+    </section>
     <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor, company, product or city…"/></div><button className="primary-button" onClick={()=>edit(null)}><Plus size={16}/> Add coverage</button></div>
     <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option>{statusOptions.map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label><button className="outline-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button><span className="muted">{filtered.length} coverage records</span></div>
     {error&&<div className="auth-error">{error}</div>}
