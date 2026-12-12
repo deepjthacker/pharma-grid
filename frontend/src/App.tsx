@@ -581,6 +581,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [divisions,setDivisions]=useState<Option[]>([]);
   const [brands,setBrands]=useState<Option[]>([]);
   const [ingredientOptions,setIngredientOptions]=useState<any[]>([]);
+  const [ingredientStrengthOptions,setIngredientStrengthOptions]=useState<any[]>([]);
   const [ingredientRows,setIngredientRows]=useState<any[]>([]);
   const [ingredientsLoaded,setIngredientsLoaded]=useState(true);
   const [selectedIngredientId,setSelectedIngredientId]=useState("");
@@ -609,7 +610,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
       fetchProductEditorOptions(session,"companies"),fetchProductEditorOptions(session,"subsidiary_companies"),
       fetchProductEditorOptions(session,"divisions"),fetchProductEditorOptions(session,"brands")
     ]);
-    setCompanies(c||[]);setSubsidiaries(s||[]);setDivisions(d||[]);setBrands(b||[]);const ingredients=await fetchIngredientMaster(session);setIngredientOptions(ingredients||[]);
+    setCompanies(c||[]);setSubsidiaries(s||[]);setDivisions(d||[]);setBrands(b||[]);const [ingredients,strengths]=await Promise.all([fetchIngredientMaster(session),fetchIngredientStrengths(session)]);setIngredientOptions(ingredients||[]);setIngredientStrengthOptions(strengths||[]);
   };
   const loadProducts=async(term=search,nextPage=pageNumber)=>{
     setLoading(true);setError("");setSelectedIds([]);
@@ -700,9 +701,8 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   };
   const applyIngredientMasterSelection=(id:string)=>{
     setSelectedIngredientId(id);
-    const selected=ingredientOptions.find((x:any)=>x.id===id);if(!selected)return;
-    const match=String(selected.name||"").match(/(?:^|\s)(\d+(?:\.\d+)?\s*[a-zA-Zµμ%]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ]+)?)\s*$/i);
-    setComponentStrength(match?match[1].replace(/\s+/g," ").trim():"");
+    const available=ingredientStrengthOptions.filter((s:any)=>s.ingredient_id===id);
+    setComponentStrength(available.length?available[0].strength_text:"");
   };
   const addIngredientComponent=()=>{
     const selected=ingredientOptions.find((x:any)=>x.id===selectedIngredientId);if(!selected){setError("Select an ingredient from the master list.");return;}
@@ -767,10 +767,10 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
             <div className="product-inline-create"><input value={newBrandName} onChange={e=>setNewBrandName(e.target.value)} placeholder="New brand name"/><button type="button" className="outline-button" disabled={!form.company_id||addingDirectory!==null} onClick={()=>createLinkedEntry("brand")}>{addingDirectory==="brand"?"Adding…":"+ Add brand"}</button></div>
           </div></div>
           <div className="product-form-section ingredient-editor-section"><div className="product-form-section-title"><h4>Structured active ingredients</h4><span className="product-form-help">Used for exact composition filters and substitute checks</span></div>
-            <p className="product-form-help">Add every active ingredient separately. Select its Ingredient Master entry, then enter or confirm its complete strength with the unit in the same field, for example 500 mg, 125 mg/5ml or 50 mg/ml.</p>
+            <p className="product-form-help">Add every active ingredient separately. Select its Ingredient Master entry, then choose from the strengths registered specifically for that ingredient. The strength list updates automatically when you change the ingredient.</p>
             <div className="ingredient-add-grid">
               <label>Ingredient master<select value={selectedIngredientId} onChange={e=>applyIngredientMasterSelection(e.target.value)}><option value="">Select active ingredient</option>{ingredientOptions.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {x.verification_status}</option>)}</select></label>
-              <label>Strength<input value={componentStrength} onChange={e=>setComponentStrength(e.target.value)} placeholder="e.g. 500 mg, 125 mg/5ml, 50 mg/ml"/></label>
+              <label>Strength<select value={componentStrength} onChange={e=>setComponentStrength(e.target.value)} disabled={!selectedIngredientId}><option value="">{selectedIngredientId?"Select available strength":"Select ingredient first"}</option>{ingredientStrengthOptions.filter((s:any)=>s.ingredient_id===selectedIngredientId).map((s:any)=><option key={s.id} value={s.strength_text}>{s.strength_text}</option>)}</select>{selectedIngredientId&&ingredientStrengthOptions.filter((s:any)=>s.ingredient_id===selectedIngredientId).length===0&&<small className="product-form-help">No strengths are registered for this ingredient yet. Add one in Ingredient & Strength Master.</small>}</label>
               <button type="button" className="outline-button" onClick={addIngredientComponent}>+ Add to composition</button>
             </div>
             <div className="ingredient-master-add"><input value={newIngredientName} onChange={e=>setNewIngredientName(e.target.value)} placeholder="e.g. Paracetamol 500 mg / Ethosuximide 50 mg/ml"/><button type="button" className="outline-button" disabled={addingDirectory!==null} onClick={addIngredientMaster}>{addingDirectory==="brand"?"Adding…":"+ Add ingredient to master"}</button></div>
