@@ -179,7 +179,7 @@ const findDirectoryMatches = (query:string) => PREVIEW_PRODUCTS
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
   { id: "applications", label: "Distributor registrations", icon: Users, count: "Needs review" },
-  { id: "changes", label: "Changes to approve", icon: ClipboardList, count: "Review first" },
+  { id: "changes", label: "Distributorship reviews", icon: ClipboardList, count: "Review first" },
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
   { id: "products", label: "All products", icon: Package },
@@ -227,6 +227,7 @@ function App() {
   const [page, setPage] = useState<AdminPage>("home");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [productMenuOpen, setProductMenuOpen] = useState(false);
+  const [distributorMenuOpen, setDistributorMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [searchType, setSearchType] = useState("Everything");
@@ -240,6 +241,10 @@ function App() {
     if (!session) { setAdminRole(false); return; }
     getAdminRole(session).then(setAdminRole).catch(() => setAdminRole(false));
   }, [session]);
+  useEffect(() => {
+    if (["applications", "changes", "territories"].includes(page)) setDistributorMenuOpen(true);
+    if (["matches", "products", "composition", "imports"].includes(page)) setProductMenuOpen(true);
+  }, [page]);
 
   const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? "Home", [page]);
   const showNotice = (message: string) => setNotice(message);
@@ -263,12 +268,23 @@ function App() {
             </div>
             <div className="side-caption nav-caption">MANAGE PHARMA GRID</div>
             <nav className="side-nav">
-              {adminNav.filter(item => ["home","applications","changes"].includes(item.id)).map(item => {
+              {adminNav.filter(item => ["home"].includes(item.id)).map(item => {
                 const Icon = item.icon;
                 return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
                   <Icon size={17} /><span>{item.label}</span>
                 </button>;
               })}
+              <button className={["applications","changes","territories"].includes(page) ? "active product-nav-parent" : "product-nav-parent"} aria-expanded={distributorMenuOpen} onClick={() => setDistributorMenuOpen(open => !open)}>
+                <Users size={17}/><span>Distributors</span>{distributorMenuOpen ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
+              </button>
+              {distributorMenuOpen && <div className="product-subnav">
+                {adminNav.filter(item => ["applications","changes","territories"].includes(item.id)).map(item => {
+                  const Icon = item.icon;
+                  return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setDistributorMenuOpen(true); setMobileOpen(false); }}>
+                    <Icon size={15}/><span>{item.label}</span>
+                  </button>;
+                })}
+              </div>}
               <button className={["matches","products","composition","imports"].includes(page) ? "active product-nav-parent" : "product-nav-parent"} aria-expanded={productMenuOpen} onClick={() => setProductMenuOpen(open => !open)}>
                 <Package size={17}/><span>Products</span>{productMenuOpen ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
               </button>
@@ -280,7 +296,7 @@ function App() {
                   </button>;
                 })}
               </div>}
-              {adminNav.filter(item => ["directory","territories","analytics"].includes(item.id)).map(item => {
+              {adminNav.filter(item => ["directory","analytics"].includes(item.id)).map(item => {
                 const Icon = item.icon;
                 return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
                   <Icon size={17}/><span>{item.label}</span>
