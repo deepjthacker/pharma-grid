@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -598,6 +598,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [search,setSearch]=useState("");
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
+  const [deleting,setDeleting]=useState(false);
   const [error,setError]=useState("");
   const [packs,setPacks]=useState<Pack[]>([]);
   const [aliases,setAliases]=useState<any[]>([]);
@@ -689,6 +690,21 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
       if(latest)await openProduct(latest);
     }catch(e){setError(e instanceof Error?e.message:"Product could not be saved. Check the fields and try again.");}
     finally{setSaving(false);}
+  };
+  const deleteProduct=async()=>{
+    if(!selectedId)return;
+    const productName=form.name.trim()||"this product";
+    if(!window.confirm("Permanently delete \""+productName+"\"? This cannot be undone. Its composition, aliases, identity details and pack records will also be deleted."))return;
+    setDeleting(true);setError("");
+    try{
+      await deleteAdminProduct(session,selectedId);
+      setEditorOpen(false);setSelectedId("");setForm(emptyForm());setPacks([]);setAliases([]);setSubstitutes([]);setIngredientRows([]);
+      await loadProducts(search,pageNumber);
+      onNotice("Product deleted successfully.");
+    }catch(e){
+      const message=e instanceof Error?e.message:"Product could not be deleted.";
+      setError(/foreign key|constraint/i.test(message)?"This product is linked to an existing distributorship claim or catalogue import record. Remove or reassign that reference before deleting the product.":message);
+    }finally{setDeleting(false);}
   };
   const addCustomIngredientAndStrength=async()=>{
     const name=newIngredientName.trim();
@@ -809,7 +825,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
           </div>
           <div className="product-form-section"><h4>Alternative names and aliases</h4><p className="product-form-help">Use aliases for spelling or naming variations of the same product only. Do not use aliases for different strengths, forms or compositions.</p>{aliases.map(a=><div className="alias-existing" key={a.id}>{a.alias_name}<span>{a.verification_status}</span></div>)}<div className="alias-add-row"><input value={newAlias} onChange={e=>setNewAlias(e.target.value)} placeholder="Add an alternative product name"/><span>New aliases are saved as pending review.</span></div></div>
           <div className="product-form-section product-publish-section"><h4>Verification and publication</h4><div className="product-form-grid"><label>Verification status<select value={form.verification_status} onChange={e=>setField("verification_status",e.target.value)}><option value="unverified">Unverified draft</option><option value="pending">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><label className="publish-check"><input type="checkbox" checked={form.is_published} onChange={e=>setField("is_published",e.target.checked)}/> Publish in public directory</label></div><p className="product-form-help">Publishing requires a verified product and a linked parent company. Saving an unverified draft does not make it visible to retailers.</p></div>
-          <div className="product-form-actions"><button className="primary-button" onClick={save} disabled={saving}><Save size={15}/>{saving?"Saving…":"Save product details"}</button><button className="outline-button" onClick={()=>{setForm(emptyForm());setPacks([]);setAliases([]);setSelectedId("");setEditorOpen(false);}}>Cancel</button></div>
+          <div className="product-form-actions">{selectedId&&<button className="remove-pack-button" onClick={deleteProduct} disabled={saving||deleting}><Trash2 size={15}/>{deleting?"Deleting…":"Delete product"}</button>}<button className="primary-button" onClick={save} disabled={saving||deleting}><Save size={15}/>{saving?"Saving…":"Save product details"}</button><button className="outline-button" onClick={()=>{setForm(emptyForm());setPacks([]);setAliases([]);setSelectedId("");setEditorOpen(false);}}>Cancel</button></div>
         </>}
       </section>
     </div>
