@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "products" | "composition" | "imports" | "territories" | "analytics";
+type AdminPage = "home" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean };
 
@@ -321,6 +321,11 @@ function App() {
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage session={session!} onNotice={showNotice} onNavigate={setPage}/>}
+              {page === "directory-companies" && <DirectoryEntityPage session={session!} kind="companies" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
+              {page === "directory-subsidiaries" && <DirectoryEntityPage session={session!} kind="subsidiary_companies" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
+              {page === "directory-divisions" && <DirectoryEntityPage session={session!} kind="divisions" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
+              {page === "directory-brands" && <DirectoryEntityPage session={session!} kind="brands" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
+
               {page === "products" && <ProductManagementPage session={session!} onNotice={showNotice}/>}
               {page === "composition" && <CompositionImportPage session={session!} onNotice={showNotice}/>}
               {page === "imports" && <ImportPage session={session!} onNotice={showNotice}/>}
@@ -588,6 +593,80 @@ function companyForName(claim:any,companies:any[]){
   return companies.find((c:any)=>normaliseDirectoryText(c.name)===normaliseDirectoryText(name));
 }
 
+function DirectoryEntityPage({session,kind,onNotice,onBack}:{session:AuthSession;kind:"companies"|"subsidiary_companies"|"divisions"|"brands";onNotice:(s:string)=>void;onBack:()=>void}) {
+  type Row={id:string;name:string;normalized_name:string;company_id?:string|null;parent_company_id?:string|null;subsidiary_company_id?:string|null;division_id?:string|null;verification_status:string;is_published:boolean};
+  const [rows,setRows]=useState<Row[]>([]);
+  const [companies,setCompanies]=useState<Row[]>([]);
+  const [divisions,setDivisions]=useState<Row[]>([]);
+  const [query,setQuery]=useState("");
+  const [selected,setSelected]=useState<Row|null>(null);
+  const [name,setName]=useState("");
+  const [parentId,setParentId]=useState("");
+  const [status,setStatus]=useState("unverified");
+  const [published,setPublished]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const title=kind==="companies"?"Companies":kind==="subsidiary_companies"?"Subsidiary companies":kind==="divisions"?"Divisions":"Brands";
+  const load=async()=>{
+    setBusy(true);setError("");
+    try{
+      const [items,companyRows,divisionRows]=await Promise.all([
+        fetchAdminDirectoryEntities(session,kind,query),
+        kind==="companies"?Promise.resolve([]):fetchAdminDirectoryEntities(session,"companies"),
+        kind==="brands"?fetchAdminDirectoryEntities(session,"divisions"):Promise.resolve([])
+      ]);
+      setRows(items||[]);setCompanies(companyRows||[]);setDivisions(divisionRows||[]);
+    }catch(e){setError(e instanceof Error?e.message:"Could not load directory records.");}
+    finally{setBusy(false);}
+  };
+  useEffect(()=>{void load();},[session,kind]);
+  const edit=(row:Row|null)=>{
+    setSelected(row);setName(row?.name||"");setStatus(row?.verification_status||"unverified");setPublished(Boolean(row?.is_published));
+    setParentId(kind==="companies"?"":kind==="subsidiary_companies"?(row?.parent_company_id||""):kind==="divisions"?(row?.company_id||""):(row?.division_id||""));
+    setError("");
+  };
+  const save=async()=>{
+    if(!name.trim()){setError("Enter a name.");return;}
+    if(kind==="subsidiary_companies"&&!parentId){setError("Select the parent company.");return;}
+    if(kind==="divisions"&&!parentId){setError("Select the parent company.");return;}
+    if(kind==="brands"&&!parentId){setError("Select the linked division.");return;}
+    setBusy(true);setError("");
+    const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+    const payload:any={name:name.trim(),normalized_name:normalized,verification_status:status,is_published:published};
+    if(kind==="subsidiary_companies")payload.parent_company_id=parentId;
+    if(kind==="divisions")payload.company_id=parentId;
+    if(kind==="brands")payload.division_id=parentId;
+    try{await saveAdminDirectoryEntity(session,kind,selected?.id||null,payload);edit(null);await load();onNotice(title+" record saved.");}
+    catch(e){setError(e instanceof Error?e.message:"Could not save this record.");}
+    finally{setBusy(false);}
+  };
+  const parentName=(row:Row)=>kind==="subsidiary_companies"?companies.find(x=>x.id===row.parent_company_id)?.name||"Parent not linked":kind==="divisions"?companies.find(x=>x.id===row.company_id)?.name||"Company not linked":kind==="brands"?divisions.find(x=>x.id===row.division_id)?.name||"Division not linked":"Parent company";
+  return <>
+    <div className="page-intro"><button className="text-button" onClick={onBack}>← Directory Data</button><p className="eyebrow">DIRECTORY MANAGEMENT</p><h2>{title}</h2><p className="muted">Search and manage individual {title.toLowerCase()} records. Select one record to edit its details and verification status.</p></div>
+    <div className="directory-entity-toolbar"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={"Search "+title.toLowerCase()+"…"} onKeyDown={e=>{if(e.key==="Enter")void load();}}/><button className="outline-button" onClick={()=>void load()} disabled={busy}><Search size={15}/> Search</button><button className="primary-button" onClick={()=>edit(null)}><Plus size={15}/> Add {kind==="subsidiary_companies"?"subsidiary":kind.slice(0,-1)}</button></div>
+    {error&&<div className="auth-error">{error}</div>}
+    <div className="directory-entity-layout">
+      <div className="directory-entity-list">
+        <div className="directory-entity-count">{rows.length.toLocaleString("en-IN")} records shown · maximum 500 per search</div>
+        {busy&&<p className="muted">Loading records…</p>}
+        {rows.map(row=><button key={row.id} className={"directory-entity-row "+(selected?.id===row.id?"selected":"")} onClick={()=>edit(row)}><span><b>{row.name}</b><small>{kind==="companies"?"Parent company":parentName(row)}</small></span><span className={"status-pill "+row.verification_status}>{row.verification_status.replace(/_/g," ")}</span></button>)}
+        {!busy&&!rows.length&&<p className="muted">No records found. Try another search or add a record.</p>}
+      </div>
+      <div className="directory-entity-editor">
+        <h3>{selected?"Edit selected record":"Add new record"}</h3>
+        <label>Official name<input value={name} onChange={e=>setName(e.target.value)} placeholder={"Enter "+title.toLowerCase()+" name"}/></label>
+        {kind==="subsidiary_companies"&&<label>Parent company<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select parent company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        {kind==="divisions"&&<label>Parent company<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select parent company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        {kind==="brands"&&<label>Linked division<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select division</option>{divisions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        <label>Verification status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="unverified">Unverified</option><option value="pending">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
+        <label className="directory-publish-toggle"><input type="checkbox" checked={published} onChange={e=>setPublished(e.target.checked)}/> Published in public directory</label>
+        <div className="directory-entity-actions"><button className="primary-button" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save record"}</button><button className="outline-button" onClick={()=>edit(null)}>Clear</button></div>
+        <p className="decision-footnote">Saving changes only this selected directory record. It does not alter linked products or other records automatically.</p>
+      </div>
+    </div>
+  </>;
+}
+
 function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNotice:(s:string)=>void;onNavigate:(p:AdminPage)=>void}) {
   const [backupBusy,setBackupBusy]=useState(false);
   const [backupProgress,setBackupProgress]=useState("");
@@ -595,9 +674,9 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
   const [backupSummary,setBackupSummary]=useState("");
   const [format,setFormat]=useState<"excel"|"csv">("excel");
   const sections=[
-    {name:"Companies",desc:"Parent company names, official details and corporate hierarchy.",icon:Building2,action:()=>onNavigate("products"),label:"Open company records"},
-    {name:"Divisions",desc:"Separate divisions mapped to their parent company or subsidiary.",icon:Building2,action:()=>onNavigate("products"),label:"Open division records"},
-    {name:"Brands",desc:"Brand names linked to the correct company and division.",icon:ShieldCheck,action:()=>onNavigate("products"),label:"Open brand records"},
+    {name:"Companies",desc:"Parent company names, official details and corporate hierarchy.",icon:Building2,action:()=>onNavigate("directory-companies"),label:"Open company records"},
+    {name:"Divisions",desc:"Separate divisions mapped to their parent company or subsidiary.",icon:Building2,action:()=>onNavigate("directory-divisions"),label:"Open division records"},
+    {name:"Brands",desc:"Brand names linked to the correct company and division.",icon:ShieldCheck,action:()=>onNavigate("directory-brands"),label:"Open brand records"},
     {name:"Products",desc:"Product identity, composition, strengths, dosage forms, aliases and packs.",icon:PackageSearch,action:()=>onNavigate("products"),label:"Manage products"},
     {name:"Distributors",desc:"Business profiles, approval status and public contact information.",icon:Users,action:()=>onNavigate("all-distributors"),label:"Manage distributors"},
     {name:"Distributor coverage",desc:"Company, division, brand or product distributorship by city.",icon:MapPin,action:()=>onNavigate("territories"),label:"Manage coverage"}
@@ -646,7 +725,7 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
   return <>
     <div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Manage the Pharma Grid directory</h2><p className="muted">A central workspace for the complete company hierarchy, product catalogue and distributor network. Each data group has a dedicated management area.</p></div>
     <div className="directory-grid">
-      {sections.map(({name,desc,icon:Icon,action,label})=><button className="directory-tile" key={name} onClick={action}><Icon/><span><b>{name}</b><small>{desc}</small><small className="directory-action-label">{label}</small></span><ChevronRight/></button>)}
+      {sections.map(({name,desc,icon:Icon,action,label})=><button type="button" className="directory-tile" key={name} onClick={action}><Icon/><span><b>{name}</b><small>{desc}</small><small className="directory-action-label">{label}</small></span><ChevronRight/></button>)}
     </div>
     <div className="how-card"><b>Directory structure</b><p>Parent company → Subsidiary company → Division → Brand → Product. Distributor coverage is maintained separately against the approved company, division, brand or product scope and the selected city.</p></div>
     <section className="directory-backup-card">
