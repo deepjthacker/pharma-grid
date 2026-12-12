@@ -415,7 +415,7 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
   useEffect(()=>{load();},[session,kind]);
   const filtered=records.filter(row=>{
     const a=row.distributor_accounts||{};
-    return [a.legal_business_name,a.business_city_name,a.business_district_name,row.requested_name,row.scope].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase());
+    return [a.legal_business_name,a.business_city_name,a.business_district_name,row.location_cities?.name,row.requested_name,row.scope].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase());
   });
   const selected=records.find(row=>row.id===selectedId)||filtered[0];
   const business=selected?.distributor_accounts||{};
@@ -435,7 +435,7 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
     <div className="review-workspace">
       <div className="review-list-panel"><div className="list-panel-heading"><b>Pending review</b><span>{records.length}</span></div>
         {filtered.map(row=>{const a=row.distributor_accounts||{};return <button className={"review-select-card "+(selected?.id===row.id?"chosen":"")} key={row.id} onClick={()=>{setSelectedId(row.id);setNote("");}}>
-          <span className="review-avatar">{(a.legal_business_name||row.requested_name||"?").slice(0,1)}</span><span className="review-select-main"><b>{a.legal_business_name||"Distributor"}</b><small>{isApps?"Account registration":row.scope+" claim · "+row.requested_name}</small><small>{[a.business_city_name,a.business_district_name,a.business_state_name].filter(Boolean).join(", ")||"Location not provided"}</small></span><span className="status-tag">Pending</span>
+          <span className="review-avatar">{(a.legal_business_name||row.requested_name||"?").slice(0,1)}</span><span className="review-select-main"><b>{a.legal_business_name||"Distributor"}</b><small>{isApps?"Account registration":row.scope+" claim · "+row.requested_name}</small><small>{[a.business_city_name,a.business_district_name,a.business_state_name].filter(Boolean).join(", ")||"Location not provided"}</small>{!isApps&&<small>Coverage city: {row.location_cities?.name||"Not specified"}</small>}</span><span className="status-tag">Pending</span>
         </button>;})}
         {!loading&&filtered.length===0&&<div className="empty-list">No pending {isApps?"distributor registrations":"claims"} found.</div>}
       </div>
@@ -447,7 +447,7 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
             <div><small>Login email</small><b>{business.login_email||"—"}</b></div><div><small>Business PIN</small><b>{business.business_pincode||"—"}</b></div>
             <div><small>City / town</small><b>{business.business_city_name||"—"}</b></div><div><small>District / state</small><b>{[business.business_district_name,business.business_state_name].filter(Boolean).join(", ")||"—"}</b></div>
             <div className="wide"><small>Business address</small><b>{business.business_address||"—"}</b></div>
-          </div></div>:<div className="detail-section"><h4>Claim details</h4><div className="detail-grid"><div><small>Claim scope</small><b>{selected.scope}</b></div><div><small>Requested record</small><b>{selected.requested_name}</b></div><div className="wide"><small>Parent company / hierarchy supplied</small><b>{selected.requested_parent_name||"Not supplied"}</b></div><div className="wide"><small>Distributor</small><b>{business.legal_business_name||"—"}</b></div></div></div>}
+          </div></div>:<div className="detail-section"><h4>Claim details</h4><div className="detail-grid"><div><small>Claim scope</small><b>{selected.scope}</b></div><div><small>Requested record</small><b>{selected.requested_name}</b></div><div><small>Coverage city</small><b>{selected.location_cities?.name||"Not specified"}</b></div><div className="wide"><small>Parent company / hierarchy supplied</small><b>{selected.requested_parent_name||"Not supplied"}</b></div><div className="wide"><small>Distributor</small><b>{business.legal_business_name||"—"}</b></div></div></div>}
           <div className="detail-section"><h4>Administrator decision</h4><label className="review-note-label">Review note <span>(required for correction or rejection)</span><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Record what you checked or what needs correction…"/></label><div className="decision-actions"><button className="outline-button" disabled={busy} onClick={()=>decide("rejected")}>Reject</button><button className="outline-button" disabled={busy} onClick={()=>decide("correction_requested")}>Request correction</button><button className="primary-button small" disabled={busy} onClick={()=>decide("approved")}>{busy?"Saving…":isApps?"Approve account":"Approve this claim"}</button></div><p className="decision-footnote">This decision is saved in the database and recorded in the audit log.</p></div>
         </>}
       </div>
