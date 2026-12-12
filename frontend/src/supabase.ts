@@ -94,7 +94,7 @@ export async function deleteAdminDistributor(session:AuthSession,id:string){
 export async function fetchAdminQueue(session:AuthSession,kind:"applications"|"claims"){
   const path=kind==="applications"
     ?"distributor_applications?select=id,account_id,status,submitted_at,distributor_accounts(legal_business_name,contact_person,contact_mobile,login_email,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status)&status=in.(pending,correction_requested)&order=submitted_at.desc"
-    :"distributorship_claims?select=id,account_id,scope,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.desc";
+    :"distributorship_claims?select=id,account_id,scope,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status),location_cities(name)&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.desc";
   return apiRequest(path,session);
 }
 
