@@ -481,3 +481,9 @@ body{zoom:1.08}
 .distributor-directory-loading,.distributor-directory-empty{padding:28px 16px;text-align:center;border:1px solid #e1e9ee;border-radius:10px;background:#fff;color:#718797;font-size:11px}
 .distributor-directory-empty b{display:block;margin:8px 0 4px;color:#29485d;font-size:13px}
 @media(max-width:650px){.distributor-create-card{padding:12px}.distributor-create-card .product-form-grid{grid-template-columns:1fr}.distributor-create-card .product-form-grid label.wide-field{grid-column:auto}.distributor-directory-table{min-width:700px}}
+
+.distributor-create-card .pin-lookup-label{display:flex;flex-direction:column;justify-content:flex-end;gap:5px}
+.distributor-create-card .pin-lookup-label>span{font-size:9px;line-height:1}
+.distributor-create-card .pin-lookup-label button{width:100%;min-height:34px}
+.distributor-create-card .pin-status{grid-column:1/-1;padding:8px 10px;border-radius:7px;background:#eef7f7;color:#28727a;font-size:10px;line-height:1.4}
+.distributor-create-card input[readonly]{background:#f3f7f9;color:#587184}
