@@ -1550,9 +1550,6 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
     }catch(e){setError(e instanceof Error?e.message:"Could not save the distributor profile.");}
     finally{setSaving(false);}
   };
-    }catch(e){setError(e instanceof Error?e.message:"Could not create the distributor profile.");}
-    finally{setSaving(false);}
-  };
   const remove=async(row:any)=>{
     const ok=window.confirm("Permanently delete "+row.legal_business_name+"? Its distributor profile, membership links, applications and distributorship claims will be deleted. Audit and import history will be retained without the distributor link. This does not delete any separate Supabase login user.");
     if(!ok)return;
