@@ -748,14 +748,14 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
       const stamp=new Date().toISOString().slice(0,10);
       if(format==="excel")download("pharma-grid-full-directory-backup-"+stamp+".xls",toExcelXml(data),"application/vnd.ms-excel");
       else if(format==="json"){
-        const backup={format:"pharma-grid-full-directory-backup",format_version:1,created_at:new Date().toISOString(),project:"Pharma Grid",record_count:total,table_count:Object.keys(data).length,tables:data};
+        const backup={format:"pharma-grid-full-directory-backup",format_version:1,created_at:new Date().toISOString(),project:"Pharma Grid",record_count:total,table_count:Object.keys(data).length,table_counts:Object.fromEntries(Object.entries(data).map(([table,rows])=>[table,rows.length])),tables:data};
         download("pharma-grid-full-directory-backup-"+stamp+".json",JSON.stringify(backup,null,2),"application/json");
       }else {
         const allRows=Object.entries(data).flatMap(([table,rows])=>rows.map(row=>({table_name:table,...row})));
         const headers=[...new Set(allRows.flatMap(row=>Object.keys(row)))];
-        const quote=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
+        const quote=(value:unknown)=>{let text=String(value??"");if(typeof value==="string"&&/^[\\s]*[=+\\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
         const csv=[headers.map(quote).join(","),...allRows.map(row=>headers.map(h=>quote(typeof row[h]==="object"&&row[h]!==null?JSON.stringify(row[h]):row[h])).join(","))].join("\r\n");
-        download("pharma-grid-full-directory-backup-"+stamp+".csv","\\uFEFF"+csv,"text/csv");
+        download("pharma-grid-full-directory-backup-"+stamp+".csv","\uFEFF"+csv,"text/csv");
       }
       setBackupSummary("Backup prepared: "+total.toLocaleString("en-IN")+" records across "+Object.keys(data).length+" directory tables.");
       setBackupProgress("Export complete");
