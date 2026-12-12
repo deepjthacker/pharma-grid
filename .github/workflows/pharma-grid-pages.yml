@@ -5,6 +5,7 @@ on:
     paths:
       - "frontend/**"
       - "index.html"
+      - "manifest.webmanifest"
       - "distributor-portal.html"
       - "location-test.html"
       - "*.png"
@@ -44,7 +45,12 @@ jobs:
           cp location-test.html _site/location-test.html
           cp .nojekyll _site/.nojekyll
           cp *.png _site/
+          cp manifest.webmanifest _site/manifest.webmanifest
           cp -R frontend/dist/. _site/app/
+          mkdir -p _site/app/icons
+          convert "Pharma Grid.png" -resize 192x192 -gravity center -background white -extent 192x192 _site/app/icons/icon-192.png
+          convert "Pharma Grid.png" -resize 512x512 -gravity center -background white -extent 512x512 _site/app/icons/icon-512.png
+          convert "Pharma Grid.png" -resize 180x180 -gravity center -background white -extent 180x180 _site/app/icons/apple-touch-icon.png
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
