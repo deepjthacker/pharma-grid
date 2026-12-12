@@ -603,11 +603,11 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const [companies,setCompanies]=useState<Row[]>([]);
   const [divisions,setDivisions]=useState<Row[]>([]);
   const [subsidiaries,setSubsidiaries]=useState<Row[]>([]);
-  const [companyId,setCompanyId]=useState("");
   const [query,setQuery]=useState("");
   const [selected,setSelected]=useState<Row|null>(null);
   const [name,setName]=useState("");
   const [parentId,setParentId]=useState("");
+  const [companyId,setCompanyId]=useState("");
   const [status,setStatus]=useState("unverified");
   const [published,setPublished]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -616,32 +616,33 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const load=async()=>{
     setBusy(true);setError("");
     try{
-      const [items,companyRows,divisionRows]=await Promise.all([
+      const [items,companyRows,divisionRows,subsidiaryRows]=await Promise.all([
         fetchAdminDirectoryEntities(session,kind,query),
         kind==="companies"?Promise.resolve([]):fetchAdminDirectoryEntities(session,"companies"),
-        kind==="brands"?fetchAdminDirectoryEntities(session,"divisions"):Promise.resolve([])
+        kind==="brands"?fetchAdminDirectoryEntities(session,"divisions"):Promise.resolve([]),
+        kind==="divisions"?fetchAdminDirectoryEntities(session,"subsidiary_companies"):Promise.resolve([])
       ]);
-      setRows(items||[]);setCompanies(companyRows||[]);setDivisions(divisionRows||[]);
+      setRows(items||[]);setCompanies(companyRows||[]);setDivisions(divisionRows||[]);setSubsidiaries(subsidiaryRows||[]);
     }catch(e){setError(e instanceof Error?e.message:"Could not load directory records.");}
     finally{setBusy(false);}
   };
   useEffect(()=>{void load();},[session,kind]);
   const edit=(row:Row|null)=>{
     setSelected(row);setName(row?.name||"");setStatus(row?.verification_status||"unverified");setPublished(Boolean(row?.is_published));
-    setParentId(kind==="companies"?"":kind==="subsidiary_companies"?(row?.parent_company_id||""):kind==="divisions"?(row?.company_id||""):(row?.division_id||""));
-    setError("");
+    setParentId(kind==="subsidiary_companies"?(row?.parent_company_id||""):kind==="divisions"?(row?.subsidiary_company_id||""):(row?.division_id||""));
+    setCompanyId(row?.company_id||"");setError("");
   };
   const save=async()=>{
     if(!name.trim()){setError("Enter a name.");return;}
     if(kind==="subsidiary_companies"&&!parentId){setError("Select the parent company.");return;}
-    if(kind==="divisions"&&!parentId){setError("Select the parent company.");return;}
-    if(kind==="brands"&&!parentId){setError("Select the linked division.");return;}
+    if(kind==="divisions"&&!companyId&&!parentId){setError("Select a parent company or subsidiary.");return;}
+    if(kind==="brands"&&!companyId){setError("Select the linked company.");return;}
     setBusy(true);setError("");
     const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     const payload:any={name:name.trim(),normalized_name:normalized,verification_status:status,is_published:published};
     if(kind==="subsidiary_companies")payload.parent_company_id=parentId;
-    if(kind==="divisions")payload.company_id=parentId;
-    if(kind==="brands")payload.division_id=parentId;
+    if(kind==="divisions"){payload.company_id=companyId||null;payload.subsidiary_company_id=parentId||null;}
+    if(kind==="brands"){payload.company_id=companyId;payload.division_id=parentId||null;}
     try{await saveAdminDirectoryEntity(session,kind,selected?.id||null,payload);edit(null);await load();onNotice(title+" record saved.");}
     catch(e){setError(e instanceof Error?e.message:"Could not save this record.");}
     finally{setBusy(false);}
@@ -652,18 +653,16 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     <div className="directory-entity-toolbar"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={"Search "+title.toLowerCase()+"…"} onKeyDown={e=>{if(e.key==="Enter")void load();}}/><button className="outline-button" onClick={()=>void load()} disabled={busy}><Search size={15}/> Search</button><button className="primary-button" onClick={()=>edit(null)}><Plus size={15}/> Add {kind==="subsidiary_companies"?"subsidiary":kind.slice(0,-1)}</button></div>
     {error&&<div className="auth-error">{error}</div>}
     <div className="directory-entity-layout">
-      <div className="directory-entity-list">
-        <div className="directory-entity-count">{rows.length.toLocaleString("en-IN")} records shown · maximum 500 per search</div>
+      <div className="directory-entity-list"><div className="directory-entity-count">{rows.length.toLocaleString("en-IN")} records shown · maximum 500 per search</div>
         {busy&&<p className="muted">Loading records…</p>}
-        {rows.map(row=><button key={row.id} className={"directory-entity-row "+(selected?.id===row.id?"selected":"")} onClick={()=>edit(row)}><span><b>{row.name}</b><small>{kind==="companies"?"Parent company":parentName(row)}</small></span><span className={"status-pill "+row.verification_status}>{row.verification_status.replace(/_/g," ")}</span></button>)}
+        {rows.map(row=><button key={row.id} className={"directory-entity-row "+(selected?.id===row.id?"selected":"")} onClick={()=>edit(row)}><span><b>{row.name}</b><small>{parentName(row)}</small></span><span className={"status-pill "+row.verification_status}>{row.verification_status.replace(/_/g," ")}</span></button>)}
         {!busy&&!rows.length&&<p className="muted">No records found. Try another search or add a record.</p>}
       </div>
-      <div className="directory-entity-editor">
-        <h3>{selected?"Edit selected record":"Add new record"}</h3>
+      <div className="directory-entity-editor"><h3>{selected?"Edit selected record":"Add new record"}</h3>
         <label>Official name<input value={name} onChange={e=>setName(e.target.value)} placeholder={"Enter "+title.toLowerCase()+" name"}/></label>
         {kind==="subsidiary_companies"&&<label>Parent company<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select parent company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-        {kind==="divisions"&&<label>Parent company<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select parent company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-        {kind==="brands"&&<label>Linked division<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select division</option>{divisions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        {kind==="divisions"&&<><label>Parent company<select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select parent company (if applicable)</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Subsidiary company (optional)<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">No subsidiary</option>{subsidiaries.filter(x=>!companyId||x.parent_company_id===companyId).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></>}
+        {kind==="brands"&&<><label>Linked company<select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Linked division (optional)<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Company-level brand</option>{divisions.filter(x=>!companyId||x.company_id===companyId).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></>}
         <label>Verification status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="unverified">Unverified</option><option value="pending">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
         <label className="directory-publish-toggle"><input type="checkbox" checked={published} onChange={e=>setPublished(e.target.checked)}/> Published in public directory</label>
         <div className="directory-entity-actions"><button className="primary-button" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save record"}</button><button className="outline-button" onClick={()=>edit(null)}>Clear</button></div>
