@@ -178,6 +178,10 @@ export async function saveAdminProduct(session:AuthSession,id:string|null,payloa
   const rows=await apiRequest("products",session,"POST",payload);
   return Array.isArray(rows)?rows[0]:rows;
 }
+export async function deleteAdminProduct(session:AuthSession,id:string){
+  if(!id)throw new Error("Select a product before deleting.");
+  return apiRequest("products?id=eq."+encodeURIComponent(id),session,"DELETE");
+}
 export async function saveProductIdentityNotes(session:AuthSession,productId:string,notes:string,productStatus:string){
   const status=productStatus==="pending"?"pending_review":productStatus;
   return apiRequest("product_identity_attributes?on_conflict=product_id",session,"POST",{product_id:productId,identity_notes:notes.trim()||null,verification_status:status},"resolution=merge-duplicates,return=representation");
