@@ -15,6 +15,22 @@ async function authRequest(path:string,body?:unknown,token?:string) {
   return data;
 }
 export async function loadAuthSession():Promise<AuthSession|null>{
+  const hash=window.location.hash.startsWith("#")?window.location.hash.slice(1):window.location.hash;
+  const params=new URLSearchParams(hash);
+  const accessToken=params.get("access_token");
+  const refreshToken=params.get("refresh_token");
+  if(accessToken&&refreshToken){
+    try{
+      const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${accessToken}`}});
+      const user=await response.json().catch(()=>null);
+      if(response.ok&&user?.id){
+        const invited:AuthSession={access_token:accessToken,refresh_token:refreshToken,expires_at:Number(params.get("expires_at"))||Math.floor(Date.now()/1000)+Number(params.get("expires_in")||3600),user:{id:user.id,email:user.email}};
+        saveSession(invited);
+        window.history.replaceState({},document.title,window.location.pathname+window.location.search);
+        return invited;
+      }
+    }catch{}
+  }
   const raw=localStorage.getItem(SESSION_KEY);if(!raw)return null;
   try{const stored=JSON.parse(raw) as AuthSession;if(stored.expires_at>Math.floor(Date.now()/1000)+60)return stored;const data=await authRequest("token?grant_type=refresh_token",{refresh_token:stored.refresh_token});const next=toSession(data);saveSession(next);return next;}catch{saveSession(null);return null;}
 }
@@ -25,6 +41,21 @@ export async function signUpWithEmail(email:string,password:string){
 export async function signInWithEmail(email:string,password:string){
   const data=await authRequest("token?grant_type=password",{email:email.trim().toLowerCase(),password});
   const session=toSession(data);if(!session)throw new Error("Sign-in returned no session. Confirm your email address and try again.");saveSession(session);return session;
+}
+export async function updateAccountPassword(session:AuthSession,password:string){
+  if(password.length<8)throw new Error("Use a password with at least 8 characters.");
+  const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{method:"PATCH",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({password})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.msg||data.message||data.error_description||"Could not set your password.");
+  return data;
+}
+export async function inviteAdminDistributor(session:AuthSession,accountId:string){
+  const activeSession=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
+  if(!activeSession)throw new Error("Your administrator session has expired. Sign in again.");
+  const response=await fetch(`${SUPABASE_URL}/functions/v1/invite-distributor`,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({account_id:accountId})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Could not send the distributor invitation.");
+  return data;
 }
 export async function signOut(session:AuthSession|null){
   try{if(session)await fetch(`${SUPABASE_URL}/auth/v1/logout`,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`}});}finally{saveSession(null);}
