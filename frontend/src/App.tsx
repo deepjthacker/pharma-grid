@@ -247,7 +247,7 @@ function App() {
     if (["matches", "products", "composition", "imports"].includes(page)) setProductMenuOpen(true);
   }, [page]);
 
-  const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? "Home", [page]);
+  const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? (page==="directory-companies"?"Companies":page==="directory-subsidiaries"?"Subsidiary companies":page==="directory-divisions"?"Divisions":page==="directory-brands"?"Brands":"Home"), [page]);
   const showNotice = (message: string) => setNotice(message);
   const changeWorkspace = (next: Workspace) => { setWorkspace(next); setMobileOpen(false); setNotice(""); };
 
@@ -321,7 +321,7 @@ function App() {
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage session={session!} onNotice={showNotice} onNavigate={setPage}/>}
-              {page === "directory-companies" && <DirectoryEntityPage session={session!} kind="companies" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
+              {page === "directory-companies" && <DirectoryEntityPage session={session!} kind="companies" onNotice={showNotice} onBack={()=>setPage("directory")} onOpenSubsidiaries={()=>setPage("directory-subsidiaries")}/>}
               {page === "directory-subsidiaries" && <DirectoryEntityPage session={session!} kind="subsidiary_companies" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
               {page === "directory-divisions" && <DirectoryEntityPage session={session!} kind="divisions" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
               {page === "directory-brands" && <DirectoryEntityPage session={session!} kind="brands" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
@@ -593,11 +593,11 @@ function companyForName(claim:any,companies:any[]){
   return companies.find((c:any)=>normaliseDirectoryText(c.name)===normaliseDirectoryText(name));
 }
 
-function DirectoryEntityPage({session,kind,onNotice,onBack}:{session:AuthSession;kind:"companies"|"subsidiary_companies"|"divisions"|"brands";onNotice:(s:string)=>void;onBack:()=>void}) {
+function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{session:AuthSession;kind:"companies"|"subsidiary_companies"|"divisions"|"brands";onNotice:(s:string)=>void;onBack:()=>void;onOpenSubsidiaries?:()=>void}) {
   type Row={id:string;name:string;normalized_name:string;company_id?:string|null;parent_company_id?:string|null;subsidiary_company_id?:string|null;division_id?:string|null;verification_status:string;is_published:boolean};
   const [rows,setRows]=useState<Row[]>([]);
   const [companies,setCompanies]=useState<Row[]>([]);
-  const [divisions,setDivisions]=useState<Row[]>([]);
+  const [divisions,setDivisions]=useState<Row[]>([]);\n  const [subsidiaries,setSubsidiaries]=useState<Row[]>([]);\n  const [companyId,setCompanyId]=useState("");
   const [query,setQuery]=useState("");
   const [selected,setSelected]=useState<Row|null>(null);
   const [name,setName]=useState("");
@@ -640,9 +640,9 @@ function DirectoryEntityPage({session,kind,onNotice,onBack}:{session:AuthSession
     catch(e){setError(e instanceof Error?e.message:"Could not save this record.");}
     finally{setBusy(false);}
   };
-  const parentName=(row:Row)=>kind==="subsidiary_companies"?companies.find(x=>x.id===row.parent_company_id)?.name||"Parent not linked":kind==="divisions"?companies.find(x=>x.id===row.company_id)?.name||"Company not linked":kind==="brands"?divisions.find(x=>x.id===row.division_id)?.name||"Division not linked":"Parent company";
+  const parentName=(row:Row)=>kind==="subsidiary_companies"?companies.find(x=>x.id===row.parent_company_id)?.name||"Parent not linked":kind==="divisions"?(companies.find(x=>x.id===row.company_id)?.name||subsidiaries.find(x=>x.id===row.subsidiary_company_id)?.name||"Company not linked"):kind==="brands"?divisions.find(x=>x.id===row.division_id)?.name||companies.find(x=>x.id===row.company_id)?.name||"Company not linked":"Parent company";
   return <>
-    <div className="page-intro"><button className="text-button" onClick={onBack}>← Directory Data</button><p className="eyebrow">DIRECTORY MANAGEMENT</p><h2>{title}</h2><p className="muted">Search and manage individual {title.toLowerCase()} records. Select one record to edit its details and verification status.</p></div>
+    <div className="page-intro"><button className="text-button" onClick={onBack}>← Directory Data</button>{kind==="companies"&&onOpenSubsidiaries&&<button className="outline-button" onClick={onOpenSubsidiaries}>Manage subsidiaries</button>}<p className="eyebrow">DIRECTORY MANAGEMENT</p><h2>{title}</h2><p className="muted">Search and manage individual {title.toLowerCase()} records. Select one record to edit its details and verification status.</p></div>
     <div className="directory-entity-toolbar"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={"Search "+title.toLowerCase()+"…"} onKeyDown={e=>{if(e.key==="Enter")void load();}}/><button className="outline-button" onClick={()=>void load()} disabled={busy}><Search size={15}/> Search</button><button className="primary-button" onClick={()=>edit(null)}><Plus size={15}/> Add {kind==="subsidiary_companies"?"subsidiary":kind.slice(0,-1)}</button></div>
     {error&&<div className="auth-error">{error}</div>}
     <div className="directory-entity-layout">
