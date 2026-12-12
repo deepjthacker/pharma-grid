@@ -1308,7 +1308,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   });
   const save=async()=>{
     const city=cities.find(item=>item.id===form.cityId);
-    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(form.pincode)||!city){
+    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(form.pincode)||!city){
       setError("Complete business name, contact person, email, 10-digit mobile, address, 6-digit PIN and verified city.");
       return;
     }
@@ -1349,7 +1349,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>WhatsApp number<input value={form.whatsapp} onChange={e=>field("whatsapp",e.target.value)} placeholder="If different from mobile"/></label>
         <label>GST number<input value={form.gstin} onChange={e=>field("gstin",e.target.value.toUpperCase())} placeholder="GSTIN (optional)"/></label>
         <label>Drug licence number<input value={form.drugLicence} onChange={e=>field("drugLicence",e.target.value)} placeholder="Drug licence (optional)"/></label>
-        <label>PIN code *<input value={form.pincode} maxLength={6} onChange={e=>field("pincode",e.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="6-digit PIN"/></label>
+        <label>PIN code *<input value={form.pincode} maxLength={6} onChange={e=>field("pincode",e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="6-digit PIN"/></label>
         <label>City / town *<select value={form.cityId} onChange={e=>field("cityId",e.target.value)}><option value="">Select verified city</option>{cities.map(city=><option key={city.id} value={city.id}>{city.name} — {city.district_name}, {city.state_name}</option>)}</select></label>
         <label className="full-width">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>
         <label>Account status<select value={form.status} onChange={e=>field("status",e.target.value)}><option value="approved">Approved</option><option value="pending">Pending review</option></select></label>
