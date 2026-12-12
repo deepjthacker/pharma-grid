@@ -53,14 +53,17 @@ Deno.serve(async (req: Request) => {
   const email = String(account.login_email || "").trim().toLowerCase();
   if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json(400, { error: "Add a valid account email to this distributor before sending an invitation." });
 
-  const { data: existingMembership, error: membershipLookupError } = await admin
+  const { data: existingMemberships, error: membershipLookupError } = await admin
     .from("distributor_memberships")
     .select("id, user_id, membership_status")
-    .eq("account_id", accountId)
-    .maybeSingle();
+    .eq("account_id", accountId);
   if (membershipLookupError) return json(500, { error: "Could not check the distributor's existing login access." });
-  if (existingMembership?.membership_status === "active") return json(409, { error: "This distributor already has an active login linked to the account." });
-  if (existingMembership?.membership_status === "invited") return json(409, { error: "An invitation has already been issued for this distributor. Resend support will be available in Login & Access Management." });
+  if ((existingMemberships || []).some((membership: { membership_status: string }) => membership.membership_status === "active")) {
+    return json(409, { error: "This distributor already has an active login linked to the account." });
+  }
+  if ((existingMemberships || []).some((membership: { membership_status: string }) => membership.membership_status === "invited")) {
+    return json(409, { error: "An invitation has already been issued for this distributor. Resend support will be available in Login & Access Management." });
+  }
 
   const redirectTo = "https://deepjthacker.github.io/pharma-grid/app/?workspace=distributor&invite=1";
   const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
