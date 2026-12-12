@@ -318,9 +318,9 @@ export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgre
 
 export type DirectoryEntityTable="companies"|"subsidiary_companies"|"divisions"|"brands";
 export async function fetchAdminDirectoryEntities(session:AuthSession,table:DirectoryEntityTable,query=""){
-  const filter=query.trim()?"&name=ilike.*"+encodeURIComponent(query.trim())+"*":"";
-  const order=table==="companies"||table==="subsidiary_companies"||table==="divisions"||table==="brands"?"&order=name.asc":"";
-  return apiRequest(table+"?select=*&"+filter.slice(1)+order+"&limit=500",session);
+  const params=["select=*","limit=1000","order=name.asc"];
+  if(query.trim())params.push("name=ilike.*"+encodeURIComponent(query.trim())+"*");
+  return apiRequest(table+"?"+params.join("&"),session);
 }
 export async function saveAdminDirectoryEntity(session:AuthSession,table:DirectoryEntityTable,id:string|null,payload:Record<string,unknown>){
   if(id)return apiRequest(table+"?id=eq."+encodeURIComponent(id),session,"PATCH",payload);
