@@ -197,9 +197,7 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
     if(ch==='"' && quoted && source[i+1]==='"'){cell+='"';i++;}
     else if(ch==='"'){quoted=!quoted;}
     else if(ch===","&&!quoted){row.push(cell.trim());cell="";}
-    else if((ch==="
-"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="
-")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
+    else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v))rows.push(row);row=[];cell="";}
     else cell+=ch;
   }
   row.push(cell.trim());if(row.some(v=>v))rows.push(row);
@@ -212,9 +210,7 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
 type CompositionMasterCsvRow={ingredient_master_entry:string;strength:string;row_number:number};
 function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
   const input=source.replace(/^\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="
-"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="
-")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("The CSV must contain a header row and at least one ingredient.");
   const headers=matrix[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const nameIndex=headers.findIndex(h=>["ingredientmasterentry","ingredientmaster","ingredientname"].includes(h));
@@ -718,8 +714,7 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
         const allRows=Object.entries(data).flatMap(([table,rows])=>rows.map(row=>({table_name:table,...row})));
         const headers=[...new Set(allRows.flatMap(row=>Object.keys(row)))];
         const quote=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
-        const csv=[headers.map(quote).join(","),...allRows.map(row=>headers.map(h=>quote(typeof row[h]==="object"&&row[h]!==null?JSON.stringify(row[h]):row[h])).join(","))].join("\r
-");
+        const csv=[headers.map(quote).join(","),...allRows.map(row=>headers.map(h=>quote(typeof row[h]==="object"&&row[h]!==null?JSON.stringify(row[h]):row[h])).join(","))].join("\r\n");
         download("pharma-grid-full-directory-backup-"+stamp+".csv","\\uFEFF"+csv,"text/csv");
       }
       setBackupSummary("Backup prepared: "+total.toLocaleString("en-IN")+" records across "+Object.keys(data).length+" directory tables.");
@@ -1047,8 +1042,7 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
   const [loading,setLoading]=useState(false);const [importing,setImporting]=useState(false);const [error,setError]=useState("");const [message,setMessage]=useState("");
   const normalizeName=(v:string)=>v.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   const normalizeStrength=(v:string)=>v.toLowerCase().replace(/[µμ]/g,"u").replace(/\s+/g," ").trim();
-  const downloadTemplate=()=>{const csv=["ingredient_master_entry,strength","Paracetamol,500 mg","Paracetamol,650 mg","Amoxicillin,250 mg","Amoxicillin,500 mg","Clavulanic Acid,125 mg","Ethosuximide,50 mg/ml"].join("\r
-");const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-ingredient-master.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);};
+  const downloadTemplate=()=>{const csv=["ingredient_master_entry,strength","Paracetamol,500 mg","Paracetamol,650 mg","Amoxicillin,250 mg","Amoxicillin,500 mg","Clavulanic Acid,125 mg","Ethosuximide,50 mg/ml"].join("\r\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pharma-grid-composition-ingredient-master.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);};
   const chooseFile=async(file?:File)=>{if(!file)return;setError("");setMessage("");setPreview(null);setRows([]);if(!file.name.toLowerCase().endsWith(".csv")){setError("Please choose a CSV file.");return;}if(file.size>10*1024*1024){setError("File is larger than 10 MB. Split it into smaller files.");return;}try{const bytes=await file.arrayBuffer();let csvText:string;try{csvText=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}catch{csvText=new TextDecoder("windows-1252").decode(bytes);}const parsed=parseCompositionMasterCsv(csvText);if(parsed.length>12000)throw new Error("This upload has more than 12,000 ingredient rows. Split it into smaller files.");setFileName(file.name);setRows(parsed);setMessage(parsed.length.toLocaleString()+" rows read. Different strengths for the same ingredient will be preserved.");}catch(e){setError(e instanceof Error?e.message:"Could not read this CSV.");}};
   const runPreview=async()=>{if(!rows.length)return;setLoading(true);setError("");setMessage("");try{
     const [master,strengthMaster]=await Promise.all([fetchIngredientMaster(session),fetchIngredientStrengths(session)]);
@@ -1262,8 +1256,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     finally{setBusy(false);}
   };
   const downloadTemplate=()=>{
-    const csv="product_name,company_name,division_name,brand_name,generic_name,composition,strength,dosage_form,release_type,product_variant,pack_size
-Example 500 mg Tablet,Example Pharma Ltd,General Division,Example Brand,Example molecule,Example active ingredient 500 mg,500 mg,Tablet,Immediate release,Standard,10 tablets";
+    const csv="product_name,company_name,division_name,brand_name,generic_name,composition,strength,dosage_form,release_type,product_variant,pack_size\nExample 500 mg Tablet,Example Pharma Ltd,General Division,Example Brand,Example molecule,Example active ingredient 500 mg,500 mg,Tablet,Immediate release,Standard,10 tablets";
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="pharma-grid-catalogue-template.csv";link.click();URL.revokeObjectURL(url);
   };
   const stageFile=async()=>{
@@ -1633,10 +1626,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [pinStatus,setPinStatus] = useState("");
   const updateClaim = (id:string,key:keyof Omit<DistributorshipClaim,"id">,value:string) => setClaims(items=>items.map(item=>item.id===id?{...item,[key]:value}:item));
   const addClaim = () => setClaims(items=>[...items,{id:"claim-"+Date.now(),level:"Product",company:"",division:"",brand:"",product:""}]);
-  const downloadSampleCsv = () => { const content = "Parent Company,Subsidiary Company,Division,Brand,Product Name\r
-Example Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 500 mg Tablet\r
-Example Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 250 mg Syrup\r
-Example Pharma Group,Example Pharma Ltd,Speciality Division,Another Brand,Example Injection"; const blob = new Blob([content],{type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href=url; link.download="pharma-grid-distributorship-template.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); };
+  const downloadSampleCsv = () => { const content = "Parent Company,Subsidiary Company,Division,Brand,Product Name\r\nExample Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 500 mg Tablet\r\nExample Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 250 mg Syrup\r\nExample Pharma Group,Example Pharma Ltd,Speciality Division,Another Brand,Example Injection"; const blob = new Blob([content],{type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href=url; link.download="pharma-grid-distributorship-template.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); };
   const handleCsvFile = async (file?:File) => {
     if(!file)return;
     if(!file.name.toLowerCase().endsWith(".csv")){setCsvStatus("Please select a CSV file. Excel upload will be added separately.");return;}
