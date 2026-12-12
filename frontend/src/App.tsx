@@ -673,7 +673,7 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
   const [backupProgress,setBackupProgress]=useState("");
   const [backupError,setBackupError]=useState("");
   const [backupSummary,setBackupSummary]=useState("");
-  const [format,setFormat]=useState<"excel"|"csv">("excel");
+  const [format,setFormat]=useState<"excel"|"csv"|"json">("json");
   const sections=[
     {name:"Companies",desc:"Parent company names, official details and corporate hierarchy.",icon:Building2,action:()=>onNavigate("directory-companies"),label:"Open company records"},
     {name:"Divisions",desc:"Separate divisions mapped to their parent company or subsidiary.",icon:Building2,action:()=>onNavigate("directory-divisions"),label:"Open division records"},
@@ -710,7 +710,10 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
       const total=Object.values(data).reduce((sum,rows)=>sum+rows.length,0);
       const stamp=new Date().toISOString().slice(0,10);
       if(format==="excel")download("pharma-grid-full-directory-backup-"+stamp+".xls",toExcelXml(data),"application/vnd.ms-excel");
-      else {
+      else if(format==="json"){
+        const backup={format:"pharma-grid-full-directory-backup",format_version:1,created_at:new Date().toISOString(),project:"Pharma Grid",record_count:total,table_count:Object.keys(data).length,tables:data};
+        download("pharma-grid-full-directory-backup-"+stamp+".json",JSON.stringify(backup,null,2),"application/json");
+      }else {
         const allRows=Object.entries(data).flatMap(([table,rows])=>rows.map(row=>({table_name:table,...row})));
         const headers=[...new Set(allRows.flatMap(row=>Object.keys(row)))];
         const quote=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
@@ -730,12 +733,12 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
     </div>
     <div className="how-card"><b>Directory structure</b><p>Parent company → Subsidiary company → Division → Brand → Product. Distributor coverage is maintained separately against the approved company, division, brand or product scope and the selected city.</p></div>
     <section className="directory-backup-card">
-      <div className="directory-backup-heading"><div><p className="eyebrow">DATA SAFETY</p><h3>Full directory backup & export</h3><p className="muted">Export the complete directory dataset, not only the records visible on the current screen. Includes company hierarchy, all products, compositions, packs, aliases, distributors, coverage claims, review history, import history and location masters.</p></div><Database size={28}/></div>
-      <div className="directory-export-controls"><label>Export format<select value={format} onChange={e=>setFormat(e.target.value as "excel"|"csv")} disabled={backupBusy}><option value="excel">Excel workbook (.xls)</option><option value="csv">Combined CSV (.csv)</option></select></label><button className="primary-button" onClick={runBackup} disabled={backupBusy}>{backupBusy?"Preparing backup…":"Export complete directory"}</button></div>
+      <div className="directory-backup-heading"><div><p className="eyebrow">DATA SAFETY</p><h3>Full directory backup & export</h3><p className="muted">Export the complete directory dataset, not only the records visible on the current screen. JSON preserves table structure and data types; Excel and CSV are provided for review and spreadsheet work. Includes company hierarchy, products, compositions, packs, aliases, distributors, coverage claims, review history, import history and location masters.</p></div><Database size={28}/></div>
+      <div className="directory-export-controls"><label>Export format<select value={format} onChange={e=>setFormat(e.target.value as "excel"|"csv")} disabled={backupBusy}><option value="json">JSON backup (.json) — recommended</option><option value="excel">Excel workbook (.xls)</option><option value="csv">Combined CSV (.csv)</option></select></label><button className="primary-button" onClick={runBackup} disabled={backupBusy}>{backupBusy?"Preparing backup…":"Export complete directory"}</button></div>
       {backupProgress&&<p className="backup-progress">{backupProgress}</p>}
       {backupSummary&&<p className="backup-success">{backupSummary}</p>}
       {backupError&&<div className="auth-error">{backupError}</div>}
-      <p className="decision-footnote">This is a full data export for safekeeping. It does not change or delete live database records. Large exports may take several minutes.</p>
+      <p className="decision-footnote">JSON is the best format for a structured backup and future restore tooling. Excel and CSV are convenient for viewing and editing, but spreadsheet exports are not a complete database restore package. This export does not change or delete live database records. Large exports may take several minutes.</p>
     </section>
   </>;
 }
