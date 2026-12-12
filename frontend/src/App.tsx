@@ -184,7 +184,7 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
   { id: "products", label: "All products", icon: Package },
-  { id: "composition", label: "Composition master", icon: FileSpreadsheet },
+  { id: "composition", label: "Composition masters", icon: FileSpreadsheet },
   { id: "imports", label: "Bulk product upload", icon: UploadCloud },
   { id: "territories", label: "Cities & coverage", icon: MapPin },
   { id: "analytics", label: "Usage insights", icon: Activity }
