@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, deleteAdminDistributor, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -320,7 +320,7 @@ function App() {
               {page === "all-distributors" && <AllDistributorsPage session={session!} onNotice={showNotice}/>}
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
-              {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
+              {page === "directory" && <DirectoryPage session={session!} onNotice={showNotice} onNavigate={setPage}/>}
               {page === "products" && <ProductManagementPage session={session!} onNotice={showNotice}/>}
               {page === "composition" && <CompositionImportPage session={session!} onNotice={showNotice}/>}
               {page === "imports" && <ImportPage session={session!} onNotice={showNotice}/>}
@@ -588,12 +588,75 @@ function companyForName(claim:any,companies:any[]){
   return companies.find((c:any)=>normaliseDirectoryText(c.name)===normaliseDirectoryText(name));
 }
 
-function DirectoryPage({onNotice}:{onNotice:(s:string)=>void}) {
-  return <><div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Manage the Pharma Grid directory</h2><p className="muted">Maintain the company hierarchy and product master. Product editing is available in its own workspace.</p></div>
+function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNotice:(s:string)=>void;onNavigate:(p:AdminPage)=>void}) {
+  const [backupBusy,setBackupBusy]=useState(false);
+  const [backupProgress,setBackupProgress]=useState("");
+  const [backupError,setBackupError]=useState("");
+  const [backupSummary,setBackupSummary]=useState("");
+  const [format,setFormat]=useState<"excel"|"csv">("excel");
+  const sections=[
+    {name:"Companies",desc:"Parent company names, official details and corporate hierarchy.",icon:Building2,action:()=>onNavigate("products"),label:"Open company records"},
+    {name:"Divisions",desc:"Separate divisions mapped to their parent company or subsidiary.",icon:Building2,action:()=>onNavigate("products"),label:"Open division records"},
+    {name:"Brands",desc:"Brand names linked to the correct company and division.",icon:ShieldCheck,action:()=>onNavigate("products"),label:"Open brand records"},
+    {name:"Products",desc:"Product identity, composition, strengths, dosage forms, aliases and packs.",icon:PackageSearch,action:()=>onNavigate("products"),label:"Manage products"},
+    {name:"Distributors",desc:"Business profiles, approval status and public contact information.",icon:Users,action:()=>onNavigate("all-distributors"),label:"Manage distributors"},
+    {name:"Distributor coverage",desc:"Company, division, brand or product distributorship by city.",icon:MapPin,action:()=>onNavigate("territories"),label:"Manage coverage"}
+  ];
+  const download=(filename:string,content:string,mime:string)=>{
+    const blob=new Blob([content],{type:mime+";charset=utf-8"});
+    const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download=filename;document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+  };
+  const xmlEscape=(value:unknown)=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  const toExcelXml=(data:Record<string,any[]>)=>{
+    const sheets:string[]=[];
+    for(const [table,rows] of Object.entries(data)){
+      const headers=[...new Set(rows.flatMap(row=>Object.keys(row)))];
+      if(!headers.length)headers.push("No records");
+      const chunks=Math.max(1,Math.ceil((rows.length+1)/60000));
+      for(let part=0;part<chunks;part++){
+        const slice=rows.slice(part*59999,(part+1)*59999);
+        const sheetName=(table+(chunks>1?"_"+(part+1):"")).slice(0,31).replace(/[\\/?*\[\]:]/g,"_");
+        const rowXml=(values:unknown[])=>"<Row>"+values.map(value=>"<Cell><Data ss:Type=\"String\">"+xmlEscape(typeof value==="object"&&value!==null?JSON.stringify(value):value)+"</Data></Cell>").join("")+"</Row>";
+        const body=[rowXml(headers),...slice.map(row=>rowXml(headers.map(h=>row[h])))].join("");
+        sheets.push("<Worksheet ss:Name=\""+xmlEscape(sheetName)+"\"><Table>"+body+"</Table></Worksheet>");
+      }
+    }
+    return '<?xml version="1.0" encoding="UTF-8"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+sheets.join("")+"</Workbook>";
+  };
+  const runBackup=async()=>{
+    setBackupBusy(true);setBackupError("");setBackupProgress("Preparing full directory backup…");setBackupSummary("");
+    try{
+      const data=await fetchAdminDirectoryBackupData(session,(table,rows)=>setBackupProgress("Exporting "+table.replace(/_/g," ")+" · "+rows.toLocaleString("en-IN")+" rows"));
+      const total=Object.values(data).reduce((sum,rows)=>sum+rows.length,0);
+      const stamp=new Date().toISOString().slice(0,10);
+      if(format==="excel")download("pharma-grid-full-directory-backup-"+stamp+".xls",toExcelXml(data),"application/vnd.ms-excel");
+      else {
+        const allRows=Object.entries(data).flatMap(([table,rows])=>rows.map(row=>({table_name:table,...row})));
+        const headers=[...new Set(allRows.flatMap(row=>Object.keys(row)))];
+        const quote=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
+        const csv=[headers.map(quote).join(","),...allRows.map(row=>headers.map(h=>quote(typeof row[h]==="object"&&row[h]!==null?JSON.stringify(row[h]):row[h])).join(","))].join("\r\n");
+        download("pharma-grid-full-directory-backup-"+stamp+".csv","\\uFEFF"+csv,"text/csv");
+      }
+      setBackupSummary("Backup prepared: "+total.toLocaleString("en-IN")+" records across "+Object.keys(data).length+" directory tables.");
+      setBackupProgress("Export complete");
+      onNotice("Full directory backup exported successfully.");
+    }catch(e){setBackupError(e instanceof Error?e.message:"The full directory backup could not be completed.");setBackupProgress("");}
+    finally{setBackupBusy(false);}
+  };
+  return <>
+    <div className="page-intro"><p className="eyebrow">MASTER DIRECTORY</p><h2>Manage the Pharma Grid directory</h2><p className="muted">A central workspace for the complete company hierarchy, product catalogue and distributor network. Each data group has a dedicated management area.</p></div>
     <div className="directory-grid">
-      {[[ "Companies","Parent company names and official details",Building2 ],[ "Divisions","Separate divisions under a company",Building2 ],[ "Brands","Brand names linked to their company or division",ShieldCheck ],[ "Products","Edit product identity, composition, strength, dosage form and packs",PackageSearch ],[ "Distributors","Business profiles and public contact details",Users ],[ "Distributor coverage","Which distributor handles what in each city",MapPin ]].map(([name,desc,Icon])=>{const I=Icon as typeof Building2;return <button className="directory-tile" key={name as string} onClick={()=>onNotice((name as string)==="Products"?"Open Product management from the left navigation to add or edit products.":(name as string)+" management will be expanded in a separate directory workspace.")}><I/><span><b>{name as string}</b><small>{desc as string}</small></span><ChevronRight/></button>})}
+      {sections.map(({name,desc,icon:Icon,action,label})=><button className="directory-tile" key={name} onClick={action}><Icon/><span><b>{name}</b><small>{desc}</small><small className="directory-action-label">{label}</small></span><ChevronRight/></button>)}
     </div>
-    <div className="how-card"><b>Recommended order for adding new information</b><p>Company → Subsidiary → Division → Brand → Product. You can save incomplete product records as unverified drafts and complete them later.</p></div>
+    <div className="how-card"><b>Directory structure</b><p>Parent company → Subsidiary company → Division → Brand → Product. Distributor coverage is maintained separately against the approved company, division, brand or product scope and the selected city.</p></div>
+    <section className="directory-backup-card">
+      <div className="directory-backup-heading"><div><p className="eyebrow">DATA SAFETY</p><h3>Full directory backup & export</h3><p className="muted">Export the complete directory dataset, not only the records visible on the current screen. Includes company hierarchy, all products, compositions, packs, aliases, distributors, coverage claims and location masters.</p></div><Database size={28}/></div>
+      <div className="directory-export-controls"><label>Export format<select value={format} onChange={e=>setFormat(e.target.value as "excel"|"csv")} disabled={backupBusy}><option value="excel">Excel workbook (.xls)</option><option value="csv">Combined CSV (.csv)</option></select></label><button className="primary-button" onClick={runBackup} disabled={backupBusy}>{backupBusy?"Preparing backup…":"Export complete directory"}</button></div>
+      {backupProgress&&<p className="backup-progress">{backupProgress}</p>}
+      {backupSummary&&<p className="backup-success">{backupSummary}</p>}
+      {backupError&&<div className="auth-error">{backupError}</div>}
+      <p className="decision-footnote">This is a full data export for safekeeping. It does not change or delete live database records. Large exports may take several minutes.</p>
+    </section>
   </>;
 }
 
