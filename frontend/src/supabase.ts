@@ -289,3 +289,28 @@ export type CatalogueProductMatchCandidate = {
 export async function findCatalogueProductMatches(session:AuthSession,rows:{row_number:number;product_name:string;company_name:string;strength:string;dosage_form:string;generic_name:string;composition:string;release_type:string;product_variant:string;pack_size:string}[]){
   return apiRequest("rpc/admin_find_catalogue_product_matches",session,"POST",{p_rows:rows});
 }
+
+
+export const ADMIN_DIRECTORY_BACKUP_TABLES = [
+  "companies","subsidiary_companies","divisions","brands","products","product_aliases",
+  "product_identity_attributes","product_pack_configurations","product_pack_variants",
+  "active_ingredients","ingredient_strengths","ingredient_synonyms","product_ingredients",
+  "distributor_accounts","distributor_public_profiles","distributor_applications",
+  "distributorship_claims","location_states","location_districts","location_cities","location_pincodes"
+] as const;
+
+export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgress?:(table:string,rows:number)=>void){
+  const backup:Record<string,any[]>={};
+  for(const table of ADMIN_DIRECTORY_BACKUP_TABLES){
+    const all:any[]=[];let offset=0;const pageSize=1000;
+    while(true){
+      const page=await apiRequest(table+"?select=*&order="+(table==="products"?"created_at.asc":"id.asc")+"&limit="+pageSize+"&offset="+offset,session);
+      if(!Array.isArray(page))throw new Error("Backup stopped: "+table+" did not return a valid record list.");
+      all.push(...page);onProgress?.(table,all.length);
+      if(page.length<pageSize)break;
+      offset+=pageSize;
+    }
+    backup[table]=all;
+  }
+  return backup;
+}
