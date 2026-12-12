@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -329,7 +329,7 @@ function App() {
               {page === "products" && <ProductManagementPage session={session!} onNotice={showNotice}/>}
               {page === "composition" && <CompositionImportPage session={session!} onNotice={showNotice}/>}
               {page === "imports" && <ImportPage session={session!} onNotice={showNotice}/>}
-              {page === "territories" && <TerritoryPage/>}
+              {page === "territories" && <TerritoryPage session={session!} onNotice={showNotice}/>}
               {page === "analytics" && <AnalyticsPage/>}
               {notice && <div className="inline-notice"><CheckCircle2 size={17}/>{notice}</div>}
             </section>
@@ -1571,7 +1571,105 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   </>;
 }
 
-function TerritoryPage(){return <><div className="page-intro"><p className="eyebrow">SERVICE AREA MANAGEMENT</p><h2>Manage city-wise coverage</h2><p className="muted">Choose the cities where each distributor serves retailers. We can expand this to districts and states later.</p></div><div className="territory-layout"><div className="territory-card"><MapPin/><h3>Start with cities</h3><p>Each approved distributor can be linked to one or more cities. Different distributors can handle the same company in different cities.</p></div><div className="territory-card"><Building2/><h3>Keep location separate</h3><p>A company's registered address is not the same as a distributor's service territory. Pharma Grid will keep these separate.</p></div></div></>}
+function TerritoryPage({session,onNotice}:{session:AuthSession;onNotice:(message:string)=>void}){
+  const [rows,setRows]=useState<any[]>([]);
+  const [distributors,setDistributors]=useState<any[]>([]);
+  const [cities,setCities]=useState<any[]>([]);
+  const [companies,setCompanies]=useState<any[]>([]);
+  const [divisions,setDivisions]=useState<any[]>([]);
+  const [brands,setBrands]=useState<any[]>([]);
+  const [products,setProducts]=useState<any[]>([]);
+  const [query,setQuery]=useState("");
+  const [statusFilter,setStatusFilter]=useState("");
+  const [selectedId,setSelectedId]=useState("");
+  const [formOpen,setFormOpen]=useState(false);
+  const [accountId,setAccountId]=useState("");
+  const [scope,setScope]=useState("company");
+  const [companyId,setCompanyId]=useState("");
+  const [divisionId,setDivisionId]=useState("");
+  const [brandId,setBrandId]=useState("");
+  const [productId,setProductId]=useState("");
+  const [productQuery,setProductQuery]=useState("");
+  const [cityId,setCityId]=useState("");
+  const [status,setStatus]=useState("pending");
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  const load=async()=>{
+    setLoading(true);setError("");
+    try{
+      const [claims,accounts,cityRows,companyRows,divisionRows,brandRows]=await Promise.all([
+        fetchAdminCoverageData(session),fetchAdminDistributors(session),fetchAdminDistributorLocations(session),
+        fetchProductEditorOptions(session,"companies"),fetchProductEditorOptions(session,"divisions"),fetchProductEditorOptions(session,"brands")
+      ]);
+      setRows(claims||[]);setDistributors((accounts||[]).filter((x:any)=>x.account_status==="approved"));
+      setCities(cityRows||[]);setCompanies(companyRows||[]);setDivisions(divisionRows||[]);setBrands(brandRows||[]);
+    }catch(e){setError(e instanceof Error?e.message:"Could not load distributorship coverage.");}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{void load();},[session]);
+  useEffect(()=>{
+    let live=true;
+    if(scope!=="product"||!productQuery.trim()){setProducts([]);return;}
+    fetchAdminProductPage(session,productQuery,{status:"",missing:"",companyId},0,15).then(result=>{if(live)setProducts(result.rows||[]);}).catch(()=>{if(live)setProducts([]);});
+    return ()=>{live=false;};
+  },[session,scope,productQuery,companyId]);
+  const clearForm=()=>{
+    setSelectedId("");setAccountId("");setScope("company");setCompanyId("");setDivisionId("");setBrandId("");setProductId("");setProductQuery("");setProducts([]);setCityId("");setStatus("pending");setError("");
+  };
+  const edit=(row:any|null)=>{
+    if(!row){clearForm();setFormOpen(true);return;}
+    setSelectedId(row.id);setAccountId(row.account_id||"");setScope(row.scope||"company");
+    setCompanyId(row.company_id||"");setDivisionId(row.division_id||"");setBrandId(row.brand_id||"");setProductId(row.product_id||"");
+    setProductQuery(row.products?.name||"");setCityId(row.city_id||"");setStatus(row.status||"pending");setFormOpen(true);setError("");
+  };
+  const entityName=()=>{
+    if(scope==="company")return companies.find((x:any)=>x.id===companyId)?.name||"";
+    if(scope==="division")return divisions.find((x:any)=>x.id===divisionId)?.name||"";
+    if(scope==="brand")return brands.find((x:any)=>x.id===brandId)?.name||"";
+    return products.find((x:any)=>x.id===productId)?.name||rows.find(x=>x.product_id===productId)?.products?.name||"";
+  };
+  const save=async()=>{
+    const distributor=distributors.find((x:any)=>x.id===accountId);
+    const name=entityName();
+    if(!distributor){setError("Select an approved distributor.");return;}
+    if(!cityId){setError("Select a verified service city.");return;}
+    if(!name){setError("Select a directory record for the selected coverage scope.");return;}
+    const payload:any={account_id:accountId,scope,company_id:scope==="company"?companyId:null,division_id:scope==="division"?divisionId:null,brand_id:scope==="brand"?brandId:null,product_id:scope==="product"?productId:null,city_id:cityId,requested_name:name,requested_parent_name:scope==="product"?(products.find((x:any)=>x.id===productId)?.company_id?companies.find((x:any)=>x.id===products.find((p:any)=>p.id===productId)?.company_id)?.name:null):null,status};
+    setSaving(true);setError("");
+    try{
+      if(selectedId)await updateAdminCoverageRecord(session,selectedId,payload);
+      else await createAdminCoverageRecord(session,payload);
+      await load();clearForm();setFormOpen(false);onNotice(selectedId?"Coverage record updated.":"City-wise distributorship coverage created.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not save coverage record.");}
+    finally{setSaving(false);}
+  };
+  const filtered=rows.filter(row=>{
+    const text=[row.requested_name,row.requested_parent_name,row.distributor_accounts?.legal_business_name,row.companies?.name,row.divisions?.name,row.brands?.name,row.products?.name,row.location_cities?.name].filter(Boolean).join(" ").toLowerCase();
+    return text.includes(query.toLowerCase())&&(!statusFilter||row.status===statusFilter);
+  });
+  const statusOptions=["pending","approved","rejected","correction_requested","withdrawn"];
+  return <>
+    <div className="page-intro"><p className="eyebrow">SERVICE AREA MANAGEMENT</p><h2>Distributor coverage by city</h2><p className="muted">Manage each distributor’s approved company, division, brand or product coverage in a specific verified city. One coverage record represents one city.</p></div>
+    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor, company, product or city…"/></div><button className="primary-button" onClick={()=>edit(null)}><Plus size={16}/> Add coverage</button></div>
+    <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option>{statusOptions.map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label><button className="outline-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button><span className="muted">{filtered.length} coverage records</span></div>
+    {error&&<div className="auth-error">{error}</div>}
+    {formOpen&&<section className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>{selectedId?"Edit coverage record":"Add city-wise coverage"}</h3><p>Choose an approved distributor, exact directory scope and verified city. A pending record is not shown as approved coverage.</p></div></div>
+      <div className="product-form-grid">
+        <label className="wide-field">Approved distributor<select value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Select distributor</option>{distributors.map((x:any)=><option key={x.id} value={x.id}>{x.legal_business_name} · {x.business_city_name||"Location not set"}</option>)}</select></label>
+        <label>Coverage level<select value={scope} onChange={e=>{setScope(e.target.value);setCompanyId("");setDivisionId("");setBrandId("");setProductId("");setProductQuery("");}}><option value="company">Entire company</option><option value="division">Specific division</option><option value="brand">Specific brand</option><option value="product">Specific product</option></select></label>
+        {scope==="company"&&<label>Company<select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{companies.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        {scope==="division"&&<label>Division<select value={divisionId} onChange={e=>setDivisionId(e.target.value)}><option value="">Select division</option>{divisions.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        {scope==="brand"&&<label>Brand<select value={brandId} onChange={e=>setBrandId(e.target.value)}><option value="">Select brand</option>{brands.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        {scope==="product"&&<><label className="wide-field">Find product<input value={productQuery} onChange={e=>{setProductQuery(e.target.value);setProductId("");}} placeholder="Type product name to search"/></label><label className="wide-field">Matching products<select value={productId} onChange={e=>setProductId(e.target.value)}><option value="">Select exact product</option>{products.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></>}
+        <label className="wide-field">Verified service city<select value={cityId} onChange={e=>setCityId(e.target.value)}><option value="">{cities.length?"Select verified city":"No verified cities available in the location master"}</option>{cities.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {x.district_name}, {x.state_name}</option>)}</select></label>
+        <label>Status<select value={status} onChange={e=>setStatus(e.target.value)}>{statusOptions.filter(x=>x!=="withdrawn").map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label>
+      </div><div className="portal-actions"><button className="outline-button" onClick={()=>{clearForm();setFormOpen(false);}}>Cancel</button><button className="primary-button" disabled={saving||cities.length===0||distributors.length===0} onClick={()=>void save()}>{saving?"Saving…":"Save coverage"}</button></div>
+      {cities.length===0&&<p className="decision-footnote">The verified city master is currently empty. Populate verified cities and PIN mappings before adding city coverage. No free-text city entry is allowed.</p>}
+    </section>}
+    {loading?<p className="muted">Loading coverage records…</p>:filtered.length===0?<div className="distributor-directory-empty"><MapPin/><h3>No coverage records found</h3><p>Add a city-specific distributorship record after approved distributor and verified city data are available.</p></div>:<div className="csv-table-wrap"><table className="distributor-directory-table"><thead><tr><th>Distributor</th><th>Coverage scope</th><th>City</th><th>Status</th><th>Action</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td><b>{row.distributor_accounts?.legal_business_name||"Distributor"}</b></td><td>{row.scope} · {row.requested_name}</td><td>{row.location_cities?.name||"City not linked"}</td><td><span className={"status-pill "+row.status}>{row.status.replace(/_/g," ")}</span></td><td><button className="outline-button" onClick={()=>edit(row)}><Pencil size={14}/> Edit</button></td></tr>)}</tbody></table></div>}
+  </>;
+}
 function AnalyticsPage(){return <><div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE</p><h2>Understand what retailers need</h2><p className="muted">These insights will use real search and directory activity after launch.</p></div><div className="metric-grid"><Metric title="Total searches" value="—" note="Will use real search events" icon={<Search/>}/><Metric title="No-result searches" value="—" note="Find missing directory data" icon={<Activity/>}/><Metric title="City coverage" value="—" note="Measure service availability" icon={<MapPin/>}/><Metric title="Data freshness" value="—" note="Track last confirmation" icon={<ShieldCheck/>}/></div><div className="how-card"><b>No invented analytics</b><p>We will display actual searches, common missing results, city-wise demand and distributor data freshness—not sample numbers presented as real performance.</p></div></>}
 
 function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{search:string;setSearch:(v:string)=>void;searchType:string;setSearchType:(v:string)=>void;onSwitch:(w:Workspace)=>void}) {
