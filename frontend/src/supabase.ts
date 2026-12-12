@@ -46,6 +46,43 @@ export async function getAdminRole(session:AuthSession):Promise<boolean>{
 export async function submitDistributorRegistration(session:AuthSession,account:Record<string,unknown>,publicProfile:Record<string,unknown>,claims:Array<Record<string,unknown>>){
   return apiRequest("rpc/submit_distributor_registration",session,"POST",{p_account:account,p_public_profile:publicProfile,p_claims:claims});
 }
+export type AdminDistributorLocation={id:string;name:string;district_id:string;district_name:string;state_id:string;state_name:string};
+export async function fetchAdminDistributorLocations(session:AuthSession):Promise<AdminDistributorLocation[]>{
+  const [cities,districts,states]=await Promise.all([
+    apiRequest("location_cities?select=id,name,district_id&is_verified=eq.true&order=name.asc&limit=20000",session),
+    apiRequest("location_districts?select=id,name,state_id&order=name.asc&limit=5000",session),
+    apiRequest("location_states?select=id,name&is_active=eq.true&order=name.asc&limit=100",session)
+  ]);
+  return (cities||[]).map((city:any)=>{const district=(districts||[]).find((item:any)=>item.id===city.district_id);const state=(states||[]).find((item:any)=>item.id===district?.state_id);return district&&state?{id:city.id,name:city.name,district_id:district.id,district_name:district.name,state_id:state.id,state_name:state.name}:null;}).filter(Boolean) as AdminDistributorLocation[];
+}
+export async function fetchAdminDistributors(session:AuthSession){
+  const [accounts,profiles]=await Promise.all([
+    apiRequest("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,city_id,district_id,state_id,account_status,business_city_name,business_district_name,business_state_name,created_at&order=legal_business_name.asc&limit=5000",session),
+    apiRequest("distributor_public_profiles?select=account_id,public_whatsapp,public_phone,public_email,public_address&limit=5000",session)
+  ]);
+  const byAccount=new Map((profiles||[]).map((profile:any)=>[profile.account_id,profile]));
+  return (accounts||[]).map((account:any)=>({...account,...(byAccount.get(account.id)||{})}));
+}
+export async function createAdminDistributor(session:AuthSession,account:Record<string,unknown>,profile:Record<string,unknown>){
+  const created=await apiRequest("distributor_accounts",session,"POST",{...account,account_status:"pending",created_by:session.user.id},"return=representation");
+  const row=Array.isArray(created)?created[0]:created;
+  if(!row?.id)throw new Error("The distributor account was not created.");
+  try{
+    await apiRequest("distributor_public_profiles",session,"POST",{...profile,account_id:row.id},"return=representation");
+    if(account.account_status==="approved")await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(row.id),session,"PATCH",{account_status:"approved",reviewed_at:new Date().toISOString(),reviewed_by:session.user.id},"return=representation");
+    return row;
+  }catch(error){
+    try{await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(row.id),session,"DELETE",undefined,"return=representation");}catch{}
+    throw error;
+  }
+}
+export async function deleteAdminDistributor(session:AuthSession,id:string){
+  if(!id)throw new Error("Select a distributor before deleting.");
+  const deleted=await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(id),session,"DELETE",undefined,"return=representation");
+  if(!Array.isArray(deleted)||deleted.length===0)throw new Error("No distributor was deleted. Confirm Admin access and check whether this record still exists.");
+  return deleted[0];
+}
+
 export async function fetchAdminQueue(session:AuthSession,kind:"applications"|"claims"){
   const path=kind==="applications"
     ?"distributor_applications?select=id,account_id,status,submitted_at,distributor_accounts(legal_business_name,contact_person,contact_mobile,login_email,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status)&status=in.(pending,correction_requested)&order=submitted_at.desc"
