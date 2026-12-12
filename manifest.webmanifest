@@ -1,0 +1,20 @@
+{
+  "id": "/app/",
+  "name": "Pharma Grid",
+  "short_name": "Pharma Grid",
+  "description": "India's pharmaceutical distribution discovery network.",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0f294a",
+  "icons": [
+    {
+      "src": "/Pharma%20Grid.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
