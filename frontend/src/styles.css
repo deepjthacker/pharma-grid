@@ -517,3 +517,10 @@ body{zoom:1.08}
 .directory-entity-editor .directory-publish-toggle{display:flex;align-items:center;gap:9px}
 .directory-entity-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
 @media(max-width:800px){.directory-entity-layout{grid-template-columns:1fr}.directory-entity-editor{order:-1}}
+
+
+.directory-company-official-fields{display:grid;gap:12px;margin:16px 0;padding:16px;border:1px solid var(--border,#dce5e9);border-radius:12px;background:var(--surface-soft,#f7fafb)}
+.directory-company-official-fields h4{margin:0;font-size:14px}
+.directory-company-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.directory-company-official-fields label{display:grid;gap:6px}
+@media(max-width:680px){.directory-company-field-row{grid-template-columns:1fr}}
