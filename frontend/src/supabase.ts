@@ -56,9 +56,18 @@ export async function fetchAdminDistributorLocations(session:AuthSession):Promis
   return (cities||[]).map((city:any)=>{const district=(districts||[]).find((item:any)=>item.id===city.district_id);const state=(states||[]).find((item:any)=>item.id===district?.state_id);return district&&state?{id:city.id,name:city.name,district_id:district.id,district_name:district.name,state_id:state.id,state_name:state.name}:null;}).filter(Boolean) as AdminDistributorLocation[];
 }
 export async function fetchAdminDistributors(session:AuthSession){
+  const fetchAll=async(path:string)=>{
+    const rows:any[]=[];let offset=0;const pageSize=1000;
+    while(true){
+      const page=await apiRequest(path+"&limit="+pageSize+"&offset="+offset,session);
+      if(!Array.isArray(page))throw new Error("Distributor directory returned an invalid record list.");
+      rows.push(...page);if(page.length<pageSize)break;offset+=page.length;
+    }
+    return rows;
+  };
   const [accounts,profiles]=await Promise.all([
-    apiRequest("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,city_id,district_id,state_id,account_status,business_city_name,business_district_name,business_state_name,created_at&order=legal_business_name.asc&limit=5000",session),
-    apiRequest("distributor_public_profiles?select=account_id,public_whatsapp,public_phone,public_email,public_address&limit=5000",session)
+    fetchAll("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,city_id,district_id,state_id,account_status,business_city_name,business_district_name,business_state_name,created_at&order=legal_business_name.asc,id.asc"),
+    fetchAll("distributor_public_profiles?select=account_id,public_whatsapp,public_phone,public_email,public_address&order=account_id.asc")
   ]);
   const byAccount=new Map<string,any>((profiles||[]).map((profile:any)=>[profile.account_id,profile] as [string,any]));
   return (accounts||[]).map((account:any)=>({...account,...(byAccount.get(account.id)||{})}));
