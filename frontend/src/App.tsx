@@ -1344,7 +1344,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
       <div className="product-form-grid">
         <label>Business / legal name *<input value={form.business} onChange={e=>field("business",e.target.value)} placeholder="Distributor business name"/></label>
         <label>Contact person *<input value={form.contact} onChange={e=>field("contact",e.target.value)} placeholder="Full name"/></label>
-        <label>Login email *<input type="email" value={form.email} onChange={e=>field("email",e.target.value)} placeholder="name@business.com"/></label>
+        <label>Account email *<input type="email" value={form.email} onChange={e=>field("email",e.target.value)} placeholder="name@business.com"/></label>
         <label>Mobile number *<input value={form.mobile} onChange={e=>field("mobile",e.target.value)} placeholder="10-digit mobile"/></label>
         <label>WhatsApp number<input value={form.whatsapp} onChange={e=>field("whatsapp",e.target.value)} placeholder="If different from mobile"/></label>
         <label>GST number<input value={form.gstin} onChange={e=>field("gstin",e.target.value.toUpperCase())} placeholder="GSTIN (optional)"/></label>
