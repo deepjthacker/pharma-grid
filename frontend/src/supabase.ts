@@ -126,6 +126,18 @@ export type ProductIngredientRow={id?:string;ingredient_id:string;ingredient_nam
 export async function fetchIngredientMaster(session:AuthSession){
   return apiRequest("active_ingredients?select=id,name,normalized_name,chemical_form,verification_status&order=name.asc&limit=2000",session) as Promise<IngredientOption[]>;
 }
+export type IngredientStrengthOption={id:string;ingredient_id:string;strength_text:string;normalized_strength:string;verification_status:string};
+export async function fetchIngredientStrengths(session:AuthSession){
+  return apiRequest("ingredient_strengths?select=id,ingredient_id,strength_text,normalized_strength,verification_status&order=strength_text.asc&limit=20000",session) as Promise<IngredientStrengthOption[]>;
+}
+export async function createAdminIngredients(session:AuthSession,rows:Array<{name:string;normalized_name:string}>){
+  if(!rows.length)return [];
+  return apiRequest("active_ingredients?on_conflict=normalized_name",session,"POST",rows.map(row=>({...row,verification_status:"pending_review"})),"resolution=ignore-duplicates,return=representation");
+}
+export async function createAdminIngredientStrengths(session:AuthSession,rows:Array<{ingredient_id:string;strength_text:string;normalized_strength:string}>){
+  if(!rows.length)return [];
+  return apiRequest("ingredient_strengths?on_conflict=ingredient_id,normalized_strength",session,"POST",rows.map(row=>({...row,verification_status:"pending_review",source_note:"Imported from ingredient master CSV"})),"resolution=ignore-duplicates,return=representation");
+}
 export async function createAdminIngredient(session:AuthSession,name:string){
   const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   const rows=await apiRequest("active_ingredients",session,"POST",{name:name.trim(),normalized_name:normalized,verification_status:"pending_review"},"return=representation");
