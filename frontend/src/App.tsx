@@ -216,13 +216,8 @@ function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
   const strengthIndex=headers.findIndex(h=>h==="strength");
   if(nameIndex<0||strengthIndex<0)throw new Error("Required columns: ingredient_master_entry, strength. Download the template for the exact format.");
   const parsed=matrix.slice(1).map((cells,i)=>({ingredient_master_entry:(cells[nameIndex]||"").trim(),strength:(cells[strengthIndex]||"").trim(),row_number:i+2})).filter(r=>r.ingredient_master_entry||r.strength);
-  const seen=new Set<string>();
   for(const r of parsed){
     if(!r.ingredient_master_entry)throw new Error("Row "+r.row_number+": ingredient_master_entry is blank.");
-    if(!r.strength||!/^\d+(?:\.\d+)?\s*[a-zA-Zµμ%]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ]+)?$/i.test(r.strength))throw new Error("Row "+r.row_number+": enter strength with its unit together, e.g. 500 mg, 125 mg/5ml or 50 mg/ml.");
-    const key=r.ingredient_master_entry.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
-    if(seen.has(key))throw new Error("Duplicate ingredient master entry in the CSV: "+r.ingredient_master_entry+" (row "+r.row_number+").");
-    seen.add(key);
   }
   return parsed;
 }
@@ -855,7 +850,16 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
     if(!file)return;setError("");setMessage("");setPreview(null);setRows([]);
     if(!file.name.toLowerCase().endsWith(".csv")){setError("Please choose a CSV file.");return;}
     if(file.size>10*1024*1024){setError("File is larger than 10 MB. Split it into smaller CSV files.");return;}
-    try{const parsed=parseCompositionMasterCsv(await file.text());if(parsed.length>12000)throw new Error("This upload has more than 12,000 ingredient rows. Split it into smaller files.");setFileName(file.name);setRows(parsed);setMessage(parsed.length.toLocaleString()+" ingredient master entries read. Review duplicates before importing.");}
+    try{
+      const bytes=await file.arrayBuffer();
+      let csvText:string;
+      try{csvText=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
+      catch{csvText=new TextDecoder("windows-1252").decode(bytes);}
+      const parsed=parseCompositionMasterCsv(csvText);
+      if(parsed.length>12000)throw new Error("This upload has more than 12,000 ingredient rows. Split it into smaller files.");
+      setFileName(file.name);setRows(parsed);
+      setMessage(parsed.length.toLocaleString()+" ingredient rows read. Repeated ingredient names will be grouped during duplicate review.");
+    }
     catch(e){setError(e instanceof Error?e.message:"Could not read this CSV.");}
   };
   const runPreview=async()=>{
@@ -889,7 +893,7 @@ function CompositionImportPage({session,onNotice}:{session:AuthSession;onNotice:
     <div className="page-intro"><p className="eyebrow">COMPOSITION DATA MANAGEMENT</p><h2>Composition Ingredient Master</h2><p className="muted">Build the reusable list of active ingredient entries. This upload does not edit products or assign compositions to products.</p></div>
     <div className="composition-import-card">
       <div className="composition-import-head"><div><span className="composition-import-icon"><FileSpreadsheet size={19}/></span><span><b>Upload ingredient master CSV</b><small>One row per ingredient master entry · No product details required</small></span></div><button className="outline-button" onClick={downloadTemplate}><FileSpreadsheet size={14}/> Download CSV template</button></div>
-      <div className="composition-upload-guidance"><b>Only two columns</b><span>ingredient_master_entry · strength</span><small>Enter the complete entry, such as Amoxicillin 500 mg or Clavulanic Acid 125 mg. For combination medicines, add each ingredient as its own separate row. You will link multiple entries to a product manually later in Product Management.</small></div>
+      <div className="composition-upload-guidance"><b>Only two columns</b><span>ingredient_master_entry · strength</span><small>Use one active ingredient name per row. The strength column is accepted for reference during upload, but product-specific strengths are saved later when you link ingredients to a product in Product Management. Repeated ingredient names with different strengths are treated as one ingredient master entry.</small></div>
       <label className="composition-file-picker"><UploadCloud size={17}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value="";chooseFile(file);}}/></label>
       {fileName&&<div className="catalogue-file-meta"><b>{fileName}</b><span>{rows.length.toLocaleString()} ingredient master entries</span></div>}
       {message&&<div className="catalogue-status">{message}</div>}
