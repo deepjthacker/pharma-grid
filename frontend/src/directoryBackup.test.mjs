@@ -21,11 +21,11 @@ test("CSV backup includes table names, UTF-8 BOM, quoting and formula-injection 
     companies: [{ name: "A&B, Pharma", note: 'said "hello"\nnext line', formula: "=HYPERLINK(1)" }],
     products: [{ name: "Product X", strength: "650 mg" }],
   });
-  assert.ok(csv.startsWith("\\uFEFF"));
+  assert.ok(csv.startsWith("\uFEFF"));
   assert.ok(csv.includes('"table_name","name","note","formula","strength"'));
   assert.ok(csv.includes('"A&B, Pharma"'));
   assert.ok(csv.includes('"said ""hello""\nnext line"'));
-  assert.ok(csv.includes('"'=HYPERLINK(1)"'));
+  assert.ok(csv.includes('"\'=HYPERLINK(1)"'));
   assert.ok(csv.includes('"products","Product X"'));
 });
 
@@ -50,7 +50,7 @@ test("large exports retain all 73,012 rows and split Excel sheets before the row
   assert.equal(json.table_counts.admin_catalogue_import_rows, 73012);
   const csv = buildDirectoryCsvBackup(data);
   assert.ok(csv.includes('"73012","Product 73012"'));
-  assert.equal(csv.split("\\r\\n").length, 73013);
+  assert.equal(csv.split("\r\n").length, 73013);
   const excel = buildDirectoryExcelXml(data);
   assert.equal((excel.match(/<Worksheet /g) || []).length, 2);
   assert.ok(excel.includes("Product 73012"));
