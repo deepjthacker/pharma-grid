@@ -76,6 +76,14 @@ export async function createAdminDistributor(session:AuthSession,account:Record<
     throw error;
   }
 }
+export async function updateAdminDistributor(session:AuthSession,id:string,account:Record<string,unknown>,profile:Record<string,unknown>){
+  if(!id)throw new Error("Select a distributor before editing.");
+  const updated=await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(id),session,"PATCH",account,"return=representation");
+  if(!Array.isArray(updated)||updated.length===0)throw new Error("Distributor business details were not updated.");
+  const profileUpdated=await apiRequest("distributor_public_profiles?account_id=eq."+encodeURIComponent(id),session,"PATCH",profile,"return=representation");
+  if(!Array.isArray(profileUpdated)||profileUpdated.length===0)throw new Error("Business details were updated, but the public contact profile could not be updated. Reopen this distributor and retry the profile fields.");
+  return updated[0];
+}
 export async function deleteAdminDistributor(session:AuthSession,id:string){
   if(!id)throw new Error("Select a distributor before deleting.");
   const deleted=await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(id),session,"DELETE",undefined,"return=representation");
