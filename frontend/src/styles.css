@@ -500,3 +500,20 @@ body{zoom:1.08}
 .directory-export-controls select{min-height:42px;padding:9px 12px;border:1px solid #cbd8df;border-radius:9px;background:#fff;color:#18324d;font:inherit}
 .backup-progress,.backup-success{margin:14px 0 0;padding:10px 12px;border-radius:8px;background:#edf6f7;color:#1b6570;font-size:13px}
 .backup-success{background:#edf7f0;color:#24633b}
+
+
+.directory-entity-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0}
+.directory-entity-toolbar>input{flex:1;min-width:220px;min-height:42px;padding:10px 12px;border:1px solid #cbd8df;border-radius:9px;background:#fff;color:#18324d}
+.directory-entity-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr);gap:16px;align-items:start}
+.directory-entity-list,.directory-entity-editor{background:#fff;border:1px solid #dce7eb;border-radius:14px;padding:16px;min-width:0}
+.directory-entity-count{font-size:12px;color:#687b8d;margin-bottom:10px}
+.directory-entity-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:13px 10px;border:0;border-bottom:1px solid #edf1f4;background:#fff;color:#18324d;cursor:pointer}
+.directory-entity-row:hover,.directory-entity-row.selected{background:#f0f7f8}
+.directory-entity-row b,.directory-entity-row small{display:block}
+.directory-entity-row small{margin-top:4px;color:#718194;font-size:11px}
+.directory-entity-editor h3{margin:2px 0 16px;color:#0f294a}
+.directory-entity-editor label{display:grid;gap:6px;margin:12px 0;color:#46596d;font-size:12px;font-weight:700}
+.directory-entity-editor input:not([type=checkbox]),.directory-entity-editor select{width:100%;min-height:40px;padding:9px 10px;border:1px solid #cbd8df;border-radius:8px;background:#fff;color:#18324d;font:inherit}
+.directory-entity-editor .directory-publish-toggle{display:flex;align-items:center;gap:9px}
+.directory-entity-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+@media(max-width:800px){.directory-entity-layout{grid-template-columns:1fr}.directory-entity-editor{order:-1}}
