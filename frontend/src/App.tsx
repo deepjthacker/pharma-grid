@@ -4,7 +4,7 @@ import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryO
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
-  Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ClipboardList,
+  Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ChevronDown, ClipboardList,
   FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck, Package, Plus, Save, RefreshCw, Pencil, Trash2,
   Users, UploadCloud, CircleHelp, Menu, X
 } from "lucide-react";
@@ -182,9 +182,9 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "changes", label: "Changes to approve", icon: ClipboardList, count: "Review first" },
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
-  { id: "products", label: "Product management", icon: Package },
-  { id: "composition", label: "Bulk composition upload", icon: FileSpreadsheet },
-  { id: "imports", label: "Bulk upload products", icon: UploadCloud },
+  { id: "products", label: "All products", icon: Package },
+  { id: "composition", label: "Composition master", icon: FileSpreadsheet },
+  { id: "imports", label: "Bulk product upload", icon: UploadCloud },
   { id: "territories", label: "Cities & coverage", icon: MapPin },
   { id: "analytics", label: "Usage insights", icon: Activity }
 ];
@@ -226,6 +226,7 @@ function App() {
   const [workspace, setWorkspace] = useState<Workspace>("admin");
   const [page, setPage] = useState<AdminPage>("home");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [productMenuOpen, setProductMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [searchType, setSearchType] = useState("Everything");
@@ -262,10 +263,27 @@ function App() {
             </div>
             <div className="side-caption nav-caption">MANAGE PHARMA GRID</div>
             <nav className="side-nav">
-              {adminNav.map(item => {
+              {adminNav.filter(item => ["home","applications","changes"].includes(item.id)).map(item => {
                 const Icon = item.icon;
                 return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
                   <Icon size={17} /><span>{item.label}</span>
+                </button>;
+              })}
+              <button className={["matches","products","composition","imports"].includes(page) ? "active product-nav-parent" : "product-nav-parent"} aria-expanded={productMenuOpen} onClick={() => setProductMenuOpen(open => !open)}>
+                <Package size={17}/><span>Products</span>{productMenuOpen ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
+              </button>
+              {productMenuOpen && <div className="product-subnav">
+                {adminNav.filter(item => ["products","matches","imports","composition"].includes(item.id)).map(item => {
+                  const Icon = item.icon;
+                  return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setProductMenuOpen(true); setMobileOpen(false); }}>
+                    <Icon size={15}/><span>{item.label}</span>
+                  </button>;
+                })}
+              </div>}
+              {adminNav.filter(item => ["directory","territories","analytics"].includes(item.id)).map(item => {
+                const Icon = item.icon;
+                return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
+                  <Icon size={17}/><span>{item.label}</span>
                 </button>;
               })}
             </nav>
