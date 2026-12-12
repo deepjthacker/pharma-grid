@@ -25,7 +25,7 @@ function csvCell(value) {
   let text = value === null || value === undefined
     ? ""
     : typeof value === "object" ? JSON.stringify(value) : String(value);
-  if (typeof value === "string" && /^\\s*[-=+@]/.test(text)) text = "'" + text;
+  if (typeof value === "string" && /^\s*[-=+@]/.test(text)) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
@@ -37,13 +37,13 @@ export function buildDirectoryCsvBackup(data) {
   const csv = [
     headers.map(header => csvCell(header)).join(","),
     ...rows.map(row => headers.map(header => csvCell(row[header])).join(",")),
-  ].join("\\r\\n");
-  return "\\uFEFF" + csv;
+  ].join("\r\n");
+  return "\uFEFF" + csv;
 }
 
 function xmlEscape(value) {
   return String(value ?? "")
-    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -60,9 +60,9 @@ export function buildDirectoryExcelXml(data) {
     for (let part = 0; part < chunks; part++) {
       const slice = rows.slice(part * 59999, (part + 1) * 59999);
       const suffix = chunks > 1 ? "_" + (part + 1) : "";
-      const sheetName = (table.slice(0, 31 - suffix.length) + suffix).replace(/[\\\\/?*\\[\\]:]/g, "_");
+      const sheetName = (table.slice(0, 31 - suffix.length) + suffix).replace(/[\\/?*\[\]:]/g, "_");
       const rowXml = values => "<Row>" + values.map(value =>
-        "<Cell><Data ss:Type=\\"String\\">" +
+        "<Cell><Data ss:Type=\"String\">" +
         xmlEscape(typeof value === "object" && value !== null ? JSON.stringify(value) : value) +
         "</Data></Cell>"
       ).join("") + "</Row>";
