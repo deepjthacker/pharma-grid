@@ -487,3 +487,16 @@ body{zoom:1.08}
 .distributor-create-card .pin-lookup-label button{width:100%;min-height:34px}
 .distributor-create-card .pin-status{grid-column:1/-1;padding:8px 10px;border-radius:7px;background:#eef7f7;color:#28727a;font-size:10px;line-height:1.4}
 .distributor-create-card input[readonly]{background:#f3f7f9;color:#587184}
+
+
+/* Directory data and complete export workspace */
+.directory-action-label{display:block;margin-top:7px;color:#26969e!important;font-weight:700;font-size:11px!important;letter-spacing:.02em}
+.directory-backup-card{margin-top:22px;padding:24px;border:1px solid #dce7eb;border-radius:16px;background:#fff;box-shadow:0 8px 28px rgba(15,41,74,.05)}
+.directory-backup-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+.directory-backup-heading h3{margin:3px 0 8px;color:#0f294a;font-size:20px}
+.directory-backup-heading p{max-width:760px}
+.directory-export-controls{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:18px}
+.directory-export-controls label{display:grid;gap:7px;min-width:220px;color:#43566b;font-size:12px;font-weight:700}
+.directory-export-controls select{min-height:42px;padding:9px 12px;border:1px solid #cbd8df;border-radius:9px;background:#fff;color:#18324d;font:inherit}
+.backup-progress,.backup-success{margin:14px 0 0;padding:10px 12px;border-radius:8px;background:#edf6f7;color:#1b6570;font-size:13px}
+.backup-success{background:#edf7f0;color:#24633b}
