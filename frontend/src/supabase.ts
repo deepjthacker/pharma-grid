@@ -60,7 +60,7 @@ export async function fetchAdminDistributors(session:AuthSession){
     apiRequest("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,city_id,district_id,state_id,account_status,business_city_name,business_district_name,business_state_name,created_at&order=legal_business_name.asc&limit=5000",session),
     apiRequest("distributor_public_profiles?select=account_id,public_whatsapp,public_phone,public_email,public_address&limit=5000",session)
   ]);
-  const byAccount=new Map((profiles||[]).map((profile:any)=>[profile.account_id,profile]));
+  const byAccount=new Map<string,any>((profiles||[]).map((profile:any)=>[profile.account_id,profile] as [string,any]));
   return (accounts||[]).map((account:any)=>({...account,...(byAccount.get(account.id)||{})}));
 }
 export async function createAdminDistributor(session:AuthSession,account:Record<string,unknown>,profile:Record<string,unknown>){
