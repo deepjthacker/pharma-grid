@@ -297,21 +297,49 @@ export const ADMIN_DIRECTORY_BACKUP_TABLES = [
   "active_ingredients","ingredient_strengths","ingredient_synonyms","product_ingredients",
   "distributor_accounts","distributor_public_profiles","distributor_memberships","distributor_applications",
   "distributorship_claims","product_match_reviews","import_batches","import_staged_rows","audit_events",
-  "admin_catalogue_import_batches","admin_catalogue_import_rows",
+  "admin_catalogue_import_batches","admin_catalogue_import_rows","user_roles",
   "location_states","location_districts","location_cities","location_pincodes"
 ] as const;
 
+const ADMIN_DIRECTORY_BACKUP_PRIMARY_KEYS:Record<string,string>={
+  active_ingredients:"id",admin_catalogue_import_batches:"id",admin_catalogue_import_rows:"id",audit_events:"id",
+  brands:"id",companies:"id",distributor_accounts:"id",distributor_applications:"id",distributor_memberships:"id",
+  distributor_public_profiles:"account_id",distributorship_claims:"id",divisions:"id",import_batches:"id",
+  import_staged_rows:"id",ingredient_strengths:"id",ingredient_synonyms:"id",location_cities:"id",
+  location_districts:"id",location_pincodes:"pincode",location_states:"id",product_aliases:"id",
+  product_identity_attributes:"product_id",product_ingredients:"id",product_match_reviews:"id",
+  product_pack_configurations:"id",product_pack_variants:"id",products:"id",subsidiary_companies:"id",user_roles:"user_id"
+};
 export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgress?:(table:string,rows:number)=>void){
   const backup:Record<string,any[]>={};
+  let activeSession=session;
+  if(session.expires_at<=Math.floor(Date.now()/1000)+60){
+    const refreshed=await loadAuthSession();
+    if(!refreshed)throw new Error("Your session has expired. Please sign in again.");
+    activeSession=refreshed;
+  }
   for(const table of ADMIN_DIRECTORY_BACKUP_TABLES){
+    const primaryKey=ADMIN_DIRECTORY_BACKUP_PRIMARY_KEYS[table];
+    if(!primaryKey)throw new Error("Backup stopped: no stable primary-key ordering is configured for "+table+".");
+    onProgress?.(table,0);
+    const countResponse=await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${encodeURIComponent(primaryKey)}&limit=1`,{
+      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,Prefer:"count=exact",Range:"0-0"}
+    });
+    const countData=await countResponse.json().catch(()=>null);
+    if(!countResponse.ok)throw new Error("Backup stopped at "+table+" while checking its record count: "+(countData?.message||countData?.details||"database request failed"));
+    const contentRange=countResponse.headers.get("content-range")||"";
+    const expectedText=contentRange.split("/").pop()||"";
+    const expected=expectedText==="*" ? NaN : Number(expectedText);
+    if(!Number.isFinite(expected))throw new Error("Backup stopped: the database did not provide an exact record count for "+table+".");
     const all:any[]=[];let offset=0;const pageSize=1000;
-    while(true){
-      const page=await apiRequest(table+"?select=*&limit="+pageSize+"&offset="+offset,session);
+    while(offset<expected){
+      const page=await apiRequest(table+"?select=*&order="+encodeURIComponent(primaryKey)+".asc&limit="+pageSize+"&offset="+offset,activeSession);
       if(!Array.isArray(page))throw new Error("Backup stopped: "+table+" did not return a valid record list.");
-      all.push(...page);onProgress?.(table,all.length);
+      if(page.length===0)break;
+      all.push(...page);offset+=page.length;onProgress?.(table,all.length);
       if(page.length<pageSize)break;
-      offset+=pageSize;
     }
+    if(all.length!==expected)throw new Error("Backup incomplete for "+table+": expected "+expected.toLocaleString("en-IN")+" records but received "+all.length.toLocaleString("en-IN")+". No backup file was created.");
     backup[table]=all;
   }
   return backup;
