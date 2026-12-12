@@ -739,7 +739,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     setAddingDirectory(kind);setError("");
     try{
       const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
-      const payload=kind==="subsidiary"?{name,normalized_name:normalized,parent_company_id:form.company_id,is_published:false,verification_status:"pending_review"}:kind==="division"?{name,normalized_name:normalized,company_id:form.company_id,subsidiary_company_id:form.subsidiary_company_id||null,is_published:false,verification_status:"pending_review"}:{name,normalized_name:normalized,company_id:form.company_id,division_id:form.division_id||null,is_published:false,verification_status:"pending_review"};
+      const payload=kind==="subsidiary"?{name,normalized_name:normalized,parent_company_id:form.company_id,is_published:false,verification_status:"pending"}:kind==="division"?{name,normalized_name:normalized,company_id:form.company_id,subsidiary_company_id:form.subsidiary_company_id||null,is_published:false,verification_status:"pending"}:{name,normalized_name:normalized,company_id:form.company_id,division_id:form.division_id||null,is_published:false,verification_status:"pending"};
       const result=await createAdminDirectoryOption(session,kind==="subsidiary"?"subsidiary_companies":kind==="division"?"divisions":"brands",payload);
       const created=Array.isArray(result)?result[0]:result;
       if(!created?.id)throw new Error("Entry may have been saved, but its ID was not returned. Refresh the editor before trying again.");
@@ -753,7 +753,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   };
   const filteredSubsidiaries=subsidiaries.filter(x=>!form.company_id||x.parent_company_id===form.company_id);
   const filteredDivisions=divisions.filter(x=>(!form.company_id||x.company_id===form.company_id)&&(!form.subsidiary_company_id||x.subsidiary_company_id===form.subsidiary_company_id));
-  const filteredBrands=brands.filter(x=>(!form.company_id||x.company_id===form.company_id)&&(!form.division_id||x.division_id===form.division_id));
+  const filteredBrands=brands.filter(x=>(!form.company_id||x.company_id===form.company_id)&&(!form.division_id||!x.division_id||x.division_id===form.division_id));
   return <div className="product-admin-page">
     <div className="page-intro"><p className="eyebrow">PRODUCT MASTER CONTROL</p><h2>Product management</h2><p className="muted">Correct product name, company, subsidiary, division, brand, generic name, composition, strength, dosage form, release type, variant, pack sizes and aliases. Keep incomplete records private until verified. Reassigning a product changes that product only; a company-wide merger or bulk reassignment needs a separate controlled action.</p></div>
     <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")loadProducts(search,0);}} placeholder="Search name, composition, generic or strength…"/><button className="outline-button" onClick={()=>loadProducts(search,0)}><RefreshCw size={14}/> Search</button></div><button className="primary-button" onClick={openNew}><Plus size={16}/> Add product</button></div>
