@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -1474,6 +1474,8 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   const [error,setError]=useState("");
   const [showForm,setShowForm]=useState(false);
   const [deletingId,setDeletingId]=useState("");
+  const [editingId,setEditingId]=useState("");
+  const [accountStatus,setAccountStatus]=useState("approved");
   const [pinDistrict,setPinDistrict]=useState("");
   const [pinState,setPinState]=useState("");
   const [pinStatus,setPinStatus]=useState("");
@@ -1513,27 +1515,41 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
     const text=[row.legal_business_name,row.contact_person,row.login_email,row.contact_mobile,row.business_city_name,row.business_district_name,row.business_state_name,row.gstin,row.drug_license_number].filter(Boolean).join(" ").toLowerCase();
     return text.includes(query.toLowerCase())&&(!statusFilter||row.account_status===statusFilter);
   });
+  const openCreate=()=>{
+    setEditingId("");setAccountStatus("approved");setForm(blank());setPinDistrict("");setPinState("");setPinStatus("");setError("");setShowForm(true);
+  };
+  const openEdit=(row:any)=>{
+    setEditingId(row.id);setAccountStatus(row.account_status||"approved");
+    setForm({business:row.legal_business_name||"",contact:row.contact_person||"",email:row.login_email||"",mobile:row.contact_mobile||"",whatsapp:row.public_whatsapp||"",gstin:row.gstin||"",drugLicence:row.drug_license_number||"",address:row.business_address||"",pincode:String(row.business_pincode||""),cityId:row.city_id||""});
+    setPinDistrict(row.business_district_name||"");setPinState(row.business_state_name||"");setPinStatus("Existing location loaded from the verified city master.");setError("");setShowForm(true);
+  };
   const save=async()=>{
     const city=matchingCities.find(item=>item.id===form.cityId);
-    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(form.pincode)||!pinDistrict||!pinState||!city){
+    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\\D/g,"").length<10||!form.address.trim()||!/^\\d{6}$/.test(form.pincode)||!pinDistrict||!pinState||!city){
       setError("Complete the required business and contact fields, verify the 6-digit PIN, and select a verified city in the returned district.");
       return;
     }
     setSaving(true);setError("");
+    const account={
+      legal_business_name:form.business.trim(),contact_person:form.contact.trim(),login_email:form.email.trim().toLowerCase(),
+      contact_mobile:form.mobile.trim(),gstin:form.gstin.trim()||null,drug_license_number:form.drugLicence.trim()||null,
+      business_address:form.address.trim(),business_pincode:form.pincode,city_id:city.id,district_id:city.district_id,state_id:city.state_id,
+      business_city_name:city.name,business_district_name:pinDistrict,business_state_name:pinState,
+      account_status:editingId?accountStatus:"approved"
+    };
+    const profile={
+      display_name:form.business.trim(),public_phone:form.mobile.trim(),public_whatsapp:form.whatsapp.trim()||form.mobile.trim(),
+      public_email:form.email.trim().toLowerCase(),public_address:form.address.trim(),
+      city_name:city.name,district_name:pinDistrict,state_name:pinState
+    };
     try{
-      await createAdminDistributor(session,{
-        legal_business_name:form.business.trim(),contact_person:form.contact.trim(),login_email:form.email.trim().toLowerCase(),
-        contact_mobile:form.mobile.trim(),gstin:form.gstin.trim()||null,drug_license_number:form.drugLicence.trim()||null,
-        business_address:form.address.trim(),business_pincode:form.pincode,city_id:city.id,district_id:city.district_id,state_id:city.state_id,
-        business_city_name:city.name,business_district_name:pinDistrict,business_state_name:pinState,
-        account_status:"approved",created_by:session.user.id
-      },{
-        display_name:form.business.trim(),public_phone:form.mobile.trim(),public_whatsapp:form.whatsapp.trim()||form.mobile.trim(),
-        public_email:form.email.trim().toLowerCase(),public_address:form.address.trim(),
-        city_name:city.name,district_name:pinDistrict,state_name:pinState
-      });
-      setForm(blank());setShowForm(false);await load();
-      onNotice("Distributor profile created. Login access has not been issued; the login invitation process is separate.");
+      if(editingId)await updateAdminDistributor(session,editingId,account,profile);
+      else await createAdminDistributor(session,{...account,created_by:session.user.id},profile);
+      setForm(blank());setShowForm(false);setEditingId("");await load();
+      onNotice(editingId?"Distributor business and public contact details updated.":"Distributor profile created. Login access has not been issued; the login invitation process is separate.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not save the distributor profile.");}
+    finally{setSaving(false);}
+  };
     }catch(e){setError(e instanceof Error?e.message:"Could not create the distributor profile.");}
     finally{setSaving(false);}
   };
@@ -1546,8 +1562,8 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
     finally{setDeletingId("");}
   };
   return <><div className="page-intro"><p className="eyebrow">DISTRIBUTOR DIRECTORY</p><h2>All distributors</h2><p className="muted">Create and manage distributor business profiles. Registration approval and distributorship claim approval remain separate review processes.</p></div>
-    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search business, contact, mobile, email or city…"/></div><button className="primary-button" onClick={()=>{setForm(blank());setError("");setShowForm(v=>!v);}}><Plus size={16}/>{showForm?"Close form":"Add distributor"}</button></div>
-    {showForm&&<div className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>Create distributor profile</h3><p>Enter the PIN and check it to fill district and state automatically, then select a verified city in that district. This creates the business profile only, not a login account.</p></div></div>
+    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search business, contact, mobile, email or city…"/></div><button className="primary-button" onClick={()=>showForm?setShowForm(false):openCreate()}><Plus size={16}/>{showForm?"Close form":"Add distributor"}</button></div>
+    {showForm&&<div className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>{editingId?"Edit distributor profile":"Create distributor profile"}</h3><p>Enter the PIN and check it to fill district and state automatically, then select a verified city in that district. This manages the business profile only, not login credentials.</p></div></div>
       <div className="product-form-grid">
         <label>Business / legal name *<input value={form.business} onChange={e=>field("business",e.target.value)} placeholder="Distributor business name"/></label>
         <label>Contact person *<input value={form.contact} onChange={e=>field("contact",e.target.value)} placeholder="Full name"/></label>
@@ -1562,12 +1578,12 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>District<input value={pinDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
         <label>State<input value={pinState} readOnly placeholder="Filled after PIN lookup"/></label>
         {pinStatus&&<div className="pin-status">{pinStatus}</div>}
-        <label className="wide-field">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>
-      </div><div className="portal-actions"><button className="outline-button" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-button" disabled={saving} onClick={save}>{saving?"Saving…":"Create distributor"}</button></div>
+        <label className="wide-field">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>\n        {editingId&&<label>Account status<select value={accountStatus} onChange={e=>setAccountStatus(e.target.value)}><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></label>}
+      </div><div className="portal-actions"><button className="outline-button" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-button" disabled={saving} onClick={save}>{saving?"Saving…":editingId?"Save distributor changes":"Create distributor"}</button></div>
     </div>}
     <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></label><button className="outline-button" onClick={load}><RefreshCw size={14}/> Refresh</button><span className="muted">{filtered.length} distributor records</span></div>
     {error&&<div className="distributor-directory-error">{error}</div>}
-    {loading?<div className="distributor-directory-loading">Loading distributor records…</div>:filtered.length===0?<div className="distributor-directory-empty"><Users/><h3>No distributors found</h3><p>Try a different search or create a new distributor profile.</p></div>:<div className="csv-table-wrap"><table className="distributor-directory-table"><thead><tr><th>Business</th><th>Contact</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td><b>{row.legal_business_name}</b><small>{row.login_email}</small><small>{row.gstin||"GST not added"} · {row.drug_license_number||"Licence not added"}</small></td><td>{row.contact_person}<small>{row.contact_mobile}</small><small>WhatsApp: {row.public_whatsapp||row.contact_mobile}</small></td><td>{row.business_city_name||"—"}<small>{[row.business_district_name,row.business_state_name,row.business_pincode].filter(Boolean).join(", ")}</small></td><td><span className={"status-pill "+row.account_status}>{row.account_status}</span></td><td><button className="danger-button" disabled={deletingId===row.id} onClick={()=>remove(row)}><Trash2 size={14}/>{deletingId===row.id?"Deleting…":"Delete"}</button></td></tr>)}</tbody></table></div>}
+    {loading?<div className="distributor-directory-loading">Loading distributor records…</div>:filtered.length===0?<div className="distributor-directory-empty"><Users/><h3>No distributors found</h3><p>Try a different search or create a new distributor profile.</p></div>:<div className="csv-table-wrap"><table className="distributor-directory-table"><thead><tr><th>Business</th><th>Contact</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td><b>{row.legal_business_name}</b><small>{row.login_email}</small><small>{row.gstin||"GST not added"} · {row.drug_license_number||"Licence not added"}</small></td><td>{row.contact_person}<small>{row.contact_mobile}</small><small>WhatsApp: {row.public_whatsapp||row.contact_mobile}</small></td><td>{row.business_city_name||"—"}<small>{[row.business_district_name,row.business_state_name,row.business_pincode].filter(Boolean).join(", ")}</small></td><td><span className={"status-pill "+row.account_status}>{row.account_status}</span></td><td><div className="directory-entity-actions"><button className="outline-button" onClick={()=>openEdit(row)}><Pencil size={14}/> Edit</button><button className="danger-button" disabled={deletingId===row.id} onClick={()=>remove(row)}><Trash2 size={14}/>{deletingId===row.id?"Deleting…":"Delete"}</button></div></td></tr>)}</tbody></table></div>}
   </>;
 }
 
