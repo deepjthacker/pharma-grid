@@ -295,8 +295,10 @@ export const ADMIN_DIRECTORY_BACKUP_TABLES = [
   "companies","subsidiary_companies","divisions","brands","products","product_aliases",
   "product_identity_attributes","product_pack_configurations","product_pack_variants",
   "active_ingredients","ingredient_strengths","ingredient_synonyms","product_ingredients",
-  "distributor_accounts","distributor_public_profiles","distributor_applications",
-  "distributorship_claims","location_states","location_districts","location_cities","location_pincodes"
+  "distributor_accounts","distributor_public_profiles","distributor_memberships","distributor_applications",
+  "distributorship_claims","product_match_reviews","import_batches","import_staged_rows","audit_events",
+  "admin_catalogue_import_batches","admin_catalogue_import_rows",
+  "location_states","location_districts","location_cities","location_pincodes"
 ] as const;
 
 export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgress?:(table:string,rows:number)=>void){
