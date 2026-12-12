@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
 import { addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicProducts, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveProductMatchReviews, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
+import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ChevronDown, ClipboardList,
@@ -723,40 +724,15 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
     const blob=new Blob([content],{type:mime+";charset=utf-8"});
     const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download=filename;document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
   };
-  const xmlEscape=(value:unknown)=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
-  const toExcelXml=(data:Record<string,any[]>)=>{
-    const sheets:string[]=[];
-    for(const [table,rows] of Object.entries(data)){
-      const headers=[...new Set(rows.flatMap(row=>Object.keys(row)))];
-      if(!headers.length)headers.push("No records");
-      const chunks=Math.max(1,Math.ceil((rows.length+1)/60000));
-      for(let part=0;part<chunks;part++){
-        const slice=rows.slice(part*59999,(part+1)*59999);
-        const sheetName=(table+(chunks>1?"_"+(part+1):"")).slice(0,31).replace(/[\\/?*\[\]:]/g,"_");
-        const rowXml=(values:unknown[])=>"<Row>"+values.map(value=>"<Cell><Data ss:Type=\"String\">"+xmlEscape(typeof value==="object"&&value!==null?JSON.stringify(value):value)+"</Data></Cell>").join("")+"</Row>";
-        const body=[rowXml(headers),...slice.map(row=>rowXml(headers.map(h=>row[h])))].join("");
-        sheets.push("<Worksheet ss:Name=\""+xmlEscape(sheetName)+"\"><Table>"+body+"</Table></Worksheet>");
-      }
-    }
-    return '<?xml version="1.0" encoding="UTF-8"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+sheets.join("")+"</Workbook>";
-  };
   const runBackup=async()=>{
     setBackupBusy(true);setBackupError("");setBackupProgress("Preparing full directory backup…");setBackupSummary("");
     try{
       const data=await fetchAdminDirectoryBackupData(session,(table,rows)=>setBackupProgress("Exporting "+table.replace(/_/g," ")+" · "+rows.toLocaleString("en-IN")+" rows"));
       const total=Object.values(data).reduce((sum,rows)=>sum+rows.length,0);
       const stamp=new Date().toISOString().slice(0,10);
-      if(format==="excel")download("pharma-grid-full-directory-backup-"+stamp+".xls",toExcelXml(data),"application/vnd.ms-excel");
-      else if(format==="json"){
-        const backup={format:"pharma-grid-full-directory-backup",format_version:1,created_at:new Date().toISOString(),project:"Pharma Grid",record_count:total,table_count:Object.keys(data).length,table_counts:Object.fromEntries(Object.entries(data).map(([table,rows])=>[table,rows.length])),tables:data};
-        download("pharma-grid-full-directory-backup-"+stamp+".json",JSON.stringify(backup,null,2),"application/json");
-      }else {
-        const allRows=Object.entries(data).flatMap(([table,rows])=>rows.map(row=>({table_name:table,...row})));
-        const headers=[...new Set(allRows.flatMap(row=>Object.keys(row)))];
-        const quote=(value:unknown)=>{let text=String(value??"");if(typeof value==="string"&&/^\\s*[-=+@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
-        const csv=[headers.map(quote).join(","),...allRows.map(row=>headers.map(h=>quote(typeof row[h]==="object"&&row[h]!==null?JSON.stringify(row[h]):row[h])).join(","))].join("\r\n");
-        download("pharma-grid-full-directory-backup-"+stamp+".csv","\uFEFF"+csv,"text/csv");
-      }
+      if(format==="excel")download("pharma-grid-full-directory-backup-"+stamp+".xls",buildDirectoryExcelXml(data),"application/vnd.ms-excel");
+      else if(format==="json")download("pharma-grid-full-directory-backup-"+stamp+".json",buildDirectoryJsonBackup(data),"application/json");
+      else download("pharma-grid-full-directory-backup-"+stamp+".csv",buildDirectoryCsvBackup(data),"text/csv");
       setBackupSummary("Backup prepared: "+total.toLocaleString("en-IN")+" records across "+Object.keys(data).length+" directory tables.");
       setBackupProgress("Export complete");
       onNotice("Full directory backup exported successfully.");
