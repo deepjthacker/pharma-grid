@@ -690,16 +690,6 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     }catch(e){setError(e instanceof Error?e.message:"Product could not be saved. Check the fields and try again.");}
     finally{setSaving(false);}
   };
-  const addIngredientMaster=async()=>{
-    const name=newIngredientName.trim();if(!name){setError("Enter an active ingredient name first.");return;}
-    const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
-    const existing=ingredientOptions.find((x:any)=>x.normalized_name===normalized);
-    if(existing){setSelectedIngredientId(existing.id);setError("This ingredient already exists in the master list. It has been selected.");return;}
-    setAddingDirectory("brand");setError("");
-    try{const created=await createAdminIngredient(session,name);if(!created?.id)throw new Error("Ingredient was not returned after saving.");setIngredientOptions(old=>[...old,created].sort((a:any,b:any)=>a.name.localeCompare(b.name)));setSelectedIngredientId(created.id);setNewIngredientName("");onNotice("Ingredient added to the master as pending review. Verify its identity before using it for substitute matching.");}
-    catch(e){setError(e instanceof Error?e.message:"Could not add ingredient.");}
-    finally{setAddingDirectory(null);}
-  };
   const addCustomIngredientAndStrength=async()=>{
     const name=newIngredientName.trim();
     const strength=newStrengthName.trim();
