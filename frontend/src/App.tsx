@@ -586,6 +586,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const [ingredientsLoaded,setIngredientsLoaded]=useState(true);
   const [selectedIngredientId,setSelectedIngredientId]=useState("");
   const [newIngredientName,setNewIngredientName]=useState("");
+  const [newStrengthName,setNewStrengthName]=useState("");
   const [componentStrength,setComponentStrength]=useState("");
   const [newSubsidiaryName,setNewSubsidiaryName]=useState("");
   const [newDivisionName,setNewDivisionName]=useState("");
@@ -699,6 +700,32 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     catch(e){setError(e instanceof Error?e.message:"Could not add ingredient.");}
     finally{setAddingDirectory(null);}
   };
+  const addCustomIngredientAndStrength=async()=>{
+    const name=newIngredientName.trim();
+    const strength=newStrengthName.trim();
+    if(!name){setError("Enter the active ingredient name.");return;}
+    if(!strength||!/^(?:\d+(?:\.\d+)?\s*[a-zA-Zµμ%]+)(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ]+)?$/i.test(strength)){setError("Enter a complete strength with units, e.g. 500 mg, 125 mg/5ml or 50 mg/ml.");return;}
+    setAddingDirectory("brand");setError("");
+    try{
+      const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+      let ingredient=ingredientOptions.find((x:any)=>x.normalized_name===normalized);
+      if(!ingredient){
+        ingredient=await createAdminIngredient(session,name);
+        if(!ingredient?.id)throw new Error("The ingredient could not be saved.");
+        setIngredientOptions(old=>[...old,ingredient].sort((a:any,b:any)=>a.name.localeCompare(b.name)));
+      }
+      const normalizedStrength=strength.toLowerCase().replace(/\s+/g," ").trim();
+      await createAdminIngredientStrengths(session,[{ingredient_id:ingredient.id,strength_text:strength,normalized_strength:normalizedStrength}]);
+      const refreshed=await fetchIngredientStrengths(session);
+      setIngredientStrengthOptions(refreshed||[]);
+      setSelectedIngredientId(ingredient.id);
+      setComponentStrength(strength);
+      setNewIngredientName("");
+      setNewStrengthName("");
+      onNotice("Ingredient and strength saved to the master as pending review. They can be used after Admin verification.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not save the ingredient and strength.");}
+    finally{setAddingDirectory(null);}
+  };
   const applyIngredientMasterSelection=(id:string)=>{
     setSelectedIngredientId(id);
     const available=ingredientStrengthOptions.filter((s:any)=>s.ingredient_id===id);
@@ -773,7 +800,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
               <label>Strength<select value={componentStrength} onChange={e=>setComponentStrength(e.target.value)} disabled={!selectedIngredientId}><option value="">{selectedIngredientId?"Select available strength":"Select ingredient first"}</option>{ingredientStrengthOptions.filter((s:any)=>s.ingredient_id===selectedIngredientId).map((s:any)=><option key={s.id} value={s.strength_text}>{s.strength_text}</option>)}</select>{selectedIngredientId&&ingredientStrengthOptions.filter((s:any)=>s.ingredient_id===selectedIngredientId).length===0&&<small className="product-form-help">No strengths are registered for this ingredient yet. Add one in Ingredient & Strength Master.</small>}</label>
               <button type="button" className="outline-button" onClick={addIngredientComponent}>+ Add to composition</button>
             </div>
-            <div className="ingredient-master-add"><input value={newIngredientName} onChange={e=>setNewIngredientName(e.target.value)} placeholder="e.g. Paracetamol 500 mg / Ethosuximide 50 mg/ml"/><button type="button" className="outline-button" disabled={addingDirectory!==null} onClick={addIngredientMaster}>{addingDirectory==="brand"?"Adding…":"+ Add ingredient to master"}</button></div>
+            <div className="ingredient-master-add"><input value={newIngredientName} onChange={e=>setNewIngredientName(e.target.value)} placeholder="New active ingredient name (e.g. Paracetamol)"/><input value={newStrengthName} onChange={e=>setNewStrengthName(e.target.value)} placeholder="Strength (e.g. 500 mg or 125 mg/5ml)"/><button type="button" className="outline-button" disabled={addingDirectory!==null} onClick={addCustomIngredientAndStrength}>{addingDirectory==="brand"?"Saving…":"+ Add new ingredient & strength"}</button></div><p className="product-form-help">If the ingredient already exists, Pharma Grid reuses it and adds only the new strength. New entries are saved as pending review until Admin verifies them.</p>
             {ingredientRows.length===0?<div className="product-form-help">No structured ingredients added yet. This product will not qualify for exact composition substitute matching until all active ingredients and strengths are entered and reviewed.</div>:<div className="ingredient-component-list">{ingredientRows.map((r:any,i:number)=><div className="ingredient-component-row" key={r.id||r.ingredient_id}><div className="ingredient-component-name"><b>{r.ingredient_name}</b><small>Master: {r.ingredient_status}</small></div><label>Strength<input value={r.strength_text} onChange={e=>updateIngredientRow(i,"strength_text",e.target.value)} placeholder="e.g. 500 mg or 125 mg/5ml"/></label><label>Master status<select value={r.ingredient_status} onChange={e=>updateIngredientRow(i,"ingredient_status",e.target.value)}><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><label>Component status<select value={r.verification_status} onChange={e=>updateIngredientRow(i,"verification_status",e.target.value)}><option value="unverified">Unverified</option><option value="pending_review">Pending review</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label><button type="button" className="remove-pack-button" onClick={()=>setIngredientRows(old=>old.filter((_:any,j:number)=>j!==i))} aria-label="Remove ingredient"><Trash2 size={14}/></button></div>)}</div>}
             <p className="product-form-help">A component can participate in substitute matching only when its ingredient master record and product component are both verified, with a complete strength. The product itself must also be verified and published.</p>
           </div>
