@@ -349,7 +349,11 @@ export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgre
 export type DirectoryEntityTable="companies"|"subsidiary_companies"|"divisions"|"brands";
 export async function fetchAdminDirectoryEntities(session:AuthSession,table:DirectoryEntityTable,query=""){
   const params=["select=*","limit=1000","order=name.asc"];
-  if(query.trim())params.push("name=ilike.*"+encodeURIComponent(query.trim())+"*");
+  if(query.trim()){
+    const term=encodeURIComponent(query.trim().replace(/[(),]/g," "));
+    if(table==="companies")params.push("or=(name.ilike.*"+term+"*,official_website_url.ilike.*"+term+"*,headquarters_city.ilike.*"+term+"*,headquarters_country.ilike.*"+term+"*)");
+    else params.push("name=ilike.*"+term+"*");
+  }
   return apiRequest(table+"?"+params.join("&"),session);
 }
 export async function saveAdminDirectoryEntity(session:AuthSession,table:DirectoryEntityTable,id:string|null,payload:Record<string,unknown>){
