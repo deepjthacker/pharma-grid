@@ -524,3 +524,8 @@ body{zoom:1.08}
 .directory-company-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .directory-company-official-fields label{display:grid;gap:6px}
 @media(max-width:680px){.directory-company-field-row{grid-template-columns:1fr}}
+
+
+/* Distributor invitation and activation */
+.distributor-directory-table .directory-entity-actions{display:flex;gap:6px;flex-wrap:wrap}
+.distributor-directory-table .directory-entity-actions .outline-button{font-size:9px;padding:7px 9px}
