@@ -360,3 +360,13 @@ export async function saveAdminDirectoryEntity(session:AuthSession,table:Directo
   if(id)return apiRequest(table+"?id=eq."+encodeURIComponent(id),session,"PATCH",payload);
   return apiRequest(table,session,"POST",payload);
 }
+
+export async function fetchAdminCoverageData(session:AuthSession){
+  return apiRequest("distributorship_claims?select=*,distributor_accounts(legal_business_name,account_status),companies(name),divisions(name),brands(name),products(name),location_cities(name)&order=submitted_at.desc&limit=5000",session);
+}
+export async function createAdminCoverageRecord(session:AuthSession,payload:Record<string,unknown>){
+  return apiRequest("distributorship_claims",session,"POST",{...payload,submitted_by:session.user.id,status:payload.status||"pending"},"return=representation");
+}
+export async function updateAdminCoverageRecord(session:AuthSession,id:string,payload:Record<string,unknown>){
+  return apiRequest("distributorship_claims?id=eq."+encodeURIComponent(id),session,"PATCH",payload,"return=representation");
+}
