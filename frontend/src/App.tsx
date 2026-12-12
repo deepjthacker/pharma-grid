@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "applications" | "changes" | "matches" | "directory" | "products" | "composition" | "imports" | "territories" | "analytics";
+type AdminPage = "home" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "products" | "composition" | "imports" | "territories" | "analytics";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean };
 
@@ -179,6 +179,7 @@ const findDirectoryMatches = (query:string) => PREVIEW_PRODUCTS
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
   { id: "applications", label: "Distributor registrations", icon: Users, count: "Needs review" },
+  { id: "all-distributors", label: "All distributors", icon: Building2 },
   { id: "changes", label: "Distributorship reviews", icon: ClipboardList, count: "Review first" },
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
@@ -242,7 +243,7 @@ function App() {
     getAdminRole(session).then(setAdminRole).catch(() => setAdminRole(false));
   }, [session]);
   useEffect(() => {
-    if (["applications", "changes", "territories"].includes(page)) setDistributorMenuOpen(true);
+    if (["applications", "all-distributors", "changes", "territories"].includes(page)) setDistributorMenuOpen(true);
     if (["matches", "products", "composition", "imports"].includes(page)) setProductMenuOpen(true);
   }, [page]);
 
@@ -274,11 +275,11 @@ function App() {
                   <Icon size={17} /><span>{item.label}</span>
                 </button>;
               })}
-              <button className={["applications","changes","territories"].includes(page) ? "active product-nav-parent" : "product-nav-parent"} aria-expanded={distributorMenuOpen} onClick={() => setDistributorMenuOpen(open => !open)}>
+              <button className={["applications","all-distributors","changes","territories"].includes(page) ? "active product-nav-parent" : "product-nav-parent"} aria-expanded={distributorMenuOpen} onClick={() => setDistributorMenuOpen(open => !open)}>
                 <Users size={17}/><span>Distributors</span>{distributorMenuOpen ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
               </button>
               {distributorMenuOpen && <div className="product-subnav">
-                {adminNav.filter(item => ["applications","changes","territories"].includes(item.id)).map(item => {
+                {adminNav.filter(item => ["applications","all-distributors","changes","territories"].includes(item.id)).map(item => {
                   const Icon = item.icon;
                   return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setDistributorMenuOpen(true); setMobileOpen(false); }}>
                     <Icon size={15}/><span>{item.label}</span>
@@ -316,6 +317,7 @@ function App() {
             <section className="content">
               {page === "home" && <AdminHome session={session!} onNavigate={setPage}/>}
               {page === "applications" && <ReviewPage kind="applications" session={session!} onNotice={showNotice}/>}
+              {page === "all-distributors" && <AllDistributorsPage session={session!} onNotice={showNotice}/>}
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage onNotice={showNotice}/>}
@@ -1278,6 +1280,87 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
     <div className="how-card"><b>Import safety rules</b><p>Exact repeats are excluded by default. Similar product names are reviewed separately. Different strengths, dosage forms and release types are not merged automatically. Every imported record remains private and unverified until an administrator completes product management.</p></div>
   </div>;
 }
+function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
+  type City={id:string;name:string;district_id:string;district_name:string;state_id:string;state_name:string};
+  const [rows,setRows]=useState<any[]>([]);
+  const [cities,setCities]=useState<City[]>([]);
+  const [query,setQuery]=useState("");
+  const [statusFilter,setStatusFilter]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  const [showForm,setShowForm]=useState(false);
+  const [deletingId,setDeletingId]=useState("");
+  const blank=()=>({business:"",contact:"",email:"",mobile:"",whatsapp:"",gstin:"",drugLicence:"",address:"",pincode:"",cityId:"",status:"approved"});
+  const [form,setForm]=useState(blank);
+  const field=(key:keyof ReturnType<typeof blank>,value:string)=>setForm(old=>({...old,[key]:value}));
+  const load=async()=>{
+    setLoading(true);setError("");
+    try{const [accounts,profiles,locations]=await Promise.all([fetchAdminDistributors(session),fetchAdminDistributorLocations(session),fetchAdminDistributorLocations(session)]);
+      setRows(accounts||[]);setCities(locations||[]);
+    }catch(e){setError(e instanceof Error?e.message:"Could not load distributor records.");}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{load();},[session]);
+  const filtered=rows.filter(row=>{
+    const text=[row.legal_business_name,row.contact_person,row.login_email,row.contact_mobile,row.business_city_name,row.business_district_name,row.business_state_name,row.gstin,row.drug_license_number].filter(Boolean).join(" ").toLowerCase();
+    return text.includes(query.toLowerCase())&&(!statusFilter||row.account_status===statusFilter);
+  });
+  const save=async()=>{
+    const city=cities.find(item=>item.id===form.cityId);
+    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\\D/g,"").length<10||!form.address.trim()||!/^[0-9]{6}$/.test(form.pincode)||!city){
+      setError("Complete business name, contact person, email, 10-digit mobile, address, 6-digit PIN and verified city.");
+      return;
+    }
+    setSaving(true);setError("");
+    try{
+      await createAdminDistributor(session,{
+        legal_business_name:form.business.trim(),contact_person:form.contact.trim(),login_email:form.email.trim().toLowerCase(),
+        contact_mobile:form.mobile.trim(),gstin:form.gstin.trim()||null,drug_license_number:form.drugLicence.trim()||null,
+        business_address:form.address.trim(),business_pincode:form.pincode,city_id:city.id,district_id:city.district_id,state_id:city.state_id,
+        business_city_name:city.name,business_district_name:city.district_name,business_state_name:city.state_name,
+        account_status:form.status,created_by:session.user.id
+      },{
+        display_name:form.business.trim(),public_phone:form.mobile.trim(),public_whatsapp:form.whatsapp.trim()||form.mobile.trim(),
+        public_email:form.email.trim().toLowerCase(),public_address:form.address.trim(),
+        city_name:city.name,district_name:city.district_name,state_name:city.state_name
+      });
+      setForm(blank());setShowForm(false);await load();
+      onNotice("Distributor profile created. Login access has not been issued; the login invitation process is separate.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not create the distributor profile.");}
+    finally{setSaving(false);}
+  };
+  const remove=async(row:any)=>{
+    const ok=window.confirm("Permanently delete "+row.legal_business_name+"? Its distributor profile, membership links, applications and distributorship claims will be deleted. Audit and import history will be retained without the distributor link. This does not delete any separate Supabase login user.");
+    if(!ok)return;
+    setDeletingId(row.id);setError("");
+    try{await deleteAdminDistributor(session,row.id);await load();onNotice("Distributor record deleted. Historical audit and import records were retained.");}
+    catch(e){setError(e instanceof Error?e.message:"Could not delete this distributor.");}
+    finally{setDeletingId("");}
+  };
+  return <><div className="page-intro"><p className="eyebrow">DISTRIBUTOR DIRECTORY</p><h2>All distributors</h2><p className="muted">Create and manage distributor business profiles. Registration approval and distributorship claim approval remain separate review processes.</p></div>
+    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search business, contact, mobile, email or city…"/></div><button className="primary-button" onClick={()=>{setForm(blank());setError("");setShowForm(v=>!v);}}><Plus size={16}/>{showForm?"Close form":"Add distributor"}</button></div>
+    {showForm&&<div className="product-editor-card"><div className="section-heading"><div><h3>Create distributor profile</h3><p>Use a verified city from the location master. This creates the business profile only, not a login account.</p></div></div>
+      <div className="product-editor-grid">
+        <label>Business / legal name *<input value={form.business} onChange={e=>field("business",e.target.value)} placeholder="Distributor business name"/></label>
+        <label>Contact person *<input value={form.contact} onChange={e=>field("contact",e.target.value)} placeholder="Full name"/></label>
+        <label>Login email *<input type="email" value={form.email} onChange={e=>field("email",e.target.value)} placeholder="name@business.com"/></label>
+        <label>Mobile number *<input value={form.mobile} onChange={e=>field("mobile",e.target.value)} placeholder="10-digit mobile"/></label>
+        <label>WhatsApp number<input value={form.whatsapp} onChange={e=>field("whatsapp",e.target.value)} placeholder="If different from mobile"/></label>
+        <label>GST number<input value={form.gstin} onChange={e=>field("gstin",e.target.value.toUpperCase())} placeholder="GSTIN (optional)"/></label>
+        <label>Drug licence number<input value={form.drugLicence} onChange={e=>field("drugLicence",e.target.value)} placeholder="Drug licence (optional)"/></label>
+        <label>PIN code *<input value={form.pincode} maxLength={6} onChange={e=>field("pincode",e.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="6-digit PIN"/></label>
+        <label>City / town *<select value={form.cityId} onChange={e=>field("cityId",e.target.value)}><option value="">Select verified city</option>{cities.map(city=><option key={city.id} value={city.id}>{city.name} — {city.district_name}, {city.state_name}</option>)}</select></label>
+        <label className="full-width">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>
+        <label>Account status<select value={form.status} onChange={e=>field("status",e.target.value)}><option value="approved">Approved</option><option value="pending">Pending review</option></select></label>
+      </div><div className="portal-actions"><button className="outline-button" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-button" disabled={saving} onClick={save}>{saving?"Saving…":"Create distributor"}</button></div>
+    </div>}
+    <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></label><button className="outline-button" onClick={load}><RefreshCw size={14}/> Refresh</button><span className="muted">{filtered.length} distributor records</span></div>
+    {error&&<div className="error-banner">{error}</div>}
+    {loading?<div className="loading-panel">Loading distributor records…</div>:filtered.length===0?<div className="empty-state"><Users/><h3>No distributors found</h3><p>Try a different search or create a new distributor profile.</p></div>:<div className="csv-table-wrap"><table className="admin-data-table"><thead><tr><th>Business</th><th>Contact</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td><b>{row.legal_business_name}</b><small>{row.login_email}</small><small>{row.gstin||"GST not added"} · {row.drug_license_number||"Licence not added"}</small></td><td>{row.contact_person}<small>{row.contact_mobile}</small><small>WhatsApp: {row.public_whatsapp||row.contact_mobile}</small></td><td>{row.business_city_name||"—"}<small>{[row.business_district_name,row.business_state_name,row.business_pincode].filter(Boolean).join(", ")}</small></td><td><span className={"status-pill "+row.account_status}>{row.account_status}</span></td><td><button className="danger-button" disabled={deletingId===row.id} onClick={()=>remove(row)}><Trash2 size={14}/>{deletingId===row.id?"Deleting…":"Delete"}</button></td></tr>)}</tbody></table></div>}
+  </>;
+}
+
 function TerritoryPage(){return <><div className="page-intro"><p className="eyebrow">SERVICE AREA MANAGEMENT</p><h2>Manage city-wise coverage</h2><p className="muted">Choose the cities where each distributor serves retailers. We can expand this to districts and states later.</p></div><div className="territory-layout"><div className="territory-card"><MapPin/><h3>Start with cities</h3><p>Each approved distributor can be linked to one or more cities. Different distributors can handle the same company in different cities.</p></div><div className="territory-card"><Building2/><h3>Keep location separate</h3><p>A company's registered address is not the same as a distributor's service territory. Pharma Grid will keep these separate.</p></div></div></>}
 function AnalyticsPage(){return <><div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE</p><h2>Understand what retailers need</h2><p className="muted">These insights will use real search and directory activity after launch.</p></div><div className="metric-grid"><Metric title="Total searches" value="—" note="Will use real search events" icon={<Search/>}/><Metric title="No-result searches" value="—" note="Find missing directory data" icon={<Activity/>}/><Metric title="City coverage" value="—" note="Measure service availability" icon={<MapPin/>}/><Metric title="Data freshness" value="—" note="Track last confirmation" icon={<ShieldCheck/>}/></div><div className="how-card"><b>No invented analytics</b><p>We will display actual searches, common missing results, city-wise demand and distributor data freshness—not sample numbers presented as real performance.</p></div></>}
 
