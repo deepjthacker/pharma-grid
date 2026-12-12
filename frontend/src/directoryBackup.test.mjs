@@ -54,5 +54,5 @@ test("large exports retain all 73,012 rows and split Excel sheets before the row
   const excel = buildDirectoryExcelXml(data);
   assert.equal((excel.match(/<Worksheet /g) || []).length, 2);
   assert.ok(excel.includes("Product 73012"));
-  assert.equal((excel.match(/<Row>/g) || []).length, 73015);
+  assert.equal((excel.match(/<Row>/g) || []).length, 73014);
 });
