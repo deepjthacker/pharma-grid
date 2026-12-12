@@ -304,7 +304,7 @@ export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgre
   for(const table of ADMIN_DIRECTORY_BACKUP_TABLES){
     const all:any[]=[];let offset=0;const pageSize=1000;
     while(true){
-      const page=await apiRequest(table+"?select=*&order="+(table==="products"?"created_at.asc":"id.asc")+"&limit="+pageSize+"&offset="+offset,session);
+      const page=await apiRequest(table+"?select=*&limit="+pageSize+"&offset="+offset,session);
       if(!Array.isArray(page))throw new Error("Backup stopped: "+table+" did not return a valid record list.");
       all.push(...page);onProgress?.(table,all.length);
       if(page.length<pageSize)break;
@@ -313,4 +313,16 @@ export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgre
     backup[table]=all;
   }
   return backup;
+}
+
+
+export type DirectoryEntityTable="companies"|"subsidiary_companies"|"divisions"|"brands";
+export async function fetchAdminDirectoryEntities(session:AuthSession,table:DirectoryEntityTable,query=""){
+  const filter=query.trim()?"&name=ilike.*"+encodeURIComponent(query.trim())+"*":"";
+  const order=table==="companies"||table==="subsidiary_companies"||table==="divisions"||table==="brands"?"&order=name.asc":"";
+  return apiRequest(table+"?select=*&"+filter.slice(1)+order+"&limit=500",session);
+}
+export async function saveAdminDirectoryEntity(session:AuthSession,table:DirectoryEntityTable,id:string|null,payload:Record<string,unknown>){
+  if(id)return apiRequest(table+"?id=eq."+encodeURIComponent(id),session,"PATCH",payload);
+  return apiRequest(table,session,"POST",payload);
 }
