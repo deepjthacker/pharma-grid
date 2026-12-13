@@ -122,6 +122,19 @@ export async function getAdminRole(session:AuthSession):Promise<boolean>{
 export async function submitDistributorRegistration(session:AuthSession,account:Record<string,unknown>,publicProfile:Record<string,unknown>,claims:Array<Record<string,unknown>>){
   return apiRequest("rpc/submit_distributor_registration",session,"POST",{p_account:account,p_public_profile:publicProfile,p_claims:claims});
 }
+
+export async function notifyPharmaGridEmail(session:AuthSession,payload:{event:"registration_received"|"account_review"|"claim_review";account_id?:string;claim_id?:string;decision?:"approved"|"rejected"|"correction_requested"|"suspended";note?:string}){
+  const activeSession=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
+  if(!activeSession)throw new Error("Your session has expired. Sign in again.");
+  const response=await fetch(`https://kbpxncgwevpyynyfqaxo.supabase.co/functions/v1/send-pharma-notification`,{
+    method:"POST",
+    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},
+    body:JSON.stringify(payload)
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"The notification email could not be sent.");
+  return data;
+}
 export type AdminDistributorLocation={id:string;name:string;district_id:string;district_name:string;state_id:string;state_name:string};
 export async function fetchAdminDistributorLocations(session:AuthSession):Promise<AdminDistributorLocation[]>{
   const [cities,districts,states]=await Promise.all([
