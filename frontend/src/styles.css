@@ -774,3 +774,13 @@ body{zoom:1.08}
 .d360-json{max-width:100%;overflow:auto;padding:9px;background:#f3f6f8;border-radius:7px;color:#405565;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:900px){.d360-header{flex-direction:column}.d360-header-actions{justify-content:flex-start}.d360-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.d360-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.d360-panel{padding:12px;margin-inline:-6px}.d360-header h2{font-size:20px}.d360-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.d360-grid{grid-template-columns:1fr}.d360-header-actions button{flex:1 1 auto}.d360-list-row{gap:7px}}
+
+
+.d360-upload-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.d360-upload-grid label{display:grid;gap:6px;color:#516b7d;font-size:11px;font-weight:700}
+.d360-upload-grid input,.d360-upload-grid select,.d360-upload-grid textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid #d5e1e7;border-radius:8px;background:#fff;color:#29495d;font:inherit;font-size:12px}
+.d360-upload-grid .d360-file-label input{padding:7px}
+.d360-upload-grid .d360-review-note{grid-column:1/-1}
+.d360-doc-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:5px}
+.d360-doc-actions button{display:inline-flex;align-items:center;gap:5px}
+@media(max-width:560px){.d360-upload-grid{grid-template-columns:1fr}.d360-upload-grid .d360-review-note{grid-column:auto}}
