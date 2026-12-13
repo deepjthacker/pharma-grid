@@ -136,15 +136,79 @@ export async function fetchMyDistributorWorkspace(session:AuthSession){
   const accountIds=[...new Set<string>([...membershipIds,...ownedIds].filter((id:string)=>Boolean(id)))];
   if(!accountIds.length)return {memberships:memberships||[],account:null,application:null,claims:[],profile:null};
   const inFilter="("+accountIds.map((id:string)=>encodeURIComponent(id)).join(",")+")";
-  const [accounts,applications,claims,profiles]=await Promise.all([
+  const [accounts,applications,claims,profiles,serviceAreas,analyticsEvents]=await Promise.all([
     apiRequest("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status,review_note,submitted_at,reviewed_at&id=in."+inFilter+"&order=created_at.desc",session),
     apiRequest("distributor_applications?select=id,account_id,status,review_note,submitted_at,reviewed_at&account_id=in."+inFilter+"&order=submitted_at.desc",session),
     apiRequest("distributorship_claims?select=id,account_id,scope,requested_name,requested_parent_name,status,review_note,submitted_at,reviewed_at&account_id=in."+inFilter+"&order=submitted_at.desc",session),
-    apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name&account_id=in."+inFilter,session)
+    apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name,website_url,logo_url,business_description,public_listing_enabled&account_id=in."+inFilter,session),
+    apiRequest("distributor_service_areas?select=id,pincode,district_id,state_id,verification_status,created_at&account_id=in."+inFilter+"&order=pincode.asc",session),
+    apiRequest("distributor_analytics_events?select=event_type,created_at,product_id&account_id=in."+inFilter+"&created_at=gte."+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+"&order=created_at.desc&limit=2000",session)
   ]);
   const account=(accounts||[])[0]||null;
   const accountId=account?.id;
-  return {memberships:memberships||[],account,application:(applications||[]).find((x:any)=>x.account_id===accountId)||null,claims:(claims||[]).filter((x:any)=>x.account_id===accountId),profile:(profiles||[]).find((x:any)=>x.account_id===accountId)||null};
+  return {memberships:memberships||[],account,application:(applications||[]).find((x:any)=>x.account_id===accountId)||null,claims:(claims||[]).filter((x:any)=>x.account_id===accountId),profile:(profiles||[]).find((x:any)=>x.account_id===accountId)||null,serviceAreas:(serviceAreas||[]).filter((x:any)=>x.account_id===accountId),analyticsEvents:analyticsEvents||[]};
+}
+
+
+export async function saveMyDistributorProfile(session:AuthSession,accountId:string,accountPatch:Record<string,unknown>,profilePatch:Record<string,unknown>){
+  if(Object.keys(accountPatch).length)await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(accountId),session,"PATCH",{...accountPatch,updated_at:new Date().toISOString()});
+  if(Object.keys(profilePatch).length)await apiRequest("distributor_public_profiles?account_id=eq."+encodeURIComponent(accountId),session,"PATCH",{...profilePatch,updated_at:new Date().toISOString()});
+  return fetchMyDistributorWorkspace(session);
+}
+export async function uploadDistributorLogo(session:AuthSession,accountId:string,file:File){
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Upload a PNG, JPG or WebP image.");
+  if(file.size>2*1024*1024)throw new Error("Logo must be 2 MB or smaller.");
+  const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+  const path=accountId+"/logo-"+Date.now()+"."+ext;
+  const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/storage/v1/object/distributor-logos/"+path,{
+    method:"POST",
+    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,x-upsert:"true"},
+    body:file
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.message||data.error||"Logo upload failed. Please try again.");
+  const url="https://kbpxncgwevpyynyfqaxo.supabase.co/storage/v1/object/public/distributor-logos/"+path;
+  await apiRequest("distributor_public_profiles?account_id=eq."+encodeURIComponent(accountId),session,"PATCH",{logo_url:url,updated_at:new Date().toISOString()});
+  return url;
+}
+export async function searchDistributorDirectory(session:AuthSession,scope:"company"|"division"|"brand"|"product",term:string){
+  const pattern="*"+encodeURIComponent(term.trim())+"*";
+  const fields:Record<string,string>={
+    company:"id,name,verification_status,is_published",
+    division:"id,name,company_id,subsidiary_company_id,verification_status,is_published,companies(name)",
+    brand:"id,name,company_id,division_id,subsidiary_company_id,verification_status,is_published,companies(name),divisions(name)",
+    product:"id,name,company_id,division_id,brand_id,subsidiary_company_id,verification_status,is_published,composition,strength_text,dosage_form,companies(name),divisions(name),brands(name)"
+  };
+  const table=scope==="company"?"companies":scope==="division"?"divisions":scope==="brand"?"brands":"products";
+  return apiRequest(table+"?select="+fields[scope]+"&name=ilike."+pattern+"&order=name.asc&limit=30",session);
+}
+export async function submitMyDistributorClaim(session:AuthSession,accountId:string,scope:"company"|"division"|"brand"|"product",name:string,parentName:string,linked:Record<string,string|null>={}){
+  return apiRequest("distributorship_claims",session,"POST",{
+    account_id:accountId,scope,requested_name:name.trim(),requested_parent_name:parentName.trim()||null,
+    company_id:linked.company_id||null,division_id:linked.division_id||null,brand_id:linked.brand_id||null,product_id:linked.product_id||null,
+    submitted_by:session.user.id,status:"pending"
+  });
+}
+export async function withdrawMyDistributorClaim(session:AuthSession,claimId:string){
+  return apiRequest("distributorship_claims?id=eq."+encodeURIComponent(claimId),session,"PATCH",{status:"withdrawn"});
+}
+export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
+  const pin=pincode.trim();
+  if(!/^\\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
+  const rows=await apiRequest("location_pincodes?select=pincode,district_id,state_id& pincode=eq."+encodeURIComponent(pin),session).catch(()=>[]);
+  if(!Array.isArray(rows)||!rows.length)throw new Error("This PIN code is not in the verified Pharma Grid location directory yet.");
+  const location=rows[0];
+  return apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:pin,district_id:location.district_id,state_id:location.state_id,verification_status:"pending"});
+}
+export async function removeMyDistributorServiceArea(session:AuthSession,id:string){
+  return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"DELETE");
+}
+export async function trackDistributorEvent(accountId:string,eventType:"profile_view"|"search_impression"|"product_click"|"call_click"|"whatsapp_click"|"copy_click"|"contact_reveal",productId?:string){
+  const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/rest/v1/distributor_analytics_events",{
+    method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},
+    body:JSON.stringify({account_id:accountId,event_type:eventType,...(productId?{product_id:productId}:{})})
+  });
+  if(!response.ok)throw new Error("Analytics event could not be recorded.");
 }
 
 export async function notifyPharmaGridEmail(session:AuthSession,payload:{event:"registration_received"|"account_review"|"claim_review";account_id?:string;claim_id?:string;decision?:"approved"|"rejected"|"correction_requested"|"suspended";note?:string}){
