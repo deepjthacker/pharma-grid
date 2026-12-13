@@ -293,7 +293,7 @@ export async function fetchPublicProductDistributors(productIds:string[]){
   const data=await response.json().catch(()=>[]);
   if(!response.ok)throw new Error(data?.message||"Could not load distributors for these products.");
   const sponsored=await fetchSponsoredAccountIds();
-  return Array.isArray(data)?data.map((row:any)=>({...row,is_sponsored:sponsored.has(String(row.account_id))})):[];
+  return Array.isArray(data)?data.map((row:any)=>({...row,is_sponsored:sponsored.has(String(row.account_id))})).sort((a:any,b:any)=>Number(Boolean(b.is_sponsored))-Number(Boolean(a.is_sponsored))):[];
 }
 export async function trackDistributorEvent(accountId:string,eventType:"profile_view"|"search_impression"|"product_click"|"call_click"|"whatsapp_click"|"copy_click"|"contact_reveal",productId?:string){
   const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/rest/v1/distributor_analytics_events",{
@@ -737,5 +737,5 @@ export async function searchPublicDirectory(searchType:string,query:string){
   const settled=await Promise.allSettled(tasks);
   const combined=settled.flatMap((result)=>result.status==="fulfilled"?result.value:[]);
   const sponsored=await fetchSponsoredAccountIds();
-  return combined.map((row:any)=>row.record_type==="distributor"&&sponsored.has(String(row.account_id))?{...row,is_sponsored:true}:row);
+  return combined.map((row:any)=>row.record_type==="distributor"&&sponsored.has(String(row.account_id))?{...row,is_sponsored:true}:row).sort((a:any,b:any)=>Number(Boolean(b.record_type==="distributor"&&b.is_sponsored))-Number(Boolean(a.record_type==="distributor"&&a.is_sponsored)));
 }
