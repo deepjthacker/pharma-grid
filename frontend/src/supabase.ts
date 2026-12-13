@@ -162,7 +162,7 @@ export async function uploadDistributorLogo(session:AuthSession,accountId:string
   const path=accountId+"/logo-"+Date.now()+"."+ext;
   const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/storage/v1/object/distributor-logos/"+path,{
     method:"POST",
-    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,x-upsert:"true"},
+    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,"x-upsert":"true"},
     body:file
   });
   const data=await response.json().catch(()=>({}));
@@ -195,7 +195,7 @@ export async function withdrawMyDistributorClaim(session:AuthSession,claimId:str
 export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
   const pin=pincode.trim();
   if(!/^\\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
-  const rows=await apiRequest("location_pincodes?select=pincode,district_id,state_id& pincode=eq."+encodeURIComponent(pin),session).catch(()=>[]);
+  const rows=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(pin),session).catch(()=>[]);
   if(!Array.isArray(rows)||!rows.length)throw new Error("This PIN code is not in the verified Pharma Grid location directory yet.");
   const location=rows[0];
   return apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:pin,district_id:location.district_id,state_id:location.state_id,verification_status:"pending"});
