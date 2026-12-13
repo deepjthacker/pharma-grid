@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://deepjthacker.github.io",
+  "Access-Control-Allow-Origin": req.headers.get("Origin") === "https://pharmagrid.online" || req.headers.get("Origin") === "https://www.pharmagrid.online" || req.headers.get("Origin") === "https://deepjthacker.github.io" ? (req.headers.get("Origin") || "https://pharmagrid.online") : "https://pharmagrid.online",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     return json(409, { error: "An invitation has already been issued for this distributor. Resend support will be available in Login & Access Management." });
   }
 
-  const redirectTo = "https://deepjthacker.github.io/pharma-grid/app/?workspace=distributor&invite=1";
+  const redirectTo = "https://pharmagrid.online/distributor/?invite=1";
   const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo,
     data: { account_id: account.id, distributor_business_name: account.legal_business_name },
@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
       account_id: account.id,
       user_id: invitedUser.id,
       member_role: "owner",
-      membership_status: "active",
+      membership_status: "invited",
     }, { onConflict: "account_id,user_id" });
 
   if (membershipError) {
