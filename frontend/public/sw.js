@@ -32,15 +32,19 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (url.pathname === "/app/" && response.ok) {
+          if (response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put(APP_SHELL, copy));
+            void caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, copy);
+              if (url.pathname === "/app/") cache.put(APP_SHELL, response.clone());
+            });
           }
           return response;
         })
         .catch(async () => {
-          const cached = await caches.match(APP_SHELL);
-          return cached || Response.error();
+          const cachedRoute = await caches.match(request);
+          const cachedShell = await caches.match(APP_SHELL);
+          return cachedRoute || cachedShell || Response.error();
         })
     );
     return;
