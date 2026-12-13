@@ -227,7 +227,7 @@ function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
 
 type PublicRoute={kind:"product"|"company"|"division"|"brand"|"distributor"|"composition"|"city";slug:string};
 function parsePublicRoute(path:string):PublicRoute|null{
-  const match=path.match(/^\\/(product|company|division|brand|distributor|composition|city)\\/([^/]+)\\/?$/i);
+  const match=path.match(/^\/(product|company|division|brand|distributor|composition|city)\\/([^/]+)\\/?$/i);
   return match?{kind:match[1].toLowerCase() as PublicRoute["kind"],slug:decodeURIComponent(match[2])}:null;
 }
 function publicSlug(value:string){return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
