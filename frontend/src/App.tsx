@@ -288,7 +288,7 @@ function App() {
       {workspace === "admin" ? (
         <>
           <aside className={mobileOpen ? "sidebar open" : "sidebar"}>
-            <a className="brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid" /><span>Pharma Grid<small>ADMIN WORKSPACE</small></span></a>
+            <a className="brand" href="/app/"><img src="../Pharma%20Grid.png" alt="Pharma Grid" /><span>Pharma Grid<small>ADMIN WORKSPACE</small></span></a>
             <div className="side-caption">YOUR WORKSPACE</div>
             <div className="workspace-switch">
               <button onClick={() => changeWorkspace("retailer")}>Retailer</button>
