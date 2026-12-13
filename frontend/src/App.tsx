@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveAdminLocationFromPin, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveAdminLocationFromPin, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, notifyPharmaGridEmail } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
@@ -550,8 +550,20 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
     if(!selected)return;
     if((decision==="rejected"||decision==="correction_requested")&&!note.trim()){onNotice("Add a review note before rejecting or requesting a correction.");return;}
     setBusy(true);setError("");
-    try { await reviewAdminItem(session,kind,isApps?selected.account_id:selected.id,decision,note.trim());onNotice(isApps?"Distributor account review saved.":"Distributorship claim review saved.");setNote("");await load(); }
-    catch(e){setError(e instanceof Error?e.message:"The review could not be saved.");}
+    try {
+      await reviewAdminItem(session,kind,isApps?selected.account_id:selected.id,decision,note.trim());
+      let emailNotice = "";
+      try {
+        await notifyPharmaGridEmail(session,isApps
+          ? {event:"account_review",account_id:selected.account_id,decision,note:note.trim()}
+          : {event:"claim_review",claim_id:selected.id,decision,note:note.trim()});
+        emailNotice = " Notification email accepted by Resend.";
+      } catch {
+        emailNotice = " Review was saved, but the notification email could not be sent.";
+      }
+      onNotice((isApps?"Distributor account review saved.":"Distributorship claim review saved.")+emailNotice);
+      setNote("");await load();
+    } catch(e){setError(e instanceof Error?e.message:"The review could not be saved.");}
     finally{setBusy(false);}
   };
   return <>
@@ -2090,7 +2102,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
       const city=cityQuery==="Other / not listed"?businessCityOther:cityQuery;
       setAuthBusy(true);
       try {
-        await submitDistributorRegistration(session,{
+        const registrationResult = await submitDistributorRegistration(session,{
           legal_business_name:form.businessName.trim(),gstin:form.gstin.trim(),drug_license_number:form.drugLicence.trim(),
           contact_person:form.contact.trim(),login_email:session.user.email||form.email,contact_mobile:form.mobile.trim(),
           business_address:form.address.trim(),business_pincode:businessPin,business_city_name:city,
@@ -2101,7 +2113,18 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
           public_email:publicEmail.trim(),public_address:form.address.trim()
         },claims.map(c=>({level:c.level.toLowerCase(),company:c.company,division:c.division,brand:c.brand,product:c.product})));
         setApplicationSubmitted(true);
-        onNotice("Registration saved successfully. Your distributor account is pending admin approval. Each distributorship claim is also pending separate review.");
+        const registrationRow = Array.isArray(registrationResult) ? registrationResult[0] : registrationResult;
+        const registrationAccountId = registrationRow?.account_id || registrationRow?.id;
+        if (registrationAccountId) {
+          try {
+            await notifyPharmaGridEmail(session,{event:"registration_received",account_id:registrationAccountId});
+            onNotice("Registration saved. Your confirmation email has been accepted for sending. Your account is pending admin approval; claims are reviewed separately.");
+          } catch (emailError) {
+            onNotice("Registration saved successfully, but the confirmation email could not be sent. The registration remains safely submitted for admin review.");
+          }
+        } else {
+          onNotice("Registration saved successfully. Your account is pending admin approval; claims are reviewed separately. The confirmation email could not be linked to the new account automatically.");
+        }
       } catch(e) {
         onNotice(e instanceof Error?e.message:"Registration could not be saved. Please review the fields and try again.");
       } finally { setAuthBusy(false); }
