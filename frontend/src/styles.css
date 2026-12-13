@@ -697,3 +697,10 @@ body{zoom:1.08}
   .product-distributor-row{align-items:flex-start;flex-direction:column}
   .product-distributor-actions{width:100%}
 }
+
+.dashboard-avatar img{width:100%;height:100%;object-fit:contain;border-radius:9px}
+.dashboard-catalogue-list{display:grid;gap:9px;margin-top:16px}
+.dashboard-catalogue-list article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #e3ebef;border-radius:10px}
+.dashboard-catalogue-list article>div{display:grid;gap:4px;min-width:0}
+.dashboard-catalogue-list b{font-size:13px;color:#25465c;overflow-wrap:anywhere}
+.dashboard-catalogue-list small{font-size:11px;color:#718696}
