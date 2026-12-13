@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - "frontend/**"
-      - "index.html"
+      - "index.html"\n      - "404.html"\n      - "network/**"
       - "manifest.webmanifest"
       - "distributor-portal.html"
       - "location-test.html"
@@ -44,7 +44,10 @@ jobs:
       - name: Assemble website and React preview
         run: |
           mkdir -p _site/app
-          cp index.html _site/index.html\n          cp 404.html _site/404.html\n          mkdir -p _site/network\n          cp network/index.html _site/network/index.html
+          cp index.html _site/index.html
+          cp 404.html _site/404.html
+          mkdir -p _site/network
+          cp network/index.html _site/network/index.html
           cp distributor-portal.html _site/distributor-portal.html
           cp location-test.html _site/location-test.html
           cp .nojekyll _site/.nojekyll
