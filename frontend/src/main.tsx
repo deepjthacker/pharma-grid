@@ -14,7 +14,8 @@ if ("serviceWorker" in navigator) {
 const root=ReactDOM.createRoot(document.getElementById("root")!);
 const path=window.location.pathname.replace(/\/+$/,"");
 const workspace=new URLSearchParams(window.location.search).get("workspace");
-const portal=path.endsWith("/admin")||path.endsWith("/distributor")||workspace==="admin"||workspace==="distributor";
+const recovery=new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery";
+const portal=path.endsWith("/admin")||path.endsWith("/distributor")||workspace==="admin"||workspace==="distributor"||recovery;
 if(portal){
   void import("./App").then(({default:App})=>root.render(<React.StrictMode><App/></React.StrictMode>));
 }else{
