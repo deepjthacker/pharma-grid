@@ -1,0 +1,113 @@
+import { useEffect, useState } from "react";
+import { Search, CheckCircle2, MapPin, ShieldCheck } from "lucide-react";
+import { fetchPublicDirectoryRecord, fetchPublicProductSubstitutes, searchPublicDirectory } from "./supabase";
+
+type Workspace = "retailer" | "distributor" | "admin";
+type PublicRoute={kind:"product"|"company"|"division"|"brand"|"distributor"|"composition"|"city";slug:string};
+function parsePublicRoute(path:string):PublicRoute|null{
+  const match=path.match(/^\/(product|company|division|brand|distributor|composition|city)\/([^/]+)\/?$/i);
+  return match?{kind:match[1].toLowerCase() as PublicRoute["kind"],slug:decodeURIComponent(match[2])}:null;
+}
+function publicSlug(value:string){return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
+function PublicRecordPage({route}:{route:PublicRoute}){
+  const [record,setRecord]=useState<any|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    let active=true;setLoading(true);setError("");
+    fetchPublicDirectoryRecord(route.kind,route.slug).then((value:any)=>{if(active){setRecord(value);if(!value)setError("This directory record could not be found or is not publicly available.");}})
+      .catch((e:any)=>{if(active)setError(e instanceof Error?e.message:"This record is temporarily unavailable.");})
+      .finally(()=>{if(active)setLoading(false);});
+    return ()=>{active=false;};
+  },[route.kind,route.slug]);
+  const linked=record?.distributor_accounts||{};
+  const title=record?.name||record?.legal_business_name||linked?.legal_business_name||route.slug.replace(/-/g," ").replace(/\\b\\w/g,(c:string)=>c.toUpperCase());
+  useEffect(()=>{
+    document.title=title+" | Pharma Grid";
+    let meta=document.querySelector('meta[name="description"]') as HTMLMetaElement|null;
+    if(!meta){meta=document.createElement("meta");meta.name="description";document.head.appendChild(meta);}
+    meta.content="Directory profile for "+title+" on Pharma Grid.";
+    let canonical=document.querySelector('link[rel="canonical"]') as HTMLLinkElement|null;
+    if(!canonical){canonical=document.createElement("link");canonical.rel="canonical";document.head.appendChild(canonical);}
+    canonical.href=window.location.origin+"/"+route.kind+"/"+route.slug+"/";
+  },[title,route.kind,route.slug]);
+  const fields=route.kind==="distributor"?[
+    ["Location",[linked.business_city_name,linked.business_district_name,linked.business_state_name].filter(Boolean).join(", ")],
+    ["Business address",linked.business_address],
+    ["Public phone",record?.public_phone],
+    ["WhatsApp",record?.public_whatsapp],
+    ["Public email",record?.public_email],
+    ["Website",record?.website]
+  ]:route.kind==="company"?[
+    ["Headquarters",[record?.headquarters_city,record?.headquarters_country].filter(Boolean).join(", ")],
+    ["Website",record?.official_website_url],
+    ["Description",record?.description],
+    ["Verification",record?.verification_status]
+  ]:route.kind==="product"?[
+    ["Company",record?.company_name],
+    ["Division",record?.division_name],
+    ["Brand",record?.brand_name],
+    ["Strength",[record?.strength_value,record?.strength_unit].filter(Boolean).join(" ")||record?.strength_text],
+    ["Dosage form",record?.dosage_form],
+    ["Release type",record?.release_type],
+    ["Composition",Array.isArray(record?.structured_composition)?record.structured_composition.map((x:any)=>[x.ingredient_name,x.strength_value,x.strength_unit,x.salt_form].filter(Boolean).join(" ")).join(" + "):record?.composition],
+    ["Verification",record?.verification_status]
+  ]:[
+    ["Parent company",record?.company_name||record?.companies?.name],
+    ["Description",record?.description],
+    ["Location",record?.district_name||record?.state_name],
+    ["Verification",record?.verification_status]
+  ];
+  const relatedLinks=route.kind==="product"?[
+    record?.company_name?{kind:"company",name:record.company_name}:null,
+    record?.division_name?{kind:"division",name:record.division_name}:null,
+    record?.brand_name?{kind:"brand",name:record.brand_name}:null
+  ].filter(Boolean) as {kind:string;name:string}[]:[];
+  return <div className="public-shell"><header className="public-header"><a className="public-brand" href="/"><img src="/Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><nav className="public-links"><a href="/">Product search</a><a href="/distributor/">Distributor portal</a><a className="outline-button" href="/admin/">Admin</a></nav></header><main className="public-detail-wrap"><div className="public-breadcrumb"><a href="/">Home</a><span>/</span><span>{route.kind}</span><span>/</span><b>{title}</b></div>{loading?<div className="public-detail-card"><p>Loading directory record…</p></div>:error?<div className="public-detail-card"><p className="eyebrow">DIRECTORY RECORD</p><h1>{title}</h1><p>{error}</p><a className="primary-button" href="/">Back to search</a></div>:<><section className="public-detail-hero"><p className="eyebrow">PHARMA GRID DIRECTORY · {route.kind.toUpperCase()}</p><h1>{title}</h1><p>Directory information and verified relationships, where available.</p><span className={record?.verification_status==="verified"?"public-verified-label":"public-unverified-label"}>{record?.verification_status==="verified"?"Verified":"Verification status: "+(record?.verification_status||"Not stated")}</span></section><section className="public-detail-card"><h2>Overview</h2><div className="public-detail-grid">{fields.filter(([,value])=>value!==undefined&&value!==null&&value!=="").map(([label,value])=><div className="public-detail-field" key={String(label)}><small>{label}</small><p>{String(value)}</p></div>)}</div></section>{relatedLinks.length>0&&<section className="public-detail-card"><h2>Related directory records</h2><div className="public-related-links">{relatedLinks.map(link=><a key={link.kind} href={"/"+link.kind+"/"+publicSlug(link.name)+"/"}><small>{link.kind}</small><b>{link.name}</b><span>View profile →</span></a>)}</div></section>}</>}</main><footer className="public-footer">Pharma Grid · Pharmaceutical directory and distribution network</footer></div>;
+}
+
+function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{search:string;setSearch:(v:string)=>void;searchType:string;setSearchType:(v:string)=>void;onSwitch:(w:Workspace)=>void}) {
+  const [submitted,setSubmitted]=useState(false);
+  const [results,setResults]=useState<any[]>([]);
+  const [selectedProduct,setSelectedProduct]=useState<any|null>(null);
+  const [substitutes,setSubstitutes]=useState<any[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [substituteLoading,setSubstituteLoading]=useState(false);
+  const [searchError,setSearchError]=useState("");
+  const runSearch=async()=>{
+    if(!search.trim()){setSearchError("Enter a product name or active ingredient.");setResults([]);return;}
+    setLoading(true);setSearchError("");setSubmitted(true);setSelectedProduct(null);setSubstitutes([]);
+    try{const found=await searchPublicDirectory(searchType,search.trim());setResults(Array.isArray(found)?found:[]);}
+    catch(e){setSearchError(e instanceof Error?e.message:"Product search is temporarily unavailable.");setResults([]);}
+    finally{setLoading(false);}
+  };
+  const showSubstitutes=async(product:any)=>{
+    setSelectedProduct(product);setSubstitutes([]);setSubstituteLoading(true);
+    try{const found=await fetchPublicProductSubstitutes(product.id);setSubstitutes(Array.isArray(found)?found:[]);}
+    catch(e){setSearchError(e instanceof Error?e.message:"Could not load composition substitutes.");}
+    finally{setSubstituteLoading(false);}
+  };
+  return <div className="public-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={()=>onSwitch("distributor")}>Distributor portal</button><button className="outline-button" onClick={()=>onSwitch("admin")}>Admin</button></div></header><main className="public-content"><p className="eyebrow">PHARMACEUTICAL DISTRIBUTION DIRECTORY</p><h1>Find the right distributor.<br/><em>Without the guesswork.</em></h1><p className="public-lead">Search the published medicine catalogue by product name or active composition. Product verification status is shown clearly on every result.</p><div className="public-search"><div className="search-tabs">{["Everything","Company","Division","Brand","Product","Distributor"].map(t=><button className={searchType===t?"chosen":""} onClick={()=>setSearchType(t)} key={t}>{t}</button>)}</div><div className="search-entry"><Search/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")runSearch();}} placeholder="Search product name or active ingredient"/><button onClick={runSearch} disabled={loading}>{loading?"Searching…":"Search"}</button></div><div className="sample-note">The catalogue includes published records that may still be unverified. Check each product’s status and details. Substitute suggestions remain limited to verified products with the same complete composition, dosage form and release type; they are not a recommendation to switch treatment.</div>{searchError&&<div className="search-feedback">{searchError}</div>}</div>
+    {submitted&&<section className="public-product-results"><h2>Directory results</h2>{loading?<p>Searching the public directory…</p>:results.length===0?<p>No public directory record found for this search.</p>:results.map((p:any)=>{const kind=p.record_type||"product";const name=p.name||p.legal_business_name||"Directory record";const meta=kind==="product"?[p.company_name,p.dosage_form,p.release_type].filter(Boolean).join(" · "):kind==="distributor"?[p.distributor_accounts?.business_city_name,p.distributor_accounts?.business_district_name,p.distributor_accounts?.business_state_name].filter(Boolean).join(", "):[p.headquarters_city,p.headquarters_country,p.company_name].filter(Boolean).join(" · ");const detail=kind==="product"?(Array.isArray(p.structured_composition)&&p.structured_composition.length?p.structured_composition.map((x:any)=>`${x.ingredient_name} ${x.strength_value??""} ${x.strength_unit||""}${x.salt_form?" ("+x.salt_form+")":""}`).join(" + "):p.composition||"Composition not yet supplied"):p.description||p.official_website_url||"Open this directory profile for available details.";return <article className={"public-product-card "+(selectedProduct?.id===p.id?"selected":"")} key={p.id||kind+"-"+name}><div><a className="public-product-title-link" href={"/"+kind+"/"+publicSlug(name)+"/"}>{name}</a><small>{meta||kind.charAt(0).toUpperCase()+kind.slice(1)}</small><p>{detail}</p></div>{p.verification_status&&<span className={p.verification_status==="verified"?"public-verified-label":"public-unverified-label"}>{p.verification_status==="verified"?"Verified":"Unverified"}</span>}{kind==="product"&&p.verification_status==="verified"&&<button className="outline-button" onClick={()=>showSubstitutes(p)} disabled={!Array.isArray(p.structured_composition)||p.structured_composition.length===0||p.structured_composition.some((x:any)=>x.strength_value===null||!x.strength_unit)||substituteLoading}>Find substitutes</button>}</article>})}</section>}
+    {selectedProduct&&<section className="public-substitute-panel"><p className="eyebrow">COMPOSITION MATCH</p><h2>Substitutes for {selectedProduct.name}</h2><p>{Array.isArray(selectedProduct.structured_composition)&&selectedProduct.structured_composition.length?selectedProduct.structured_composition.map((x:any)=>`${x.ingredient_name} ${x.strength_value??""} ${x.strength_unit||""}`).join(" + "):selectedProduct.composition||"Structured composition is not available."}</p>{substituteLoading?<p>Checking exact composition matches…</p>:substitutes.length===0?<p>No verified substitute with the same complete composition, dosage form and release type is currently listed.</p>:substitutes.map((p:any)=><article className="public-product-card" key={p.product_id}><div><b>{p.product_name}</b><small>{p.company_name} · {p.dosage_form||"Form not specified"} · {p.release_type||"Release type not specified"}</small><p>{p.composition}</p></div><span className="public-verified-label">Verified</span></article>)}</section>}
+    <div className="public-benefits"><div><CheckCircle2/><b>Clear distributor details</b><small>Call or WhatsApp the right business.</small></div><div><MapPin/><b>City-wise results</b><small>See who serves your location.</small></div><div><ShieldCheck/><b>Reviewed listings</b><small>Verification status is displayed clearly on each listing.</small></div></div></main><footer className="public-footer">Pharma Grid · Gujarat first, designed to expand across India</footer></div>;
+}
+
+function PublicApp(){
+  const [search,setSearch]=useState("");
+  const [searchType,setSearchType]=useState("Everything");
+  const [route,setRoute]=useState<PublicRoute|null>(()=>{const value=new URLSearchParams(window.location.search).get("route");return parsePublicRoute(value||window.location.pathname);});
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    const value=params.get("route");
+    if(value){const path=value.startsWith("/")?value:"/"+value;window.history.replaceState({pharmaGrid:true,workspace:"retailer"},"",path);setRoute(parsePublicRoute(path));}
+    else if(params.get("home")==="1"){window.history.replaceState({pharmaGrid:true,workspace:"retailer"},"","/");setRoute(null);}
+    const onPop=()=>setRoute(parsePublicRoute(window.location.pathname));
+    window.addEventListener("popstate",onPop);
+    return ()=>window.removeEventListener("popstate",onPop);
+  },[]);
+  const switchWorkspace=(workspace:Workspace)=>{window.location.href=workspace==="admin"?"/admin/":workspace==="distributor"?"/distributor/":"/";};
+  if(route)return <PublicRecordPage route={route}/>;
+  return <PublicWorkspace search={search} setSearch={setSearch} searchType={searchType} setSearchType={setSearchType} onSwitch={switchWorkspace}/>;
+}
+export default PublicApp;
