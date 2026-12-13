@@ -212,6 +212,9 @@ export async function submitDirectoryEntryProposal(session:AuthSession,accountId
   if(duplicate)throw new Error("A matching proposal is already in your submissions.");
   return apiRequest("directory_entry_proposals",session,"POST",{account_id:accountId,submitted_by:session.user.id,entity_type:payload.entity_type,name,parent_name:payload.parent_name.trim()||null,details:payload.details,status:"pending"},"return=representation");
 }
+export async function fetchMyDirectoryEntryProposals(session:AuthSession,accountId:string){
+  return apiRequest("directory_entry_proposals?select=id,entity_type,name,parent_name,status,admin_note,submitted_at&account_id=eq."+encodeURIComponent(accountId)+"&order=submitted_at.desc&limit=100",session);
+}
 export async function fetchAdminDirectoryProposals(session:AuthSession){
   return apiRequest("directory_entry_proposals?select=id,account_id,entity_type,name,parent_name,details,status,admin_note,submitted_at,distributor_accounts(legal_business_name,login_email,business_city_name,business_district_name,business_state_name)&status=in.(pending,correction_requested)&order=submitted_at.asc&limit=500",session);
 }
