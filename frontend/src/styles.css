@@ -543,3 +543,26 @@ body{zoom:1.08}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Public directory detail pages */
+.public-detail-wrap{width:min(1080px,calc(100% - 40px));margin:0 auto;padding:28px 0 64px;min-height:70vh}
+.public-breadcrumb{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#8290a0;font-size:12px;margin:6px 0 24px}
+.public-breadcrumb a{color:#21878e;font-weight:650}
+.public-detail-hero{background:linear-gradient(130deg,#fff 35%,#eaf6f5);border:1px solid #e1ebef;border-radius:20px;padding:34px;margin-bottom:18px}
+.public-detail-hero h1{font:800 clamp(30px,4vw,44px)/1.12 Manrope,sans-serif;color:#0f294a;letter-spacing:-1.4px;margin:10px 0}
+.public-detail-hero>p:not(.eyebrow){color:#718096;max-width:680px}
+.public-detail-card{background:#fff;border:1px solid #e3ebf1;border-radius:16px;padding:26px;margin:16px 0;box-shadow:0 8px 24px rgba(15,41,74,.035)}
+.public-detail-card h2{font:750 19px Manrope,sans-serif;color:#0f294a;margin:0 0 18px}
+.public-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.public-detail-field{padding:14px 0;border-top:1px solid #edf1f4;min-width:0}
+.public-detail-field small{color:#718096;font-size:11px;font-weight:700;letter-spacing:.3px}
+.public-detail-field p{color:#243c55;font-size:14px;margin:6px 0 0;overflow-wrap:anywhere}
+.public-related-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.public-related-links a{display:grid;gap:6px;border:1px solid #e5edf1;border-radius:12px;padding:15px;transition:border-color .18s,transform .18s}
+.public-related-links a:hover{border-color:#8bcac7;transform:translateY(-2px)}
+.public-related-links small{color:#258b91;text-transform:uppercase;font-size:10px;font-weight:800;letter-spacing:1px}
+.public-related-links b{color:#0f294a;font-size:14px}
+.public-related-links span{color:#718096;font-size:11px}
+.public-product-title-link{display:inline-block;color:#0f294a;font-weight:750;text-decoration:none}
+.public-product-title-link:hover{color:#218b92;text-decoration:underline}
+@media(max-width:640px){.public-detail-wrap{width:calc(100% - 28px);padding-top:18px}.public-detail-hero,.public-detail-card{padding:20px}.public-detail-grid{grid-template-columns:1fr}.public-detail-hero h1{font-size:30px}.public-breadcrumb{font-size:11px}}
