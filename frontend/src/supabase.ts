@@ -141,7 +141,7 @@ export async function fetchMyDistributorWorkspace(session:AuthSession){
     apiRequest("distributor_applications?select=id,account_id,status,review_note,submitted_at,reviewed_at&account_id=in."+inFilter+"&order=submitted_at.desc",session),
     apiRequest("distributorship_claims?select=id,account_id,scope,requested_name,requested_parent_name,status,review_note,submitted_at,reviewed_at&account_id=in."+inFilter+"&order=submitted_at.desc",session),
     apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name,website_url,logo_url,business_description,public_listing_enabled&account_id=in."+inFilter,session),
-    apiRequest("distributor_service_areas?select=id,pincode,district_id,state_id,verification_status,created_at,location_districts(name),location_states(name)&account_id=in."+inFilter+"&order=pincode.asc",session),
+    apiRequest("distributor_service_areas?select=id,pincode,district_id,state_id,district_name,state_name,verification_status,created_at&account_id=in."+inFilter+"&order=pincode.asc",session),
     apiRequest("distributor_analytics_events?select=event_type,created_at,product_id&account_id=in."+inFilter+"&created_at=gte."+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+"&order=created_at.desc&limit=2000",session)
   ]);
   const account=(accounts||[])[0]||null;
@@ -206,11 +206,22 @@ export async function withdrawMyDistributorClaim(session:AuthSession,claimId:str
 }
 export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
   const pin=pincode.trim();
-  if(!/^\\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
-  const rows=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(pin),session).catch(()=>[]);
-  if(!Array.isArray(rows)||!rows.length)throw new Error("This PIN code is not in the verified Pharma Grid location directory yet.");
-  const location=rows[0];
-  return apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:pin,district_id:location.district_id,state_id:location.state_id,verification_status:"self_declared"});
+  if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
+  const response=await fetch("https://api.postalpincode.in/pincode/"+encodeURIComponent(pin));
+  if(!response.ok)throw new Error("India Post PIN lookup is temporarily unavailable. Please retry.");
+  const payload=await response.json();
+  const result=Array.isArray(payload)?payload[0]:null;
+  const records=result?.Status==="Success"&&Array.isArray(result.PostOffice)?result.PostOffice:[];
+  if(!records.length)throw new Error("India Post could not find this PIN code. Check the number and try again.");
+  const districts=Array.from(new Set(records.map((item:any)=>String(item.District||"").trim()).filter(Boolean)));
+  const states=Array.from(new Set(records.map((item:any)=>String(item.State||"").trim()).filter(Boolean)));
+  if(districts.length!==1||states.length!==1)throw new Error("This PIN maps to multiple districts or states. Please contact Pharma Grid support.");
+  const known=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(pin),session).catch(()=>[]);
+  const location=Array.isArray(known)?known[0]||{}:{};
+  return apiRequest("distributor_service_areas",session,"POST",{
+    account_id:accountId,pincode:pin,district_id:location.district_id||null,state_id:location.state_id||null,
+    district_name:districts[0],state_name:states[0],verification_status:"self_declared"
+  });
 }
 export async function removeMyDistributorServiceArea(session:AuthSession,id:string){
   return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"DELETE");
