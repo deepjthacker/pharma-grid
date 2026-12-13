@@ -7,7 +7,7 @@ import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ChevronDown, ClipboardList,
   FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck, Package, Plus, Save, RefreshCw, Pencil, Trash2,
-  Users, UploadCloud, CircleHelp, Menu, X, Database, Send
+  Users, UploadCloud, CircleHelp, Menu, X, Database, Send, Eye, EyeOff
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
@@ -291,8 +291,8 @@ function PublicRecordPage({route}:{route:PublicRoute}){
 function App() {
   const workspaceFromLocation = ():Workspace => {
     const path=window.location.pathname.replace(/\/+$/,"");
-    if(path.endsWith("/admin") || new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery") return "admin";
     if(path.endsWith("/distributor")) return "distributor";
+    if(path.endsWith("/admin") || new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery") return "admin";
     const requested=new URLSearchParams(window.location.search).get("workspace");
     return requested==="admin"?"admin":requested==="distributor"?"distributor":"retailer";
   };
@@ -352,8 +352,8 @@ function App() {
 
   if (workspace === "retailer" && publicRoute) return <PublicRecordPage route={publicRoute}/>;
   if (workspace === "admin" && !authReady) return <div className="auth-loading">Connecting securely to Pharma Grid…</div>;
-  if (passwordRecovery && session) return <PasswordRecoveryScreen session={session} onComplete={()=>{setPasswordRecovery(false);window.history.replaceState({pharmaGrid:true,workspace:"admin",page:"home"},"","/admin/");setWorkspace("admin");setPageState("home");}} />;
-  if (passwordRecovery && authReady && !session) return <div className="portal-shell"><main className="portal-content"><h1>Reset link could not be verified</h1><p className="public-lead">This recovery link may have expired or already been used. Request a new password reset email and open the newest link.</p><a className="primary-button" href="/admin/">Return to admin sign in</a></main></div>;
+  if (passwordRecovery && session) return <PasswordRecoveryScreen session={session} destination={workspace} onComplete={()=>{const next=workspace==="distributor"?"distributor":"admin";setPasswordRecovery(false);window.history.replaceState({pharmaGrid:true,workspace:next,page:"home"},"",next==="distributor"?"/distributor/":"/admin/");setWorkspace(next);setPageState("home");}} />;
+  if (passwordRecovery && authReady && !session) return <div className="portal-shell"><main className="portal-content"><h1>Reset link could not be verified</h1><p className="public-lead">This recovery link may have expired or already been used. Request a new password reset email and open the newest link.</p><a className="primary-button" href={workspace==="distributor"?"/distributor/":"/admin/"}>Return to sign in</a></main></div>;
   if (workspace === "admin" && !session) return <AuthScreen onAuthenticated={setSession} onGoDistributor={() => changeWorkspace("distributor")} />;
   if (workspace === "admin" && !adminRole) return <AdminAccessPending session={session!} onSignOut={async()=>{await signOut(session);setSession(null);}} />;
 
@@ -467,9 +467,11 @@ function AuthScreen({onAuthenticated,onGoDistributor}:{onAuthenticated:(session:
   return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="/"><img src="/Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={onGoDistributor}>Distributor portal</button></div></header><main className="portal-content"><p className="eyebrow">SECURE ADMIN ACCESS</p><h1>Administrator sign in</h1><p className="public-lead">Sign in with the administrator account assigned to Pharma Grid.</p><div className="portal-card auth-card"><label>Administrator email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" placeholder="Enter admin email"/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter password"/></label>{error&&<div className="auth-error">{error}</div>}{message&&<div className="auth-success">{message}</div>}<button className="primary-button login-submit" disabled={busy||!email.trim()||!password} onClick={submit}>{busy?"Signing in…":"Sign in securely"} <ArrowRight size={16}/></button><button className="text-button" disabled={busy||!email.trim()} onClick={recover}>Forgot password? Send reset email</button><p className="login-footnote">Administrator access is restricted to accounts explicitly assigned the admin role.</p></div></main></div>;
 }
 
-function PasswordRecoveryScreen({session,onComplete}:{session:AuthSession;onComplete:()=>void}) {
+function PasswordRecoveryScreen({session,destination,onComplete}:{session:AuthSession;destination:Workspace;onComplete:()=>void}) {
   const [password,setPassword]=useState("");
   const [confirm,setConfirm]=useState("");
+  const [showPassword,setShowPassword]=useState(false);
+  const [showConfirm,setShowConfirm]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [message,setMessage]=useState("");
@@ -479,7 +481,7 @@ function PasswordRecoveryScreen({session,onComplete}:{session:AuthSession;onComp
     catch(e){setError(e instanceof Error?e.message:"Could not update your password.");}
     finally{setBusy(false);}
   };
-  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="/"><img src="/Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a></header><main className="portal-content"><p className="eyebrow">ACCOUNT RECOVERY</p><h1>Set a new password</h1><p className="public-lead">Create a new password for {session.user.email||"your administrator account"}.</p><div className="portal-card auth-card"><label>New password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters"/></label><label>Confirm new password<input type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" placeholder="Enter the password again"/></label>{error&&<div className="auth-error">{error}</div>}{message&&<div className="auth-success">{message}</div>}<button className="primary-button login-submit" disabled={busy||password.length<8||password!==confirm} onClick={submit}>{busy?"Updating password…":"Update password"} <ArrowRight size={16}/></button></div></main></div>;
+  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="/"><img src="/Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a></header><main className="portal-content"><p className="eyebrow">ACCOUNT RECOVERY</p><h1>Set a new password</h1><p className="public-lead">Create a new password for {session.user.email||"your account"}.</p><div className="portal-card auth-card"><label>New password<div className="password-input-wrap"><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters"/><button type="button" className="password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label="Show or hide password">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label><label>Confirm new password<div className="password-input-wrap"><input type={showConfirm?"text":"password"} value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" placeholder="Enter the password again"/><button type="button" className="password-toggle" onClick={()=>setShowConfirm(v=>!v)} aria-label="Show or hide confirmation">{showConfirm?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>{error&&<div className="auth-error">{error}</div>}{message&&<div className="auth-success">{message}</div>}<button className="primary-button login-submit" disabled={busy||password.length<8||password!==confirm} onClick={submit}>{busy?"Updating password…":"Update password"} <ArrowRight size={16}/></button></div></main></div>;
 }
 
 function AdminAccessPending({session,onSignOut}:{session:AuthSession;onSignOut:()=>void}) {
