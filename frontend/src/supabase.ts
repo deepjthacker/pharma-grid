@@ -35,11 +35,10 @@ export async function loadAuthSession():Promise<AuthSession|null>{
   try{const stored=JSON.parse(raw) as AuthSession;if(stored.expires_at>Math.floor(Date.now()/1000)+60)return stored;const data=await authRequest("token?grant_type=refresh_token",{refresh_token:stored.refresh_token});const next=toSession(data);saveSession(next);return next;}catch{saveSession(null);return null;}
 }
 export async function signUpWithEmail(email:string,password:string){
-  const data=await authRequest("signup?redirect_to="+encodeURIComponent("https://deepjthacker.github.io/pharma-grid/app/"),{email:email.trim().toLowerCase(),password});
+  const data=await authRequest("signup?redirect_to="+encodeURIComponent("https://pharmagrid.online/distributor/"),{email:email.trim().toLowerCase(),password});
   const session=toSession(data.session||data);saveSession(session);return{session,needsEmailConfirmation:!session};
 }
-export async function sendPasswordRecoveryEmail(email:string){
-  const redirectTo="https://pharmagrid.online/admin/";
+export async function sendPasswordRecoveryEmail(email:string,redirectTo="https://pharmagrid.online/admin/"){
   await authRequest("recover?redirect_to="+encodeURIComponent(redirectTo),{email:email.trim().toLowerCase()});
 }
 export async function signInWithEmail(email:string,password:string){
