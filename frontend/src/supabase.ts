@@ -341,6 +341,44 @@ export async function fetchAdminDistributors(session:AuthSession){
   const byAccount=new Map<string,any>((profiles||[]).map((profile:any)=>[profile.account_id,profile] as [string,any]));
   return (accounts||[]).map((account:any)=>({...account,...(byAccount.get(account.id)||{})}));
 }
+export async function fetchAdminDistributor360(session:AuthSession,accountId:string){
+  if(!accountId)throw new Error("Select a distributor to open its management profile.");
+  const [accounts,profiles,applications,claims,serviceAreas,analyticsEvents,auditEvents,memberships,sponsorships]=await Promise.all([
+    apiRequest("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,city_id,district_id,state_id,account_status,review_note,submitted_at,reviewed_at,created_at,updated_at,business_city_name,business_district_name,business_state_name&id=eq."+encodeURIComponent(accountId),session),
+    apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name,website_url,logo_url,business_description,public_listing_enabled,updated_at&account_id=eq."+encodeURIComponent(accountId),session),
+    apiRequest("distributor_applications?select=id,status,submitted_at,reviewed_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=submitted_at.desc",session),
+    apiRequest("distributorship_claims?select=id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,reviewed_at,review_note,city_id&account_id=eq."+encodeURIComponent(accountId)+"&order=submitted_at.desc",session),
+    apiRequest("distributor_service_areas?select=id,pincode,district_name,state_name,verification_status,created_at,updated_at&account_id=eq."+encodeURIComponent(accountId)+"&order=pincode.asc",session),
+    apiRequest("distributor_analytics_events?select=event_type,created_at,product_id&account_id=eq."+encodeURIComponent(accountId)+"&created_at=gte."+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+"&order=created_at.desc&limit=1000",session),
+    apiRequest("audit_events?select=id,actor_user_id,entity_type,entity_id,action,details,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.desc&limit=200",session),
+    apiRequest("distributor_memberships?select=user_id,member_role,membership_status,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.asc",session),
+    apiRequest("rpc/admin_list_distributor_sponsorships",session,"POST",{})
+  ]);
+  const claimRows=Array.isArray(claims)?claims:[];
+  const ids=(key:string)=>Array.from(new Set(claimRows.map((row:any)=>row[key]).filter((value:any)=>typeof value==="string"&&value.length>0)));
+  const filter=(values:string[])=>values.length?"("+values.map(value=>encodeURIComponent(value)).join(",")+")":"";
+  const [companies,divisions,brands,products]=await Promise.all([
+    ids("company_id").length?apiRequest("companies?select=id,name&id=in."+filter(ids("company_id")),session):Promise.resolve([]),
+    ids("division_id").length?apiRequest("divisions?select=id,name&id=in."+filter(ids("division_id")),session):Promise.resolve([]),
+    ids("brand_id").length?apiRequest("brands?select=id,name&id=in."+filter(ids("brand_id")),session):Promise.resolve([]),
+    ids("product_id").length?apiRequest("products?select=id,name&id=in."+filter(ids("product_id")),session):Promise.resolve([])
+  ]);
+  const activeSponsorships=(Array.isArray(sponsorships)?sponsorships:[]).filter((row:any)=>row.account_id===accountId);
+  const byId=(rows:any[])=>new Map((Array.isArray(rows)?rows:[]).map((row:any)=>[row.id,row.name]));
+  const companyNames=byId(companies),divisionNames=byId(divisions),brandNames=byId(brands),productNames=byId(products);
+  const enrichedClaims=claimRows.map((row:any)=>({...row,company_name:companyNames.get(row.company_id)||"",division_name:divisionNames.get(row.division_id)||"",brand_name:brandNames.get(row.brand_id)||"",product_name:productNames.get(row.product_id)||""}));
+  return {
+    account:Array.isArray(accounts)?accounts[0]||null:null,
+    profile:Array.isArray(profiles)?profiles[0]||null:null,
+    applications:Array.isArray(applications)?applications:[],
+    claims:enrichedClaims,
+    serviceAreas:Array.isArray(serviceAreas)?serviceAreas:[],
+    analyticsEvents:Array.isArray(analyticsEvents)?analyticsEvents:[],
+    auditEvents:Array.isArray(auditEvents)?auditEvents:[],
+    memberships:Array.isArray(memberships)?memberships:[],
+    sponsorships:activeSponsorships
+  };
+}
 export async function createAdminDistributor(session:AuthSession,account:Record<string,unknown>,profile:Record<string,unknown>){
   const created=await apiRequest("distributor_accounts",session,"POST",{...account,account_status:"pending",created_by:session.user.id},"return=representation");
   const row=Array.isArray(created)?created[0]:created;
