@@ -453,7 +453,7 @@ export async function updateAdminCoverageRecord(session:AuthSession,id:string,pa
 
 export type PublicDirectoryKind="product"|"company"|"division"|"brand"|"distributor"|"composition"|"city";
 export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:string){
-  const query=decodeURIComponent(slug).replace(/-(\\d+)-(\\d+)-/g,"-$1.$2-").replace(/-/g," ").trim();
+  const query=decodeURIComponent(slug).replace(/-(\d+)-(\d+)-/g,"-$1.$2-").replace(/-/g," ").trim();
   const pattern="*"+encodeURIComponent(query)+"*";
   let rows:any[]=[];
   if(kind==="product"){
