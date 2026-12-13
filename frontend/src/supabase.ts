@@ -343,7 +343,7 @@ export async function fetchAdminDistributors(session:AuthSession){
 }
 export async function fetchAdminDistributor360(session:AuthSession,accountId:string){
   if(!accountId)throw new Error("Select a distributor to open its management profile.");
-  const [accounts,profiles,applications,claims,serviceAreas,analyticsEvents,auditEvents,memberships,sponsorships]=await Promise.all([
+  const [accounts,profiles,applications,claims,serviceAreas,analyticsEvents,auditEvents,memberships,sponsorships,documents]=await Promise.all([
     apiRequest("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,city_id,district_id,state_id,account_status,review_note,submitted_at,reviewed_at,created_at,updated_at,business_city_name,business_district_name,business_state_name&id=eq."+encodeURIComponent(accountId),session),
     apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name,website_url,logo_url,business_description,public_listing_enabled,updated_at&account_id=eq."+encodeURIComponent(accountId),session),
     apiRequest("distributor_applications?select=id,status,submitted_at,reviewed_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=submitted_at.desc",session),
@@ -352,7 +352,8 @@ export async function fetchAdminDistributor360(session:AuthSession,accountId:str
     apiRequest("distributor_analytics_events?select=event_type,created_at,product_id&account_id=eq."+encodeURIComponent(accountId)+"&created_at=gte."+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+"&order=created_at.desc&limit=1000",session),
     apiRequest("audit_events?select=id,actor_user_id,entity_type,entity_id,action,details,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.desc&limit=200",session),
     apiRequest("distributor_memberships?select=user_id,member_role,membership_status,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.asc",session),
-    apiRequest("rpc/admin_list_distributor_sponsorships",session,"POST",{})
+    apiRequest("rpc/admin_list_distributor_sponsorships",session,"POST",{}),
+    apiRequest("distributor_documents?select=id,document_type,document_label,document_number,original_filename,mime_type,file_size,expires_on,verification_status,uploaded_by,uploaded_at,reviewed_by,reviewed_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=uploaded_at.desc",session)
   ]);
   const claimRows=Array.isArray(claims)?claims:[];
   const ids=(key:string)=>Array.from(new Set(claimRows.map((row:any)=>row[key]).filter((value:any)=>typeof value==="string"&&value.length>0)));
@@ -376,8 +377,63 @@ export async function fetchAdminDistributor360(session:AuthSession,accountId:str
     analyticsEvents:Array.isArray(analyticsEvents)?analyticsEvents:[],
     auditEvents:Array.isArray(auditEvents)?auditEvents:[],
     memberships:Array.isArray(memberships)?memberships:[],
-    sponsorships:activeSponsorships
+    sponsorships:activeSponsorships,
+    documents:Array.isArray(documents)?documents:[]
   };
+}
+export async function uploadAdminDistributorDocument(session:AuthSession,accountId:string,file:File,metadata:{documentType:"gst_certificate"|"drug_licence"|"other";documentLabel:string;documentNumber:string;expiresOn:string}){
+  const allowed=["application/pdf","image/jpeg","image/png","image/webp"];
+  if(!allowed.includes(file.type))throw new Error("Upload a PDF, JPG, PNG or WebP document.");
+  if(file.size<=0||file.size>10*1024*1024)throw new Error("Document must be between 1 byte and 10 MB.");
+  if(!accountId)throw new Error("Select a distributor first.");
+  const activeSession=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
+  if(!activeSession)throw new Error("Your session has expired. Please sign in again.");
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100)||"document";
+  const path=accountId+"/"+Date.now()+"-"+safeName;
+  const upload=await fetch(SUPABASE_URL+"/storage/v1/object/distributor-documents/"+path,{
+    method:"POST",
+    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+activeSession.access_token,"Content-Type":file.type},
+    body:file
+  });
+  const uploadData=await upload.json().catch(()=>({}));
+  if(!upload.ok)throw new Error(uploadData.message||uploadData.error||"Private document upload failed.");
+  try{
+    const saved=await apiRequest("distributor_documents",activeSession,"POST",{
+      account_id:accountId,document_type:metadata.documentType,document_label:metadata.documentLabel.trim()||null,
+      document_number:metadata.documentNumber.trim()||null,original_filename:file.name,object_path:path,
+      mime_type:file.type,file_size:file.size,expires_on:metadata.expiresOn||null,
+      uploaded_by:activeSession.user.id
+    },"return=representation");
+    return Array.isArray(saved)?saved[0]:saved;
+  }catch(error){
+    await fetch(SUPABASE_URL+"/storage/v1/object/distributor-documents/"+path,{
+      method:"DELETE",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+activeSession.access_token}
+    }).catch(()=>undefined);
+    throw error;
+  }
+}
+export async function createAdminDistributorDocumentUrl(session:AuthSession,documentId:string){
+  const rows=await apiRequest("distributor_documents?select=object_path&id=eq."+encodeURIComponent(documentId),session);
+  const path=Array.isArray(rows)?rows[0]?.object_path:null;
+  if(!path)throw new Error("Document record not found.");
+  const activeSession=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
+  if(!activeSession)throw new Error("Your session has expired. Please sign in again.");
+  const response=await fetch(SUPABASE_URL+"/storage/v1/object/sign/distributor-documents/"+path,{
+    method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+activeSession.access_token,"Content-Type":"application/json"},
+    body:JSON.stringify({expiresIn:300})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.message||data.error||"Could not create a secure document link.");
+  const signed=data.signedURL||data.signedUrl;
+  if(!signed)throw new Error("Storage did not return a signed document link.");
+  return signed.startsWith("http")?signed:SUPABASE_URL+"/storage/v1"+(signed.startsWith("/")?signed:"/"+signed);
+}
+export async function reviewAdminDistributorDocument(session:AuthSession,documentId:string,status:"pending"|"verified"|"rejected"|"expired",note:string,expiresOn:string){
+  if(!documentId)throw new Error("Select a document to review.");
+  return apiRequest("distributor_documents?id=eq."+encodeURIComponent(documentId),session,"PATCH",{
+    verification_status:status,review_note:note.trim()||null,expires_on:expiresOn||null,
+    reviewed_by:session.user.id,reviewed_at:new Date().toISOString()
+  });
 }
 export async function createAdminDistributor(session:AuthSession,account:Record<string,unknown>,profile:Record<string,unknown>){
   const created=await apiRequest("distributor_accounts",session,"POST",{...account,account_status:"pending",created_by:session.user.id},"return=representation");
