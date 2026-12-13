@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="robots" content="index,follow">
 <title>Pharma Grid | Pharmaceutical Directory</title>
-<script>window.location.replace("/app/?home=1");</script>
+<script>(function(){var hash=window.location.hash||"";var params=new URLSearchParams(hash.replace(/^#/,""));if(params.get("type")==="recovery"){window.location.replace("/admin/"+hash);}else{window.location.replace("/app/?home=1");}})();</script>
 <noscript><meta http-equiv="refresh" content="0;url=/app/"></noscript>
 </head>
 <body><p>Opening Pharma Grid… <a href="/app/">Continue to product search</a></p></body>
