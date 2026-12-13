@@ -95,6 +95,13 @@ export async function inviteAdminDistributor(session:AuthSession,accountId:strin
   if(!response.ok)throw new Error(data.error||"Could not send the distributor invitation.");
   return data;
 }
+export async function acceptDistributorInvitation(session:AuthSession){
+  const response=await fetch(`${SUPABASE_URL}/functions/v1/invite-distributor`,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({action:"accept"})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Could not activate distributor access.");
+  return data;
+}
+
 export async function signOut(session:AuthSession|null){
   try{if(session)await fetch(`${SUPABASE_URL}/auth/v1/logout`,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`}});}finally{saveSession(null);}
 }
