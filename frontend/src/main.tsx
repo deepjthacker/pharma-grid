@@ -12,7 +12,7 @@ if ("serviceWorker" in navigator) {
 }
 
 const root=ReactDOM.createRoot(document.getElementById("root")!);
-const path=window.location.pathname.replace(/\\/+$/,"");
+const path=window.location.pathname.replace(/\/+$/,"");
 const workspace=new URLSearchParams(window.location.search).get("workspace");
 const portal=path.endsWith("/admin")||path.endsWith("/distributor")||workspace==="admin"||workspace==="distributor";
 if(portal){
