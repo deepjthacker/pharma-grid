@@ -529,3 +529,17 @@ body{zoom:1.08}
 /* Distributor invitation and activation */
 .distributor-directory-table .directory-entity-actions{display:flex;gap:6px;flex-wrap:wrap}
 .distributor-directory-table .directory-entity-actions .outline-button{font-size:9px;padding:7px 9px}
+
+/* Smooth, responsive workspace transitions. Navigation remains immediate; motion is visual only. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell { animation: workspace-enter 220ms cubic-bezier(.2,.75,.25,1) both; }
+  .app-shell .main-area, .public-shell, .portal-shell { animation: content-enter 240ms cubic-bezier(.2,.75,.25,1) both; }
+  .sidebar { transition: transform 240ms cubic-bezier(.2,.75,.25,1); }
+  .side-nav button, .product-subnav button, .primary-button, .outline-button, .metric-card, .task-card, .directory-tile { transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 180ms ease, transform 180ms ease; }
+  .task-card:hover, .metric-card:hover, .directory-tile:hover { transform: translateY(-2px); }
+}
+@keyframes workspace-enter { from { opacity: .94; } to { opacity: 1; } }
+@keyframes content-enter { from { opacity: .92; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
