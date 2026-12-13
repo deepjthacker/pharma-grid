@@ -158,11 +158,13 @@ export async function saveMyDistributorProfile(session:AuthSession,accountId:str
 export async function uploadDistributorLogo(session:AuthSession,accountId:string,file:File){
   if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Upload a PNG, JPG or WebP image.");
   if(file.size>2*1024*1024)throw new Error("Logo must be 2 MB or smaller.");
+  const activeSession=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
+  if(!activeSession)throw new Error("Your session has expired. Please sign in again.");
   const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
   const path=accountId+"/logo-"+Date.now()+"."+ext;
   const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/storage/v1/object/distributor-logos/"+path,{
     method:"POST",
-    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":file.type,"x-upsert":"true"},
+    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+activeSession.access_token,"Content-Type":file.type,"x-upsert":"true"},
     body:file
   });
   const data=await response.json().catch(()=>({}));
