@@ -13,7 +13,7 @@ import {
 type Workspace = "retailer" | "distributor" | "admin";
 type AdminPage = "home" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
-type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean };
+type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean; matchedParentCompanyId?:string; matchedSubsidiaryCompanyId?:string; matchedDivisionId?:string; matchedBrandId?:string; matchedScope?: "company"|"division"|"brand"|"" };
 
 // Temporary preview seed data supplied for distributor-panel testing. Not a verified live directory.
 const PREVIEW_DIRECTORY = [
