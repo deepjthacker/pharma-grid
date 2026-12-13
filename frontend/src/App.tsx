@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { inviteAdminDistributor, updateAccountPassword, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveAdminLocationFromPin, saveProductMatchReviews, fetchPublicDirectoryRecord, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
+import { inviteAdminDistributor, updateAccountPassword, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveAdminLocationFromPin, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
@@ -291,7 +291,7 @@ function PublicRecordPage({route}:{route:PublicRoute}){
 function App() {
   const workspaceFromLocation = ():Workspace => {
     const path=window.location.pathname.replace(/\/+$/,"");
-    if(path.endsWith("/admin")) return "admin";
+    if(path.endsWith("/admin") || new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery") return "admin";
     if(path.endsWith("/distributor")) return "distributor";
     const requested=new URLSearchParams(window.location.search).get("workspace");
     return requested==="admin"?"admin":requested==="distributor"?"distributor":"retailer";
@@ -308,6 +308,7 @@ function App() {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [adminRole, setAdminRole] = useState(false);
+  const [passwordRecovery,setPasswordRecovery] = useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery");
   const [publicRoute,setPublicRoute]=useState<PublicRoute|null>(()=>{const routeParam=new URLSearchParams(window.location.search).get("route");return parsePublicRoute(routeParam||window.location.pathname);});
 
   useEffect(() => {
@@ -351,6 +352,8 @@ function App() {
 
   if (workspace === "retailer" && publicRoute) return <PublicRecordPage route={publicRoute}/>;
   if (workspace === "admin" && !authReady) return <div className="auth-loading">Connecting securely to Pharma Grid…</div>;
+  if (passwordRecovery && session) return <PasswordRecoveryScreen session={session} onComplete={()=>{setPasswordRecovery(false);window.history.replaceState({pharmaGrid:true,workspace:"admin",page:"home"},"","/admin/");setWorkspace("admin");setPageState("home");}} />;
+  if (passwordRecovery && authReady && !session) return <div className="portal-shell"><main className="portal-content"><h1>Reset link could not be verified</h1><p className="public-lead">This recovery link may have expired or already been used. Request a new password reset email and open the newest link.</p><a className="primary-button" href="/admin/">Return to admin sign in</a></main></div>;
   if (workspace === "admin" && !session) return <AuthScreen onAuthenticated={setSession} onGoDistributor={() => changeWorkspace("distributor")} />;
   if (workspace === "admin" && !adminRole) return <AdminAccessPending session={session!} onSignOut={async()=>{await signOut(session);setSession(null);}} />;
 
@@ -448,13 +451,35 @@ function AuthScreen({onAuthenticated,onGoDistributor}:{onAuthenticated:(session:
   const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
   const submit=async()=>{
-    setBusy(true);setError("");
+    setBusy(true);setError("");setMessage("");
     try { onAuthenticated(await signInWithEmail(email,password)); }
     catch(e){setError(e instanceof Error?e.message:"Could not sign in. Check your details and try again.");}
     finally{setBusy(false);}
   };
-  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={onGoDistributor}>Distributor portal</button></div></header><main className="portal-content"><p className="eyebrow">SECURE ADMIN ACCESS</p><h1>Administrator sign in</h1><p className="public-lead">Sign in with the administrator account assigned to Pharma Grid.</p><div className="portal-card auth-card"><label>Administrator email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" placeholder="Enter admin email"/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter password"/></label>{error&&<div className="auth-error">{error}</div>}<button className="primary-button login-submit" disabled={busy||!email.trim()||!password} onClick={submit}>{busy?"Signing in…":"Sign in securely"} <ArrowRight size={16}/></button><p className="login-footnote">Administrator access is restricted to accounts explicitly assigned the admin role.</p></div></main></div>;
+  const recover=async()=>{
+    setBusy(true);setError("");setMessage("");
+    try{await sendPasswordRecoveryEmail(email);setMessage("Password reset email sent. Open the newest email and follow its link to set a new password.");}
+    catch(e){setError(e instanceof Error?e.message:"Could not send the password reset email.");}
+    finally{setBusy(false);}
+  };
+  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="/"><img src="/Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><button onClick={onGoDistributor}>Distributor portal</button></div></header><main className="portal-content"><p className="eyebrow">SECURE ADMIN ACCESS</p><h1>Administrator sign in</h1><p className="public-lead">Sign in with the administrator account assigned to Pharma Grid.</p><div className="portal-card auth-card"><label>Administrator email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" placeholder="Enter admin email"/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter password"/></label>{error&&<div className="auth-error">{error}</div>}{message&&<div className="auth-success">{message}</div>}<button className="primary-button login-submit" disabled={busy||!email.trim()||!password} onClick={submit}>{busy?"Signing in…":"Sign in securely"} <ArrowRight size={16}/></button><button className="text-button" disabled={busy||!email.trim()} onClick={recover}>Forgot password? Send reset email</button><p className="login-footnote">Administrator access is restricted to accounts explicitly assigned the admin role.</p></div></main></div>;
+}
+
+function PasswordRecoveryScreen({session,onComplete}:{session:AuthSession;onComplete:()=>void}) {
+  const [password,setPassword]=useState("");
+  const [confirm,setConfirm]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const submit=async()=>{
+    setBusy(true);setError("");setMessage("");
+    try{await updateAccountPassword(session,password);setMessage("Your password has been updated. Opening the administrator sign-in…");setTimeout(onComplete,900);}
+    catch(e){setError(e instanceof Error?e.message:"Could not update your password.");}
+    finally{setBusy(false);}
+  };
+  return <div className="portal-shell"><header className="public-header"><a className="public-brand" href="/"><img src="/Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a></header><main className="portal-content"><p className="eyebrow">ACCOUNT RECOVERY</p><h1>Set a new password</h1><p className="public-lead">Create a new password for {session.user.email||"your administrator account"}.</p><div className="portal-card auth-card"><label>New password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters"/></label><label>Confirm new password<input type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" placeholder="Enter the password again"/></label>{error&&<div className="auth-error">{error}</div>}{message&&<div className="auth-success">{message}</div>}<button className="primary-button login-submit" disabled={busy||password.length<8||password!==confirm} onClick={submit}>{busy?"Updating password…":"Update password"} <ArrowRight size={16}/></button></div></main></div>;
 }
 
 function AdminAccessPending({session,onSignOut}:{session:AuthSession;onSignOut:()=>void}) {
