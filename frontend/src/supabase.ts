@@ -15,19 +15,39 @@ async function authRequest(path:string,body?:unknown,token?:string) {
   return data;
 }
 export async function loadAuthSession():Promise<AuthSession|null>{
+  const query=new URLSearchParams(window.location.search);
   const hash=window.location.hash.startsWith("#")?window.location.hash.slice(1):window.location.hash;
-  const params=new URLSearchParams(hash);
-  const accessToken=params.get("access_token");
-  const refreshToken=params.get("refresh_token");
+  const hashParams=new URLSearchParams(hash);
+  const tokenHash=query.get("token_hash");
+  const callbackType=query.get("type");
+  const callbackError=query.get("error_description")||query.get("error");
+  if(callbackError){saveSession(null);throw new Error(decodeURIComponent(callbackError.replace(/\+/g," ")));}
+  // Supabase email invitations normally return token_hash + type=invite.
+  if(tokenHash&&["invite","signup","recovery","email"].includes(callbackType||"")){
+    try{
+      const verified=await authRequest("verify",{token_hash:tokenHash,type:callbackType});
+      const verifiedSession=toSession(verified);
+      if(verifiedSession){
+        saveSession(verifiedSession);
+        query.delete("token_hash");query.delete("type");query.delete("error");query.delete("error_description");
+        const remaining=query.toString();
+        window.history.replaceState({},document.title,window.location.pathname+(remaining?"?"+remaining:"")+window.location.hash);
+        return verifiedSession;
+      }
+      throw new Error("Supabase verified the invitation but did not return a login session. Please request a new invitation.");
+    }catch(error){saveSession(null);throw new Error(error instanceof Error?error.message:"The invitation link could not be verified. Request a new invitation.");}
+  }
+  const accessToken=hashParams.get("access_token");
+  const refreshToken=hashParams.get("refresh_token");
   if(accessToken&&refreshToken){
     try{
       const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${accessToken}`}});
       const user=await response.json().catch(()=>null);
       if(response.ok&&user?.id){
-        const invited:AuthSession={access_token:accessToken,refresh_token:refreshToken,expires_at:Number(params.get("expires_at"))||Math.floor(Date.now()/1000)+Number(params.get("expires_in")||3600),user:{id:user.id,email:user.email}};
-        saveSession(invited);
+        const callbackSession:AuthSession={access_token:accessToken,refresh_token:refreshToken,expires_at:Number(hashParams.get("expires_at"))||Math.floor(Date.now()/1000)+Number(hashParams.get("expires_in")||3600),user:{id:user.id,email:user.email}};
+        saveSession(callbackSession);
         window.history.replaceState({},document.title,window.location.pathname+window.location.search);
-        return invited;
+        return callbackSession;
       }
     }catch{}
   }
