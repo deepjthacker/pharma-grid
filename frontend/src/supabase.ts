@@ -123,6 +123,22 @@ export async function submitDistributorRegistration(session:AuthSession,account:
   return apiRequest("rpc/submit_distributor_registration",session,"POST",{p_account:account,p_public_profile:publicProfile,p_claims:claims});
 }
 
+export async function fetchMyDistributorWorkspace(session:AuthSession){
+  const memberships=await apiRequest("distributor_memberships?select=account_id,member_role,membership_status&user_id=eq."+encodeURIComponent(session.user.id)+"&order=created_at.asc",session);
+  const accountIds=[...new Set((memberships||[]).filter((m:any)=>m.membership_status==="active").map((m:any)=>m.account_id).filter(Boolean))];
+  if(!accountIds.length)return {memberships:memberships||[],account:null,application:null,claims:[],profile:null};
+  const inFilter="("+accountIds.map((id:string)=>encodeURIComponent(id)).join(",")+")";
+  const [accounts,applications,claims,profiles]=await Promise.all([
+    apiRequest("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status,review_note,submitted_at,reviewed_at&id=in."+inFilter+"&order=created_at.desc",session),
+    apiRequest("distributor_applications?select=id,account_id,status,review_note,submitted_at,reviewed_at&account_id=in."+inFilter+"&order=submitted_at.desc",session),
+    apiRequest("distributorship_claims?select=id,account_id,scope,requested_name,requested_parent_name,status,review_note,submitted_at,reviewed_at&account_id=in."+inFilter+"&order=submitted_at.desc",session),
+    apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name&account_id=in."+inFilter,session)
+  ]);
+  const account=(accounts||[])[0]||null;
+  const accountId=account?.id;
+  return {memberships:memberships||[],account,application:(applications||[]).find((x:any)=>x.account_id===accountId)||null,claims:(claims||[]).filter((x:any)=>x.account_id===accountId),profile:(profiles||[]).find((x:any)=>x.account_id===accountId)||null};
+}
+
 export async function notifyPharmaGridEmail(session:AuthSession,payload:{event:"registration_received"|"account_review"|"claim_review";account_id?:string;claim_id?:string;decision?:"approved"|"rejected"|"correction_requested"|"suspended";note?:string}){
   const activeSession=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
   if(!activeSession)throw new Error("Your session has expired. Sign in again.");
