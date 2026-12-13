@@ -38,6 +38,10 @@ export async function signUpWithEmail(email:string,password:string){
   const data=await authRequest("signup?redirect_to="+encodeURIComponent("https://deepjthacker.github.io/pharma-grid/app/"),{email:email.trim().toLowerCase(),password});
   const session=toSession(data.session||data);saveSession(session);return{session,needsEmailConfirmation:!session};
 }
+export async function sendPasswordRecoveryEmail(email:string){
+  const redirectTo="https://pharmagrid.online/admin/";
+  await authRequest("recover?redirect_to="+encodeURIComponent(redirectTo),{email:email.trim().toLowerCase()});
+}
 export async function signInWithEmail(email:string,password:string){
   const data=await authRequest("token?grant_type=password",{email:email.trim().toLowerCase(),password});
   const session=toSession(data);if(!session)throw new Error("Sign-in returned no session. Confirm your email address and try again.");saveSession(session);return session;
