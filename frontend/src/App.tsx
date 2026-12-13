@@ -310,8 +310,13 @@ function App() {
   const [adminRole, setAdminRole] = useState(false);\n  const [publicRoute,setPublicRoute]=useState<PublicRoute|null>(()=>{const routeParam=new URLSearchParams(window.location.search).get("route");return parsePublicRoute(routeParam||window.location.pathname);});
 
   useEffect(() => {
+    const params=new URLSearchParams(window.location.search);
+    const routeParam=params.get("route");
+    if(routeParam){const routePath=routeParam.startsWith("/")?routeParam:"/"+routeParam;window.history.replaceState({pharmaGrid:true,workspace:"retailer",page:"home"},"",routePath);setPublicRoute(parsePublicRoute(routePath));}
+    else if(params.get("home")==="1"){window.history.replaceState({pharmaGrid:true,workspace:"retailer",page:"home"},"","/");setPublicRoute(null);}
     if(!window.history.state?.pharmaGrid) window.history.replaceState({pharmaGrid:true,workspace:workspaceFromLocation(),page:"home"},"",window.location.href);
     const handlePopState=(event:PopStateEvent)=>{
+      setPublicRoute(parsePublicRoute(window.location.pathname));
       setWorkspace(workspaceFromLocation());
       setPageState((event.state?.page as AdminPage)||"home");
       setMobileOpen(false);
