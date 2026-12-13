@@ -51,6 +51,7 @@ jobs:
           cp *.png _site/
           cp manifest.webmanifest _site/manifest.webmanifest
           cp -R frontend/dist/. _site/app/
+          cp _site/app/sw.js _site/sw.js
           mkdir -p _site/admin _site/distributor
           cp frontend/dist/index.html _site/admin/index.html
           cp frontend/dist/index.html _site/distributor/index.html
