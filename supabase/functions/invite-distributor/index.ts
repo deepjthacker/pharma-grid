@@ -27,6 +27,25 @@ Deno.serve(async (req: Request) => {
   const caller = userResult?.user;
   if (userError || !caller) return json(401, { error: "Your administrator session is invalid or expired. Sign in again." });
 
+  let body: { account_id?: string; action?: string };
+  try { body = await req.json(); } catch { return json(400, { error: "A valid invitation request is required." }); }
+
+  if (body.action === "accept") {
+    const { data: pending, error: pendingError } = await admin
+      .from("distributor_memberships")
+      .select("id, account_id, membership_status")
+      .eq("user_id", caller.id)
+      .eq("membership_status", "invited");
+    if (pendingError) return json(500, { error: "Could not verify the distributor invitation." });
+    if (!pending || pending.length !== 1) return json(409, { error: "No single pending distributor invitation was found for this login. Contact the Pharma Grid administrator." });
+    const { error: activateError } = await admin
+      .from("distributor_memberships")
+      .update({ membership_status: "active" })
+      .eq("id", pending[0].id);
+    if (activateError) return json(500, { error: "Your password was saved, but distributor access could not be activated. Contact the administrator." });
+    return json(200, { success: true, message: "Distributor login activated." });
+  }
+
   const { data: role, error: roleError } = await admin
     .from("user_roles")
     .select("role")
@@ -35,8 +54,6 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
   if (roleError || !role) return json(403, { error: "Only Pharma Grid administrators can send distributor invitations." });
 
-  let body: { account_id?: string };
-  try { body = await req.json(); } catch { return json(400, { error: "A valid distributor account ID is required." }); }
   const accountId = String(body.account_id || "").trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)) {
     return json(400, { error: "Select a valid distributor account." });
@@ -85,7 +102,7 @@ Deno.serve(async (req: Request) => {
       account_id: account.id,
       user_id: invitedUser.id,
       member_role: "owner",
-      membership_status: "active",
+      membership_status: "invited",
     }, { onConflict: "account_id,user_id" });
 
   if (membershipError) {
@@ -97,6 +114,6 @@ Deno.serve(async (req: Request) => {
     success: true,
     email,
     business_name: account.legal_business_name,
-    message: "Invitation email sent and the login identity linked to this distributor account.",
+    message: "Invitation email sent. Distributor access will activate after the recipient verifies the invitation and sets a password.",
   });
 });
