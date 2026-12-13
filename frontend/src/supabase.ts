@@ -124,8 +124,16 @@ export async function submitDistributorRegistration(session:AuthSession,account:
 }
 
 export async function fetchMyDistributorWorkspace(session:AuthSession){
-  const memberships=await apiRequest("distributor_memberships?select=account_id,member_role,membership_status&user_id=eq."+encodeURIComponent(session.user.id)+"&order=created_at.asc",session);
-  const accountIds=[...new Set<string>((memberships||[]).filter((m:any)=>m.membership_status==="active").map((m:any)=>String(m.account_id||"")).filter((id:string)=>Boolean(id)))];
+  // Read both membership ownership and direct creator ownership. The latter is
+  // an RLS-authorised fallback for the account owner if membership visibility
+  // is delayed or a membership row is not returned by the REST policy.
+  const [memberships,ownedAccounts]=await Promise.all([
+    apiRequest("distributor_memberships?select=account_id,member_role,membership_status&user_id=eq."+encodeURIComponent(session.user.id)+"&order=created_at.asc",session),
+    apiRequest("distributor_accounts?select=id&created_by=eq."+encodeURIComponent(session.user.id)+"&order=created_at.desc",session)
+  ]);
+  const membershipIds=(memberships||[]).filter((m:any)=>m.membership_status==="active").map((m:any)=>String(m.account_id||""));
+  const ownedIds=(ownedAccounts||[]).map((a:any)=>String(a.id||""));
+  const accountIds=[...new Set<string>([...membershipIds,...ownedIds].filter((id:string)=>Boolean(id)))];
   if(!accountIds.length)return {memberships:memberships||[],account:null,application:null,claims:[],profile:null};
   const inFilter="("+accountIds.map((id:string)=>encodeURIComponent(id)).join(",")+")";
   const [accounts,applications,claims,profiles]=await Promise.all([
