@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveAdminLocationFromPin, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, addMyDistributorServiceArea, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail } from "./supabase";
+import { inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, getAdminRole, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorLocations, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminCoverageData, createAdminCoverageRecord, updateAdminCoverageRecord, saveAdminLocationFromPin, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, addMyDistributorServiceArea, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals";
+type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean; matchedParentCompanyId?:string; matchedSubsidiaryCompanyId?:string; matchedDivisionId?:string; matchedBrandId?:string; matchedScope?: "company"|"division"|"brand"|"" };
 
@@ -179,6 +179,9 @@ const findDirectoryMatches = (query:string) => PREVIEW_PRODUCTS
 
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
+  { id: "reports", label: "Data dispute reports", icon: ClipboardList },
+  { id: "demand", label: "Search demand", icon: Activity },
+  { id: "admin-roles", label: "Admin role management", icon: ShieldCheck },
   { id: "applications", label: "Distributor registrations", icon: Users, count: "Needs review" },
   { id: "directory-proposals", label: "New directory proposals", icon: ClipboardList, count: "Review first" },
   { id: "all-distributors", label: "All distributors", icon: Building2 },
@@ -311,6 +314,7 @@ function App() {
   const [authReady, setAuthReady] = useState(false);
   const [inviteCallbackError, setInviteCallbackError] = useState("");
   const [adminRole, setAdminRole] = useState(false);
+  const [adminRoleName,setAdminRoleName]=useState<string|null>(null);
   const [passwordRecovery,setPasswordRecovery] = useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery");
   const [publicRoute,setPublicRoute]=useState<PublicRoute|null>(()=>{const routeParam=new URLSearchParams(window.location.search).get("route");return parsePublicRoute(routeParam||window.location.pathname);});
 
@@ -337,8 +341,8 @@ function App() {
   };
   useEffect(() => { loadAuthSession().then(setSession).catch((error) => { if (new URLSearchParams(window.location.search).get("invite") === "1") setInviteCallbackError(error instanceof Error ? error.message : "The invitation link could not be verified."); }).finally(() => setAuthReady(true)); }, []);
   useEffect(() => {
-    if (!session) { setAdminRole(false); return; }
-    getAdminRole(session).then(setAdminRole).catch(() => setAdminRole(false));
+    if (!session) { setAdminRole(false); setAdminRoleName(null); return; }
+    getMyAdminRole(session).then(role=>{setAdminRoleName(role);setAdminRole(Boolean(role));}).catch(() => {setAdminRole(false);setAdminRoleName(null);});
   }, [session]);
   useEffect(() => {
     if (["applications", "all-distributors", "changes", "territories"].includes(page)) setDistributorMenuOpen(true);
@@ -374,12 +378,13 @@ function App() {
             </div>
             <div className="side-caption nav-caption">MANAGE PHARMA GRID</div>
             <nav className="side-nav">
-              {adminNav.filter(item => ["home"].includes(item.id)).map(item => {
+              {adminRoleName==="admin" ? adminNav.filter(item => ["home"].includes(item.id)).map(item => {
                 const Icon = item.icon;
                 return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
                   <Icon size={17} /><span>{item.label}</span>
                 </button>;
-              })}
+              }) : <button className={page==="home"?"active":""} onClick={()=>setPage("home")}><LayoutDashboard size={17}/><span>My admin workspace</span></button>}
+              {adminRoleName==="admin" && <>
               <button className={["applications","all-distributors","changes","territories"].includes(page) ? "active product-nav-parent" : "product-nav-parent"} aria-expanded={distributorMenuOpen} onClick={() => setDistributorMenuOpen(open => !open)}>
                 <Users size={17}/><span>Distributors</span>{distributorMenuOpen ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
               </button>
@@ -408,6 +413,8 @@ function App() {
                   <Icon size={17}/><span>{item.label}</span>
                 </button>;
               })}
+              {adminNav.filter(item => ["reports","demand","admin-roles"].includes(item.id) && (item.id!=="admin-roles" || adminRoleName==="admin") && (adminRoleName==="admin" || (item.id==="reports" && ["review_manager","data_manager","distributor_manager"].includes(adminRoleName||"")) || (item.id==="demand" && adminRoleName==="analytics_viewer"))).map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setMobileOpen(false);}}><Icon size={17}/><span>{item.label}</span></button>;})}
+              </>}
             </nav>
             <div className="sidebar-help"><CircleHelp size={17}/><span><b>Need help?</b><small>Each section includes simple steps. You do not need to know coding.</small></span></div>
             <div className="sidebar-foot"><span className="live-dot"/> Live database · Admin access</div>
@@ -416,11 +423,14 @@ function App() {
           <main className="main-area">
             <header className="topbar">
               <button className="menu-button" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle menu">{mobileOpen ? <X/> : <Menu/>}</button>
-              <div><div className="crumb">PHARMA GRID / ADMIN</div><h1>{title}</h1></div>
+              <div><div className="crumb">PHARMA GRID / {adminRoleName==="admin"?"SUPER ADMIN":String(adminRoleName||"ADMIN").replaceAll("_"," ").toUpperCase()}</div><h1>{title}</h1></div>
               <div className="top-right"><span className="preview-pill live-pill">LIVE DATABASE</span><div className="avatar">A</div><button className="text-button" onClick={async()=>{await signOut(session);setSession(null);}}>Sign out</button></div>
             </header>
             <section className="content">
-              {page === "home" && <AdminHome session={session!} onNavigate={setPage}/>}
+              {page === "home" && (adminRoleName==="admin" ? <AdminHome session={session!} onNavigate={setPage}/> : <div className="page-intro"><p className="eyebrow">LIMITED ADMIN ACCESS</p><h2>{String(adminRoleName||"Administrator").replaceAll("_"," ")}</h2><p className="muted">Your access is limited to the tools assigned to this role. Super Admin retains control of administrator assignments, master database deletion, global settings and sponsored placements.</p></div>)}
+              {page === "reports" && <DirectoryDisputesPage session={session!} onNotice={showNotice}/>}
+              {page === "demand" && <SearchDemandPage session={session!}/>}
+              {page === "admin-roles" && adminRoleName==="admin" && <AdminRoleManagementPage session={session!} onNotice={showNotice}/ >}
               {page === "applications" && <ReviewPage kind="applications" session={session!} onNotice={showNotice}/>}
               {page === "all-distributors" && <AllDistributorsPage session={session!} onNotice={showNotice}/>}
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
