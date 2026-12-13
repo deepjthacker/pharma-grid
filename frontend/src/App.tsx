@@ -225,7 +225,7 @@ function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
 }
 
 function App() {
-  const [workspace, setWorkspace] = useState<Workspace>(()=>new URLSearchParams(window.location.search).get("workspace")==="distributor"?"distributor":"admin");
+  const [workspace, setWorkspace] = useState<Workspace>(()=>{ const requested=new URLSearchParams(window.location.search).get("workspace"); return requested==="admin"?"admin":requested==="distributor"?"distributor":"retailer"; });
   const [page, setPage] = useState<AdminPage>("home");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [productMenuOpen, setProductMenuOpen] = useState(false);
