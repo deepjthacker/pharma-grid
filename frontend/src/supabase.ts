@@ -65,7 +65,8 @@ export async function signInWithEmail(email:string,password:string){
   const data=await authRequest("token?grant_type=password",{email:email.trim().toLowerCase(),password});
   const session=toSession(data);if(!session)throw new Error("Sign-in returned no session. Confirm your email address and try again.");saveSession(session);return session;
 }
-export async function updateAccountPassword(session:AuthSession,password:string){
+export async function updateAccountPassword(session:AuthSession,currentPassword:string,password:string){
+  if(!currentPassword)throw new Error("Enter your current password.");
   if(password.length<8)throw new Error("Use a password with at least 8 characters.");
   let activeSession=session;
   if(session.expires_at<=Math.floor(Date.now()/1000)+60){
@@ -79,7 +80,7 @@ export async function updateAccountPassword(session:AuthSession,password:string)
       throw new Error("Your password-reset session has expired. Request a new reset email and open the newest link. "+(error instanceof Error?error.message:""));
     }
   }
-  const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{method:"PUT",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({password})});
+  const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{method:"PUT",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({current_password:currentPassword,password})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
     const detail=data.msg||data.message||data.error_description||data.error||data.error_code||data.code;
@@ -202,6 +203,20 @@ export async function submitMyDistributorClaim(session:AuthSession,accountId:str
     account_id:accountId,scope,requested_name:name.trim(),requested_parent_name:parentName.trim()||null,
     ...scopedLinks,submitted_by:session.user.id,status:"pending"
   });
+}
+export async function submitDirectoryEntryProposal(session:AuthSession,accountId:string,payload:{entity_type:"company"|"division"|"brand"|"product";name:string;parent_name:string;details:Record<string,unknown>}){
+  const name=payload.name.trim();
+  if(name.length<2)throw new Error("Enter a name with at least 2 characters.");
+  const existing=await apiRequest("directory_entry_proposals?select=id,name,entity_type,parent_name,status&account_id=eq."+encodeURIComponent(accountId)+"&status=in.(pending,approved,correction_requested)",session);
+  const duplicate=(existing||[]).some((row:any)=>row.entity_type===payload.entity_type&&String(row.name||"").trim().toLowerCase()===name.toLowerCase()&&String(row.parent_name||"").trim().toLowerCase()===payload.parent_name.trim().toLowerCase());
+  if(duplicate)throw new Error("A matching proposal is already in your submissions.");
+  return apiRequest("directory_entry_proposals",session,"POST",{account_id:accountId,submitted_by:session.user.id,entity_type:payload.entity_type,name,parent_name:payload.parent_name.trim()||null,details:payload.details,status:"pending"},"return=representation");
+}
+export async function fetchAdminDirectoryProposals(session:AuthSession){
+  return apiRequest("directory_entry_proposals?select=id,account_id,entity_type,name,parent_name,details,status,admin_note,submitted_at,distributor_accounts(legal_business_name,login_email,business_city_name,business_district_name,business_state_name)&status=in.(pending,correction_requested)&order=submitted_at.asc&limit=500",session);
+}
+export async function reviewAdminDirectoryProposal(session:AuthSession,id:string,decision:"approved"|"rejected"|"correction_requested",note:string){
+  return apiRequest("directory_entry_proposals?id=eq."+encodeURIComponent(id),session,"PATCH",{status:decision,admin_note:note.trim()||null,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id},"return=representation");
 }
 export async function withdrawMyDistributorClaim(session:AuthSession,claimId:string){
   return apiRequest("distributorship_claims?id=eq."+encodeURIComponent(claimId),session,"PATCH",{status:"withdrawn"});
