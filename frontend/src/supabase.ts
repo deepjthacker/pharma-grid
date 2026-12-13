@@ -476,3 +476,28 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   return (Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===slug)
     ||(Array.isArray(rows)?rows[0]:null)||null;
 }
+
+export async function searchPublicDirectory(searchType:string,query:string){
+  const term=query.trim();
+  if(!term)return [];
+  const pattern="*"+encodeURIComponent(term)+"*";
+  const kinds=searchType==="Everything"?["Product","Company","Division","Brand","Distributor"]:[searchType];
+  const tasks=kinds.map(async(kind)=>{
+    if(kind==="Product"){
+      const rows=await searchPublicProducts(term);
+      return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:"product"}));
+    }
+    if(kind==="Company"||kind==="Division"||kind==="Brand"){
+      const table=kind==="Company"?"companies":kind==="Division"?"divisions":"brands";
+      const rows=await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=30",publicReadSession);
+      return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:kind.toLowerCase()}));
+    }
+    if(kind==="Distributor"){
+      const rows=await apiRequest("distributor_public_profiles?select=*,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&distributor_accounts.legal_business_name=ilike."+pattern+"&limit=30",publicReadSession);
+      return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,name:row.distributor_accounts?.legal_business_name||row.legal_business_name,record_type:"distributor"}));
+    }
+    return [];
+  });
+  const settled=await Promise.allSettled(tasks);
+  return settled.flatMap((result)=>result.status==="fulfilled"?result.value:[]);
+}
