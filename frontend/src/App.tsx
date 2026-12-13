@@ -1921,7 +1921,6 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [showAuthConfirm,setShowAuthConfirm] = useState(false);
   const [showInvitePassword,setShowInvitePassword] = useState(false);
   const [showInviteConfirm,setShowInviteConfirm] = useState(false);
-  const [forgotPasswordMode,setForgotPasswordMode] = useState(false);
   const [authBusy,setAuthBusy] = useState(false);
   const [authMessage,setAuthMessage] = useState("");
   const [authError,setAuthError] = useState("");
