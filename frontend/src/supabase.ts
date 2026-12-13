@@ -151,6 +151,9 @@ export async function fetchSearchDemandSummary(session:AuthSession){
 export async function setDistributorSponsorship(session:AuthSession,accountId:string,active:boolean,placement="directory",endsAt:string|null=null){
   return apiRequest("rpc/admin_set_distributor_sponsorship",session,"POST",{p_account_id:accountId,p_active:active,p_placement:placement,p_ends_at:endsAt});
 }
+export async function fetchAdminSponsorships(session:AuthSession){
+  return apiRequest("rpc/admin_list_distributor_sponsorships",session,"POST",{});
+}
 export async function submitDistributorRegistration(session:AuthSession,account:Record<string,unknown>,publicProfile:Record<string,unknown>,claims:Array<Record<string,unknown>>){
   return apiRequest("rpc/submit_distributor_registration",session,"POST",{p_account:account,p_public_profile:publicProfile,p_claims:claims});
 }
