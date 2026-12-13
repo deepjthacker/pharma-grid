@@ -343,7 +343,7 @@ export async function fetchAdminDistributors(session:AuthSession){
 }
 export async function fetchAdminDistributor360(session:AuthSession,accountId:string){
   if(!accountId)throw new Error("Select a distributor to open its management profile.");
-  const [accounts,profiles,applications,claims,serviceAreas,analyticsEvents,auditEvents,memberships,sponsorships,documents]=await Promise.all([
+  const [accounts,profiles,applications,claims,serviceAreas,analyticsEvents,auditEvents,memberships,sponsorships,documents,communications]=await Promise.all([
     apiRequest("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,city_id,district_id,state_id,account_status,review_note,submitted_at,reviewed_at,created_at,updated_at,business_city_name,business_district_name,business_state_name&id=eq."+encodeURIComponent(accountId),session),
     apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name,website_url,logo_url,business_description,public_listing_enabled,updated_at&account_id=eq."+encodeURIComponent(accountId),session),
     apiRequest("distributor_applications?select=id,status,submitted_at,reviewed_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=submitted_at.desc",session),
@@ -353,7 +353,8 @@ export async function fetchAdminDistributor360(session:AuthSession,accountId:str
     apiRequest("audit_events?select=id,actor_user_id,entity_type,entity_id,action,details,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.desc&limit=200",session),
     apiRequest("distributor_memberships?select=user_id,member_role,membership_status,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.asc",session),
     apiRequest("rpc/admin_list_distributor_sponsorships",session,"POST",{}),
-    apiRequest("distributor_documents?select=id,document_type,document_label,document_number,original_filename,mime_type,file_size,expires_on,verification_status,uploaded_by,uploaded_at,reviewed_by,reviewed_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=uploaded_at.desc",session)
+    apiRequest("distributor_documents?select=id,document_type,document_label,document_number,original_filename,mime_type,file_size,expires_on,verification_status,uploaded_by,uploaded_at,reviewed_by,reviewed_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=uploaded_at.desc",session),
+    apiRequest("rpc/admin_list_distributor_communications",session,"POST",{p_account_id:accountId})
   ]);
   const claimRows=Array.isArray(claims)?claims:[];
   const ids=(key:string)=>Array.from(new Set(claimRows.map((row:any)=>row[key]).filter((value:any)=>typeof value==="string"&&value.length>0)));
@@ -378,7 +379,8 @@ export async function fetchAdminDistributor360(session:AuthSession,accountId:str
     auditEvents:Array.isArray(auditEvents)?auditEvents:[],
     memberships:Array.isArray(memberships)?memberships:[],
     sponsorships:activeSponsorships,
-    documents:Array.isArray(documents)?documents:[]
+    documents:Array.isArray(documents)?documents:[],
+    communications:Array.isArray(communications)?communications:[]
   };
 }
 export async function uploadAdminDistributorDocument(session:AuthSession,accountId:string,file:File,metadata:{documentType:"gst_certificate"|"drug_licence"|"other";documentLabel:string;documentNumber:string;expiresOn:string}){
