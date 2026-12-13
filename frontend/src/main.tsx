@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
+
 import "./styles.css";
 
 if ("serviceWorker" in navigator) {
@@ -11,8 +11,12 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+const root=ReactDOM.createRoot(document.getElementById("root")!);
+const path=window.location.pathname.replace(/\\/+$/,"");
+const workspace=new URLSearchParams(window.location.search).get("workspace");
+const portal=path.endsWith("/admin")||path.endsWith("/distributor")||workspace==="admin"||workspace==="distributor";
+if(portal){
+  void import("./App").then(({default:App})=>root.render(<React.StrictMode><App/></React.StrictMode>));
+}else{
+  void import("./PublicApp").then(({default:PublicApp})=>root.render(<React.StrictMode><PublicApp/></React.StrictMode>));
+}
