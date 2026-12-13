@@ -266,7 +266,7 @@ export async function createAdminDistributor(session:AuthSession,account:Record<
   if(!row?.id)throw new Error("The distributor account was not created.");
   try{
     await apiRequest("distributor_public_profiles",session,"POST",{...profile,account_id:row.id},"return=representation");
-    if(account.account_status==="approved")await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(row.id),session,"PATCH",{account_status:"approved",reviewed_at:new Date().toISOString(),reviewed_by:session.user.id},"return=representation");
+    if(account.account_status==="approved")await apiRequest("rpc/admin_review_distributor_account",session,"POST",{p_account_id:row.id,p_decision:"approved",p_note:null});
     return row;
   }catch(error){
     try{await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(row.id),session,"DELETE",undefined,"return=representation");}catch{}
@@ -275,11 +275,9 @@ export async function createAdminDistributor(session:AuthSession,account:Record<
 }
 export async function updateAdminDistributor(session:AuthSession,id:string,account:Record<string,unknown>,profile:Record<string,unknown>){
   if(!id)throw new Error("Select a distributor before editing.");
-  const updated=await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(id),session,"PATCH",account,"return=representation");
-  if(!Array.isArray(updated)||updated.length===0)throw new Error("Distributor business details were not updated.");
-  const profileUpdated=await apiRequest("distributor_public_profiles?account_id=eq."+encodeURIComponent(id),session,"PATCH",profile,"return=representation");
-  if(!Array.isArray(profileUpdated)||profileUpdated.length===0)throw new Error("Business details were updated, but the public contact profile could not be updated. Reopen this distributor and retry the profile fields.");
-  return updated[0];
+  const updated=await apiRequest("rpc/admin_update_distributor",session,"POST",{p_account_id:id,p_account:account,p_profile:profile});
+  if(!updated?.id)throw new Error("Distributor business details were not updated.");
+  return updated;
 }
 export async function deleteAdminDistributor(session:AuthSession,id:string){
   if(!id)throw new Error("Select a distributor before deleting.");
