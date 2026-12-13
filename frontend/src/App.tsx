@@ -414,8 +414,8 @@ function App() {
                   <Icon size={17}/><span>{item.label}</span>
                 </button>;
               })}
-              {adminNav.filter(item => ["reports","demand","admin-roles"].includes(item.id) && (item.id!=="admin-roles" || adminRoleName==="admin") && (adminRoleName==="admin" || (item.id==="reports" && ["review_manager","data_manager","distributor_manager"].includes(adminRoleName||"")) || (item.id==="demand" && adminRoleName==="analytics_viewer"))).map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setMobileOpen(false);}}><Icon size={17}/><span>{item.label}</span></button>;})}
               </>}
+              {adminNav.filter(item => ["reports","demand","admin-roles"].includes(item.id) && (item.id!=="admin-roles" || adminRoleName==="admin") && (adminRoleName==="admin" || (item.id==="reports" && ["review_manager","data_manager","distributor_manager"].includes(adminRoleName||"")) || (item.id==="demand" && adminRoleName==="analytics_viewer"))).map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setMobileOpen(false);}}><Icon size={17}/><span>{item.label}</span></button>;})}
             </nav>
             <div className="sidebar-help"><CircleHelp size={17}/><span><b>Need help?</b><small>Each section includes simple steps. You do not need to know coding.</small></span></div>
             <div className="sidebar-foot"><span className="live-dot"/> Live database · Admin access</div>
