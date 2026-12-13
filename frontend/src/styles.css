@@ -566,3 +566,11 @@ body{zoom:1.08}
 .public-product-title-link{display:inline-block;color:#0f294a;font-weight:750;text-decoration:none}
 .public-product-title-link:hover{color:#218b92;text-decoration:underline}
 @media(max-width:640px){.public-detail-wrap{width:calc(100% - 28px);padding-top:18px}.public-detail-hero,.public-detail-card{padding:20px}.public-detail-grid{grid-template-columns:1fr}.public-detail-hero h1{font-size:30px}.public-breadcrumb{font-size:11px}}
+
+
+/* Password visibility controls */
+.password-input-wrap{position:relative;display:flex;align-items:center;width:100%}
+.password-input-wrap input{width:100%;padding-right:48px}
+.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:#64748b;cursor:pointer}
+.password-toggle:hover{background:#eef4f7;color:#0f294a}
+.password-toggle:focus-visible{outline:2px solid #25969e;outline-offset:2px}
