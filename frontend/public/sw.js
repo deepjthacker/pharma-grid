@@ -1,5 +1,5 @@
 const CACHE_NAME = "pharma-grid-app-v1";
-const APP_SHELL = "./";
+const APP_SHELL = "/app/";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
