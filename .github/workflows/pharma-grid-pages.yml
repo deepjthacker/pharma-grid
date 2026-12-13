@@ -4,7 +4,9 @@ on:
     branches: [main]
     paths:
       - "frontend/**"
-      - "index.html"\n      - "404.html"\n      - "network/**"
+      - "index.html"
+      - "404.html"
+      - "network/**"
       - "manifest.webmanifest"
       - "distributor-portal.html"
       - "location-test.html"
