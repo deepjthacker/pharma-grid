@@ -727,3 +727,15 @@ body{zoom:1.08}
 .detail-card h2{margin:6px 0 14px}
 .detail-card label{display:grid;gap:7px;margin:16px 0}
 .detail-card textarea{width:100%;padding:10px;border:1px solid var(--border,#cbd5e1);border-radius:8px;font:inherit}
+
+/* Distributor bulk directory contribution */
+.bulk-contribution-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.bulk-file-label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.bulk-file-label input{display:none}
+.bulk-contribution-table{border:1px solid var(--border,#dce4eb);border-radius:12px;overflow:auto;margin:14px 0}
+.bulk-contribution-head,.bulk-contribution-row{display:grid;grid-template-columns:1.05fr 1fr 1fr 1.35fr 1.05fr 34px;gap:8px;align-items:center;min-width:880px;padding:10px}
+.bulk-contribution-head{background:#f4f7fa;color:#526274;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.bulk-contribution-row{border-top:1px solid var(--border,#e4eaf0)}
+.bulk-contribution-row input{width:100%;min-width:0;padding:9px;border:1px solid #d7e0e8;border-radius:7px;font:inherit;font-size:12px}
+.bulk-match-status{font-size:11px;color:#526274;line-height:1.35}
+@media(max-width:720px){.bulk-contribution-toolbar>*{flex:1 1 100%}.bulk-contribution-table{margin-inline:-8px}.bulk-contribution-head,.bulk-contribution-row{min-width:850px}}
