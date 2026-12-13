@@ -739,3 +739,5 @@ body{zoom:1.08}
 .bulk-contribution-row input{width:100%;min-width:0;padding:9px;border:1px solid #d7e0e8;border-radius:7px;font:inherit;font-size:12px}
 .bulk-match-status{font-size:11px;color:#526274;line-height:1.35}
 @media(max-width:720px){.bulk-contribution-toolbar>*{flex:1 1 100%}.bulk-contribution-table{margin-inline:-8px}.bulk-contribution-head,.bulk-contribution-row{min-width:1120px}}
+
+.public-sponsored-label{display:inline-flex;align-items:center;margin-left:7px;padding:3px 7px;border-radius:999px;background:#fff4df;color:#8b6220;font-size:9px;font-weight:800;letter-spacing:.2px;vertical-align:middle}
