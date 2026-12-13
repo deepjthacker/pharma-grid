@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics";
+type AdminPage = "home" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean };
 
@@ -180,6 +180,7 @@ const findDirectoryMatches = (query:string) => PREVIEW_PRODUCTS
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
   { id: "applications", label: "Distributor registrations", icon: Users, count: "Needs review" },
+  { id: "directory-proposals", label: "New directory proposals", icon: ClipboardList, count: "Review first" },
   { id: "all-distributors", label: "All distributors", icon: Building2 },
   { id: "changes", label: "Distributorship reviews", icon: ClipboardList, count: "Review first" },
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
@@ -401,7 +402,7 @@ function App() {
                   </button>;
                 })}
               </div>}
-              {adminNav.filter(item => ["directory","analytics"].includes(item.id)).map(item => {
+              {adminNav.filter(item => ["directory","directory-proposals","analytics"].includes(item.id)).map(item => {
                 const Icon = item.icon;
                 return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
                   <Icon size={17}/><span>{item.label}</span>
@@ -425,6 +426,7 @@ function App() {
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage session={session!} onNotice={showNotice} onNavigate={setPage}/>}
+              {page === "directory-proposals" && <DirectoryProposalsPage session={session!} onNotice={showNotice}/ >}
               {page === "directory-companies" && <DirectoryEntityPage session={session!} kind="companies" onNotice={showNotice} onBack={()=>setPage("directory")} onOpenSubsidiaries={()=>setPage("directory-subsidiaries")}/>}
               {page === "directory-subsidiaries" && <DirectoryEntityPage session={session!} kind="subsidiary_companies" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
               {page === "directory-divisions" && <DirectoryEntityPage session={session!} kind="divisions" onNotice={showNotice} onBack={()=>setPage("directory")}/>}
@@ -1986,6 +1988,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [servicePin,setServicePin]=useState("");
   const [serviceBusy,setServiceBusy]=useState(false);
   const [serviceMessage,setServiceMessage]=useState("");
+  const [currentPassword,setCurrentPassword]=useState("");
   const [newPassword,setNewPassword]=useState("");
   const [confirmNewPassword,setConfirmNewPassword]=useState("");
   const [passwordBusy,setPasswordBusy]=useState(false);
@@ -2187,8 +2190,8 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
             </div>}
 
             {dashboardTab==="settings"&&<div className="dashboard-panel"><h2>Account & security</h2><p className="dashboard-subtitle">Manage your sign-in security and password.</p><div className="dashboard-detail-grid"><div><small>Login email</small><b>{session.user.email}</b></div><div><small>Business account</small><b>{statusLabel(account.account_status)}</b></div><div><small>Registration application</small><b>{statusLabel(application?.status||"Not found")}</b></div></div>
-              <h3 className="portfolio-section-title">Change password</h3><div className="dashboard-form-grid"><label>New password<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="At least 8 characters"/></label><label>Confirm new password<input type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Re-enter new password"/></label></div>
-              {passwordMessage&&<p className="dashboard-note">{passwordMessage}</p>}<button className="primary-button" disabled={passwordBusy||newPassword.length<8||newPassword!==confirmNewPassword} onClick={async()=>{setPasswordBusy(true);setPasswordMessage("");try{await updateAccountPassword(session,newPassword);setNewPassword("");setConfirmNewPassword("");setPasswordMessage("Password changed successfully.");}catch(err){setPasswordMessage(err instanceof Error?err.message:"Could not change password.");}finally{setPasswordBusy(false);}}}>{passwordBusy?"Updating…":"Change password"}</button>
+              <h3 className="portfolio-section-title">Change password</h3><div className="dashboard-form-grid"><label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} placeholder="Enter your current password"/></label><label>New password<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="At least 8 characters"/></label><label>Confirm new password<input type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Re-enter new password"/></label></div>
+              {passwordMessage&&<p className="dashboard-note">{passwordMessage}</p>}<button className="primary-button" disabled={passwordBusy||!currentPassword||newPassword.length<8||newPassword!==confirmNewPassword} onClick={async()=>{setPasswordBusy(true);setPasswordMessage("");try{await updateAccountPassword(session,currentPassword,newPassword);setCurrentPassword("");setNewPassword("");setConfirmNewPassword("");setPasswordMessage("Password changed successfully.");}catch(err){setPasswordMessage(err instanceof Error?err.message:"Could not change password.");}finally{setPasswordBusy(false);}}}>{passwordBusy?"Updating…":"Change password"}</button>
               <p className="dashboard-note">Forgot password? Sign out and use the Forgot password link on the distributor sign-in page. Never share your password or reset link.</p><button className="outline-button" onClick={logout}>Sign out securely</button>
             </div>}
             {account.account_status==="correction_requested"&&<p className="auth-message">Your administrator has requested corrections. Please contact Pharma Grid support.</p>}
