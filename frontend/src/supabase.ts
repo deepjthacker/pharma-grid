@@ -65,8 +65,8 @@ export async function signInWithEmail(email:string,password:string){
   const data=await authRequest("token?grant_type=password",{email:email.trim().toLowerCase(),password});
   const session=toSession(data);if(!session)throw new Error("Sign-in returned no session. Confirm your email address and try again.");saveSession(session);return session;
 }
-export async function updateAccountPassword(session:AuthSession,currentPassword:string,password:string){
-  if(!currentPassword)throw new Error("Enter your current password.");
+export async function updateAccountPassword(session:AuthSession,password:string,currentPassword?:string){
+  if(currentPassword!==undefined&&!currentPassword)throw new Error("Enter your current password.");
   if(password.length<8)throw new Error("Use a password with at least 8 characters.");
   let activeSession=session;
   if(session.expires_at<=Math.floor(Date.now()/1000)+60){
@@ -80,7 +80,7 @@ export async function updateAccountPassword(session:AuthSession,currentPassword:
       throw new Error("Your password-reset session has expired. Request a new reset email and open the newest link. "+(error instanceof Error?error.message:""));
     }
   }
-  const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{method:"PUT",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({current_password:currentPassword,password})});
+  const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{method:"PUT",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},body:JSON.stringify(currentPassword===undefined?{password}:{current_password:currentPassword,password})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
     const detail=data.msg||data.message||data.error_description||data.error||data.error_code||data.code;
