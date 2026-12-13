@@ -449,3 +449,30 @@ export async function createAdminCoverageRecord(session:AuthSession,payload:Reco
 export async function updateAdminCoverageRecord(session:AuthSession,id:string,payload:Record<string,unknown>){
   return apiRequest("distributorship_claims?id=eq."+encodeURIComponent(id),session,"PATCH",payload,"return=representation");
 }
+
+
+export type PublicDirectoryKind="product"|"company"|"division"|"brand"|"distributor"|"composition"|"city";
+export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:string){
+  const query=decodeURIComponent(slug).replace(/-/g," ").trim();
+  const pattern="*"+encodeURIComponent(query)+"*";
+  let rows:any[]=[];
+  if(kind==="product"){
+    const found=await searchPublicProducts(query);
+    rows=Array.isArray(found)?found:[];
+    const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+    return rows.find((row:any)=>norm(row.name)===slug)||rows[0]||null;
+  }
+  if(kind==="company"||kind==="division"||kind==="brand"){
+    const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
+    rows=await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
+  }else if(kind==="distributor"){
+    rows=await apiRequest("distributor_public_profiles?select=*,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,business_address,account_status)&distributor_accounts.legal_business_name=ilike."+pattern+"&limit=20",publicReadSession);
+  }else if(kind==="composition"){
+    rows=await apiRequest("active_ingredients?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
+  }else{
+    rows=await apiRequest("location_cities?select=*&name=ilike."+pattern+"&is_verified=eq.true&limit=20",publicReadSession);
+  }
+  const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  return (Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===slug)
+    ||(Array.isArray(rows)?rows[0]:null)||null;
+}
