@@ -216,7 +216,7 @@ export async function fetchPublicProductDistributors(productIds:string[]){
 }
 export async function trackDistributorEvent(accountId:string,eventType:"profile_view"|"search_impression"|"product_click"|"call_click"|"whatsapp_click"|"copy_click"|"contact_reveal",productId?:string){
   const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/rest/v1/distributor_analytics_events",{
-    method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},
+    method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},keepalive:true,
     body:JSON.stringify({account_id:accountId,event_type:eventType,...(productId?{product_id:productId}:{})})
   });
   if(!response.ok)throw new Error("Analytics event could not be recorded.");
