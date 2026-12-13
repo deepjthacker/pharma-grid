@@ -203,6 +203,17 @@ export async function addMyDistributorServiceArea(session:AuthSession,accountId:
 export async function removeMyDistributorServiceArea(session:AuthSession,id:string){
   return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"DELETE");
 }
+
+export async function fetchPublicProductDistributors(productIds:string[]){
+  if(!productIds.length)return [];
+  const filter="("+productIds.map(id=>encodeURIComponent(id)).join(",")+")";
+  const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/rest/v1/product_distributor_listings?select=*&product_id=in."+filter,{
+    headers:{apikey:SUPABASE_PUBLISHABLE_KEY}
+  });
+  const data=await response.json().catch(()=>[]);
+  if(!response.ok)throw new Error(data?.message||"Could not load distributors for these products.");
+  return Array.isArray(data)?data:[];
+}
 export async function trackDistributorEvent(accountId:string,eventType:"profile_view"|"search_impression"|"product_click"|"call_click"|"whatsapp_click"|"copy_click"|"contact_reveal",productId?:string){
   const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/rest/v1/distributor_analytics_events",{
     method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},
