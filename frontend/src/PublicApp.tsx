@@ -21,7 +21,7 @@ function PublicRecordPage({route}:{route:PublicRoute}){
     return ()=>{active=false;};
   },[route.kind,route.slug]);
   const linked=record?.distributor_accounts||{};
-  const title=record?.name||record?.legal_business_name||linked?.legal_business_name||route.slug.replace(/-/g," ").replace(/\\b\\w/g,(c:string)=>c.toUpperCase());
+  const title=record?.name||record?.legal_business_name||linked?.legal_business_name||route.slug.replace(/-/g," ").replace(/\b\w/g,(c:string)=>c.toUpperCase());
   useEffect(()=>{
     document.title=title+" | Pharma Grid";
     let meta=document.querySelector('meta[name="description"]') as HTMLMetaElement|null;
