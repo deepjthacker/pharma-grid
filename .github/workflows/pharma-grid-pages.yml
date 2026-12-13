@@ -1,4 +1,5 @@
 name: Build and deploy Pharma Grid
+# Publish the root search homepage, network page and public detail-route fallback.
 on:
   push:
     branches: [main]
