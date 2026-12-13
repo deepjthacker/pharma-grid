@@ -51,6 +51,10 @@ jobs:
           cp *.png _site/
           cp manifest.webmanifest _site/manifest.webmanifest
           cp -R frontend/dist/. _site/app/
+          mkdir -p _site/admin _site/distributor
+          cp frontend/dist/index.html _site/admin/index.html
+          cp frontend/dist/index.html _site/distributor/index.html
+          sed -i 's|="./assets/|="/app/assets/|g; s|href="./icons/|href="/app/icons/|g' _site/admin/index.html _site/distributor/index.html
           mkdir -p _site/app/icons
           convert "Pharma Grid.png" -resize 192x192 -gravity center -background white -extent 192x192 _site/app/icons/icon-192.png
           convert "Pharma Grid.png" -resize 512x512 -gravity center -background white -extent 512x512 _site/app/icons/icon-512.png
