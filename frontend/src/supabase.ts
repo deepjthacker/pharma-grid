@@ -120,6 +120,10 @@ export async function getAdminRole(session:AuthSession):Promise<boolean>{
   const rows=await apiRequest(`user_roles?select=role&user_id=eq.${encodeURIComponent(session.user.id)}`,session);
   return Array.isArray(rows)&&rows.some((row:any)=>["admin","review_manager","data_manager","distributor_manager","analytics_viewer"].includes(row.role));
 }
+export async function getMyAdminRole(session:AuthSession):Promise<string|null>{
+  const rows=await apiRequest(`user_roles?select=role&user_id=eq.${encodeURIComponent(session.user.id)}`,session);
+  return Array.isArray(rows)?(rows.find((row:any)=>["admin","review_manager","data_manager","distributor_manager","analytics_viewer"].includes(row.role))?.role||null):null;
+}
 export async function fetchAdminRoles(session:AuthSession){
   return apiRequest("rpc/admin_list_user_roles",session,"POST",{});
 }
