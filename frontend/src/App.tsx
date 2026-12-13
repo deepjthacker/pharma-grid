@@ -225,8 +225,15 @@ function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
 }
 
 function App() {
-  const [workspace, setWorkspace] = useState<Workspace>(()=>{ const requested=new URLSearchParams(window.location.search).get("workspace"); return requested==="admin"?"admin":requested==="distributor"?"distributor":"retailer"; });
-  const [page, setPage] = useState<AdminPage>("home");
+  const workspaceFromLocation = ():Workspace => {
+    const path=window.location.pathname.replace(/\/+$/,"");
+    if(path.endsWith("/admin")) return "admin";
+    if(path.endsWith("/distributor")) return "distributor";
+    const requested=new URLSearchParams(window.location.search).get("workspace");
+    return requested==="admin"?"admin":requested==="distributor"?"distributor":"retailer";
+  };
+  const [workspace, setWorkspace] = useState<Workspace>(workspaceFromLocation);
+  const [page, setPageState] = useState<AdminPage>(() => (window.history.state?.page as AdminPage) || "home");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [productMenuOpen, setProductMenuOpen] = useState(false);
   const [distributorMenuOpen, setDistributorMenuOpen] = useState(false);
@@ -238,6 +245,22 @@ function App() {
   const [authReady, setAuthReady] = useState(false);
   const [adminRole, setAdminRole] = useState(false);
 
+  useEffect(() => {
+    if(!window.history.state?.pharmaGrid) window.history.replaceState({pharmaGrid:true,workspace:workspaceFromLocation(),page:"home"},"",window.location.href);
+    const handlePopState=(event:PopStateEvent)=>{
+      setWorkspace(workspaceFromLocation());
+      setPageState((event.state?.page as AdminPage)||"home");
+      setMobileOpen(false);
+      setNotice("");
+    };
+    window.addEventListener("popstate",handlePopState);
+    return ()=>window.removeEventListener("popstate",handlePopState);
+  }, []);
+  const setPage=(next:AdminPage)=>{
+    window.history.pushState({pharmaGrid:true,workspace:"admin",page:next},"","/admin/");
+    setPageState(next);
+    setMobileOpen(false);
+  };
   useEffect(() => { loadAuthSession().then(setSession).finally(() => setAuthReady(true)); }, []);
   useEffect(() => {
     if (!session) { setAdminRole(false); return; }
@@ -250,7 +273,11 @@ function App() {
 
   const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? (page==="directory-companies"?"Companies":page==="directory-subsidiaries"?"Subsidiary companies":page==="directory-divisions"?"Divisions":page==="directory-brands"?"Brands":"Home"), [page]);
   const showNotice = (message: string) => setNotice(message);
-  const changeWorkspace = (next: Workspace) => { setWorkspace(next); setMobileOpen(false); setNotice(""); };
+  const changeWorkspace = (next: Workspace) => {
+    const path=next==="admin"?"/admin/":next==="distributor"?"/distributor/":"/app/";
+    window.history.pushState({pharmaGrid:true,workspace:next,page:"home"},"",path);
+    setWorkspace(next); setPageState("home"); setMobileOpen(false); setNotice("");
+  };
 
   if (workspace === "admin" && !authReady) return <div className="auth-loading">Connecting securely to Pharma Grid…</div>;
   if (workspace === "admin" && !session) return <AuthScreen onAuthenticated={setSession} onGoDistributor={() => changeWorkspace("distributor")} />;
