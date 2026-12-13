@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": req.headers.get("Origin") === "https://pharmagrid.online" || req.headers.get("Origin") === "https://www.pharmagrid.online" || req.headers.get("Origin") === "https://deepjthacker.github.io" ? (req.headers.get("Origin") || "https://pharmagrid.online") : "https://pharmagrid.online",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -15,7 +15,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed." });
 
   const authorization = req.headers.get("Authorization") || "";
-  const token = authorization.replace(/^Bearer\\s+/i, "");
+  const token = authorization.replace(/^Bearer\s+/i, "");
   if (!token) return json(401, { error: "Administrator sign-in is required." });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -51,7 +51,7 @@ Deno.serve(async (req: Request) => {
   if (account.account_status !== "approved") return json(409, { error: "Only approved distributor accounts can receive login invitations." });
 
   const email = String(account.login_email || "").trim().toLowerCase();
-  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json(400, { error: "Add a valid account email to this distributor before sending an invitation." });
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: "Add a valid account email to this distributor before sending an invitation." });
 
   const { data: existingMemberships, error: membershipLookupError } = await admin
     .from("distributor_memberships")
@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
       account_id: account.id,
       user_id: invitedUser.id,
       member_role: "owner",
-      membership_status: "invited",
+      membership_status: "active",
     }, { onConflict: "account_id,user_id" });
 
   if (membershipError) {
