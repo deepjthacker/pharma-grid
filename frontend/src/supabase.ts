@@ -183,6 +183,16 @@ export async function searchDistributorDirectory(session:AuthSession,scope:"comp
   return apiRequest(table+"?select="+fields[scope]+"&name=ilike."+pattern+"&order=name.asc&limit=30",session);
 }
 export async function submitMyDistributorClaim(session:AuthSession,accountId:string,scope:"company"|"division"|"brand"|"product",name:string,parentName:string,linked:Record<string,string|null>={}){
+  const existing=await apiRequest("distributorship_claims?select=id,scope,requested_name,requested_parent_name,company_id,division_id,brand_id,product_id,status&account_id=eq."+encodeURIComponent(accountId)+"&status=neq.withdrawn",session);
+  const targetId=linked.product_id||linked.brand_id||linked.division_id||linked.company_id||null;
+  const duplicate=(existing||[]).some((row:any)=>{
+    if(row.scope!==scope)return false;
+    const existingId=row.product_id||row.brand_id||row.division_id||row.company_id||null;
+    if(targetId&&existingId)return targetId===existingId;
+    return String(row.requested_name||"").trim().toLowerCase()===name.trim().toLowerCase()
+      &&String(row.requested_parent_name||"").trim().toLowerCase()===parentName.trim().toLowerCase();
+  });
+  if(duplicate)throw new Error("This distributorship is already in your list or awaiting review.");
   return apiRequest("distributorship_claims",session,"POST",{
     account_id:accountId,scope,requested_name:name.trim(),requested_parent_name:parentName.trim()||null,
     company_id:linked.company_id||null,division_id:linked.division_id||null,brand_id:linked.brand_id||null,product_id:linked.product_id||null,
