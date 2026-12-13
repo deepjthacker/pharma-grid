@@ -623,7 +623,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
     rows=await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else if(kind==="distributor"){
-    rows=await apiRequest("distributor_public_profiles?select=*,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,business_address,account_status)&distributor_accounts.legal_business_name=ilike."+pattern+"&limit=20",publicReadSession);
+    rows=await apiRequest("distributor_public_profiles?select=*,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,business_address,account_status)&public_listing_enabled=eq.true&distributor_accounts.account_status=eq.approved&distributor_accounts.legal_business_name=ilike."+pattern+"&limit=20",publicReadSession);
   }else if(kind==="composition"){
     rows=await apiRequest("active_ingredients?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else{
