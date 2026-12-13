@@ -59,7 +59,7 @@ export async function updateAccountPassword(session:AuthSession,password:string)
       throw new Error("Your password-reset session has expired. Request a new reset email and open the newest link. "+(error instanceof Error?error.message:""));
     }
   }
-  const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{method:"PATCH",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({password})});
+  const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{method:"PUT",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({password})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
     const detail=data.msg||data.message||data.error_description||data.error||data.error_code||data.code;
