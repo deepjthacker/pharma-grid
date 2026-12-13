@@ -307,7 +307,8 @@ function App() {
   const [distributorStep, setDistributorStep] = useState(1);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [adminRole, setAdminRole] = useState(false);\n  const [publicRoute,setPublicRoute]=useState<PublicRoute|null>(()=>{const routeParam=new URLSearchParams(window.location.search).get("route");return parsePublicRoute(routeParam||window.location.pathname);});
+  const [adminRole, setAdminRole] = useState(false);
+  const [publicRoute,setPublicRoute]=useState<PublicRoute|null>(()=>{const routeParam=new URLSearchParams(window.location.search).get("route");return parsePublicRoute(routeParam||window.location.pathname);});
 
   useEffect(() => {
     const params=new URLSearchParams(window.location.search);
@@ -348,7 +349,8 @@ function App() {
     setWorkspace(next); setPageState("home"); setMobileOpen(false); setNotice("");
   };
 
-  if (workspace === "retailer" && publicRoute) return <PublicRecordPage route={publicRoute}/>;\n  if (workspace === "admin" && !authReady) return <div className="auth-loading">Connecting securely to Pharma Grid…</div>;
+  if (workspace === "retailer" && publicRoute) return <PublicRecordPage route={publicRoute}/>;
+  if (workspace === "admin" && !authReady) return <div className="auth-loading">Connecting securely to Pharma Grid…</div>;
   if (workspace === "admin" && !session) return <AuthScreen onAuthenticated={setSession} onGoDistributor={() => changeWorkspace("distributor")} />;
   if (workspace === "admin" && !adminRole) return <AdminAccessPending session={session!} onSignOut={async()=>{await signOut(session);setSession(null);}} />;
 
