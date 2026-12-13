@@ -118,7 +118,34 @@ async function apiRequest(path:string,session:AuthSession,method="GET",body?:unk
 }
 export async function getAdminRole(session:AuthSession):Promise<boolean>{
   const rows=await apiRequest(`user_roles?select=role&user_id=eq.${encodeURIComponent(session.user.id)}`,session);
-  return Array.isArray(rows)&&rows.some((row:any)=>row.role==="admin");
+  return Array.isArray(rows)&&rows.some((row:any)=>["admin","review_manager","data_manager","distributor_manager","analytics_viewer"].includes(row.role));
+}
+export async function fetchAdminRoles(session:AuthSession){
+  return apiRequest("rpc/admin_list_user_roles",session,"POST",{});
+}
+export async function assignAdminRole(session:AuthSession,email:string,role:string){
+  return apiRequest("rpc/admin_assign_user_role",session,"POST",{p_email:email,p_role:role});
+}
+export async function removeAdminRole(session:AuthSession,userId:string){
+  return apiRequest("rpc/admin_remove_user_role",session,"POST",{p_user_id:userId});
+}
+export async function submitDirectoryDispute(session:AuthSession|null,payload:{entity_type:string;reason:string;explanation?:string;product_id?:string;account_id?:string;company_id?:string;brand_id?:string}){
+  return apiRequest("rpc/submit_directory_dispute",session||publicReadSession,"POST",{p_entity_type:payload.entity_type,p_reason:payload.reason,p_explanation:payload.explanation||null,p_product_id:payload.product_id||null,p_account_id:payload.account_id||null,p_company_id:payload.company_id||null,p_brand_id:payload.brand_id||null});
+}
+export async function fetchDirectoryDisputes(session:AuthSession,status:string|null="pending"){
+  return apiRequest("rpc/admin_list_directory_disputes",session,"POST",{p_status:status});
+}
+export async function reviewDirectoryDispute(session:AuthSession,id:string,decision:string,note:string){
+  return apiRequest("rpc/admin_review_directory_dispute",session,"POST",{p_dispute_id:id,p_decision:decision,p_note:note});
+}
+export async function recordSearchDemand(searchType:string,term:string,resultCount:number,distributorCount:number){
+  return apiRequest("rpc/record_search_demand",publicReadSession,"POST",{p_search_type:searchType,p_search_term:term,p_result_count:resultCount,p_distributor_count:distributorCount});
+}
+export async function fetchSearchDemandSummary(session:AuthSession){
+  return apiRequest("rpc/admin_search_demand_summary",session,"POST",{});
+}
+export async function setDistributorSponsorship(session:AuthSession,accountId:string,active:boolean,placement="directory",endsAt:string|null=null){
+  return apiRequest("rpc/admin_set_distributor_sponsorship",session,"POST",{p_account_id:accountId,p_active:active,p_placement:placement,p_ends_at:endsAt});
 }
 export async function submitDistributorRegistration(session:AuthSession,account:Record<string,unknown>,publicProfile:Record<string,unknown>,claims:Array<Record<string,unknown>>){
   return apiRequest("rpc/submit_distributor_registration",session,"POST",{p_account:account,p_public_profile:publicProfile,p_claims:claims});
