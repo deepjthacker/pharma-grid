@@ -281,6 +281,9 @@ export async function removeMyDistributorServiceArea(session:AuthSession,id:stri
   return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"DELETE");
 }
 
+async function fetchSponsoredAccountIds():Promise<Set<string>>{
+  try{const rows=await apiRequest("rpc/list_active_sponsored_distributors",publicReadSession,"POST",{});return new Set((Array.isArray(rows)?rows:[]).map((row:any)=>String(row.account_id)));}catch{return new Set<string>();}
+}
 export async function fetchPublicProductDistributors(productIds:string[]){
   if(!productIds.length)return [];
   const filter="("+productIds.map(id=>encodeURIComponent(id)).join(",")+")";
@@ -289,7 +292,8 @@ export async function fetchPublicProductDistributors(productIds:string[]){
   });
   const data=await response.json().catch(()=>[]);
   if(!response.ok)throw new Error(data?.message||"Could not load distributors for these products.");
-  return Array.isArray(data)?data:[];
+  const sponsored=await fetchSponsoredAccountIds();
+  return Array.isArray(data)?data.map((row:any)=>({...row,is_sponsored:sponsored.has(String(row.account_id))})):[];
 }
 export async function trackDistributorEvent(accountId:string,eventType:"profile_view"|"search_impression"|"product_click"|"call_click"|"whatsapp_click"|"copy_click"|"contact_reveal",productId?:string){
   const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/rest/v1/distributor_analytics_events",{
@@ -731,5 +735,7 @@ export async function searchPublicDirectory(searchType:string,query:string){
     return [];
   });
   const settled=await Promise.allSettled(tasks);
-  return settled.flatMap((result)=>result.status==="fulfilled"?result.value:[]);
+  const combined=settled.flatMap((result)=>result.status==="fulfilled"?result.value:[]);
+  const sponsored=await fetchSponsoredAccountIds();
+  return combined.map((row:any)=>row.record_type==="distributor"&&sponsored.has(String(row.account_id))?{...row,is_sponsored:true}:row);
 }
