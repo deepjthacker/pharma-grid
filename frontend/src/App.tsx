@@ -7,7 +7,7 @@ import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
   Activity, ArrowRight, Building2, CheckCircle2, ChevronRight, ChevronDown, ClipboardList,
   FileSpreadsheet, LayoutDashboard, MapPin, PackageSearch, Search, ShieldCheck, Package, Plus, Save, RefreshCw, Pencil, Trash2,
-  Users, UploadCloud, CircleHelp, Menu, X, Database, Send, Eye, EyeOff
+  Users, UploadCloud, CircleHelp, Menu, X, Database, Send, Eye, EyeOff, Clock3, Layers
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
