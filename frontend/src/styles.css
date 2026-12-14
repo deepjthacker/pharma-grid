@@ -796,3 +796,87 @@ body{zoom:1.08}
 .document-list-row>div:first-child{display:flex;flex-direction:column;gap:5px;min-width:0}.document-list-row small{color:var(--muted,#667789);overflow-wrap:anywhere}
 .document-list-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
 @media(max-width:700px){.document-upload-form{grid-template-columns:1fr}.document-upload-form .document-file-field{grid-column:auto}.document-list-row{align-items:flex-start;flex-direction:column}.document-list-actions{width:100%;justify-content:space-between}.distributor-product-search{padding:9px 12px;font-size:13px}}
+
+
+/* Distributor catalogue — premium collection cards and clear product controls */
+.distributor-catalogue-panel{padding:clamp(16px,2.4vw,26px);background:linear-gradient(180deg,#fff 0%,#fbfdfe 100%)}
+.catalogue-page-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:20px}
+.catalogue-page-heading h2{font-size:23px;margin:0 0 6px;color:#173b55}
+.catalogue-page-heading .dashboard-subtitle{max-width:650px;margin:0}
+.catalogue-total-badge{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:11px 14px;border:1px solid #d7e9e9;border-radius:13px;background:linear-gradient(135deg,#f1f9f8,#f7fbfc);color:#168486}
+.catalogue-total-badge>span{display:grid;gap:2px}.catalogue-total-badge b{font-size:19px;color:#173f56}.catalogue-total-badge small{font-size:9px;color:#718696}
+.catalogue-search-panel{padding:16px;margin:0 0 18px;border:1px solid #e0eaf0;border-radius:14px;background:#f7fafc}
+.catalogue-search-copy{display:grid;gap:4px;margin-bottom:10px}.catalogue-search-copy b{font-size:12px;color:#24465d}.catalogue-search-copy small{font-size:10px;color:#7d909e}
+.catalogue-search-form{display:flex;align-items:center;gap:9px;padding:5px 6px 5px 12px;border:1px solid #d8e4eb;border-radius:11px;background:#fff;color:#7b91a1;box-shadow:0 3px 12px #163b5508}
+.catalogue-search-form:focus-within{border-color:#5aaeb0;box-shadow:0 0 0 3px #25969e18}
+.catalogue-search-form input{flex:1;min-width:0;border:0;outline:0;padding:10px 0;color:#24465d;font-size:12px;background:transparent}
+.catalogue-search-form .primary-button{padding:10px 15px;font-size:11px;white-space:nowrap}
+.catalogue-clear-search{border:0;background:transparent;color:#168486;font-size:10px;font-weight:800;padding:8px}
+.catalogue-search-result{font-size:10px;color:#718696;margin:10px 2px 0}
+.catalogue-card-stack{gap:14px;margin-top:0}
+.catalogue-company-card{display:block!important;padding:0!important;overflow:hidden;border:1px solid #dce7ed!important;border-radius:15px!important;background:#fff;box-shadow:0 6px 20px #143a5109;transition:border-color .18s,box-shadow .18s}
+.catalogue-company-card:hover{border-color:#b9d7dc!important;box-shadow:0 10px 26px #143a5112}
+.catalogue-company-topline{display:flex;align-items:center;gap:12px;padding:17px 18px 14px}
+.catalogue-company-icon{display:grid;place-items:center;width:43px;height:43px;flex:0 0 43px;border-radius:12px;background:linear-gradient(145deg,#e9f5f4,#eff5fa);color:#187f86}
+.catalogue-company-title{display:grid;gap:4px;flex:1;min-width:0}
+.catalogue-company-title b{font:800 15px Manrope,sans-serif;color:#173b55;overflow-wrap:anywhere}
+.catalogue-company-title small{font-size:10px;color:#8293a0}
+.catalogue-scope-label{font-size:8px;font-weight:800;letter-spacing:1.1px;color:#218b8e}
+.catalogue-company-topline .claim-status{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}
+.catalogue-company-stats{display:grid;grid-template-columns:100px 110px minmax(100px,1fr);gap:16px;align-items:center;padding:13px 18px;background:#f7fafc;border-top:1px solid #edf2f5;border-bottom:1px solid #edf2f5}
+.catalogue-company-stats>div:not(.catalogue-progress){display:grid;gap:3px}
+.catalogue-company-stats>div>b{font:800 17px Manrope;color:#24485e}
+.catalogue-company-stats small{font-size:9px;color:#8193a1}
+.catalogue-progress{display:grid;gap:6px}
+.catalogue-progress>span{height:6px;border-radius:10px;background:#e2ebef;overflow:hidden}
+.catalogue-progress i{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#208e91,#48b5a5)}
+.catalogue-company-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 18px}
+.catalogue-company-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:35px;padding:8px 12px;border-radius:9px;font-size:10px;font-weight:800;transition:all .15s}
+.catalogue-action-primary{border:1px solid #c5e5dc;background:#eaf7f1;color:#18775f}
+.catalogue-action-primary:hover:not(:disabled){background:#d9f1e7;border-color:#9bd7c1}
+.catalogue-action-secondary{border:1px solid #e2e8ed;background:#fff;color:#617789}
+.catalogue-action-secondary:hover:not(:disabled){background:#f2f6f8;border-color:#c8d6df}
+.catalogue-company-actions button:disabled{opacity:.42;cursor:not-allowed}
+.catalogue-company-actions>span{margin-left:auto;font-size:9px;color:#91a0ac}
+.catalogue-products-accordion{border-top:1px solid #edf2f5}
+.catalogue-products-accordion>summary{display:flex;align-items:center;gap:9px;list-style:none;padding:13px 18px;color:#31556b;cursor:pointer;font-size:11px;font-weight:800;user-select:none}
+.catalogue-products-accordion>summary::-webkit-details-marker{display:none}
+.catalogue-products-accordion>summary>span{display:flex;align-items:center;gap:8px;flex:1}
+.catalogue-products-accordion>summary>span svg{color:#208c8e}
+.catalogue-products-accordion>summary>b{padding:4px 8px;border-radius:20px;background:#edf5f6;color:#4e7883;font-size:9px}
+.catalogue-products-accordion>summary>svg{color:#8195a2;transition:transform .18s}
+.catalogue-products-accordion[open]>summary>svg{transform:rotate(180deg)}
+.catalogue-product-list{padding:0 18px 12px}
+.catalogue-product-row{display:flex!important;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border:1px solid transparent;border-top-color:#edf2f5;cursor:pointer;transition:background .12s}
+.catalogue-product-row:hover{background:#f7fafb}
+.catalogue-product-row input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.catalogue-product-check{display:grid;place-items:center;width:19px;height:19px;flex:0 0 19px;border:1.5px solid #bdcbd4;border-radius:6px;color:transparent;background:#fff}
+.catalogue-product-row.is-selected .catalogue-product-check{border-color:#198c83;background:#198c83;color:#fff}
+.catalogue-product-name{flex:1;min-width:0;font-size:11px;color:#34566b;line-height:1.45}
+.catalogue-product-row.is-excluded .catalogue-product-name{color:#9aa7b1;text-decoration:line-through}
+.catalogue-product-state{flex:0 0 auto;padding:4px 7px;border-radius:20px;font-size:8px;font-weight:800}
+.catalogue-product-state.included{background:#eaf7f1;color:#1a8065}
+.catalogue-product-state.excluded{background:#f1f3f5;color:#87949e}
+.catalogue-no-match{padding:15px 8px;color:#8294a1;font-size:10px}
+.catalogue-filter-note{display:block;padding:0 18px 12px;color:#8797a3;font-size:9px}
+.catalogue-empty-search{display:grid;justify-items:center;gap:7px;padding:28px 15px;margin-top:15px;border:1px dashed #d4e1e7;border-radius:12px;background:#fafcfd;color:#8294a1;text-align:center}
+.catalogue-empty-search svg{color:#26969a}.catalogue-empty-search b{font-size:12px;color:#34566b}.catalogue-empty-search span{font-size:10px}
+@media(max-width:650px){
+ .catalogue-page-heading{flex-direction:column}
+ .catalogue-total-badge{align-self:stretch}
+ .catalogue-search-form{flex-wrap:wrap;padding:8px 10px}
+ .catalogue-search-form input{flex:1 1 calc(100% - 35px)}
+ .catalogue-search-form .primary-button{flex:1}
+ .catalogue-company-topline{padding:14px 12px;gap:9px;flex-wrap:wrap}
+ .catalogue-company-title{min-width:calc(100% - 75px)}
+ .catalogue-company-topline .claim-status{margin-left:52px}
+ .catalogue-company-stats{grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+ .catalogue-progress{grid-column:1/-1}
+ .catalogue-company-actions{padding:11px 12px}
+ .catalogue-company-actions>span{flex:1 1 100%;margin:2px 0 0}
+ .catalogue-products-accordion>summary{padding:12px}
+ .catalogue-product-list{padding:0 10px 10px}
+ .catalogue-product-row{gap:7px;padding:8px 5px}
+ .catalogue-product-name{font-size:10px}
+ .catalogue-product-state{font-size:7px}
+}
