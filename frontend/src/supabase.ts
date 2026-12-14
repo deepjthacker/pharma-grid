@@ -855,7 +855,12 @@ export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:stri
 }
 
 export async function fetchAdminServiceAreas(session:AuthSession){
-  return apiRequest("distributor_service_areas?select=id,account_id,pincode,district_name,state_name,verification_status,review_note,reviewed_at,reviewed_by,created_at,distributor_accounts(legal_business_name,account_status)&order=created_at.desc&limit=10000",session);
+  const [areas,pins]=await Promise.all([
+    apiRequest("distributor_service_areas?select=id,account_id,pincode,district_name,state_name,verification_status,review_note,reviewed_at,reviewed_by,created_at,distributor_accounts(legal_business_name,account_status)&order=created_at.desc&limit=10000",session),
+    apiRequest("location_pincodes?select=pincode,source,last_checked_at&limit=10000",session)
+  ]);
+  const verified=new Set((Array.isArray(pins)?pins:[]).filter((pin:any)=>pin.source==="postalpincode_api").map((pin:any)=>String(pin.pincode).trim()));
+  return (Array.isArray(areas)?areas:[]).map((area:any)=>({...area,pin_verified:verified.has(String(area.pincode).trim())}));
 }
 export async function updateAdminServiceArea(session:AuthSession,id:string,status:string,note:string){
   if(!["pending","self_declared","approved","rejected","correction_requested"].includes(status))throw new Error("Invalid delivery-area status.");
