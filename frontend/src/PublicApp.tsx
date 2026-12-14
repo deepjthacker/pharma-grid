@@ -125,12 +125,12 @@ function PublicApp(){
   const [search,setSearch]=useState("");
   const [searchType,setSearchType]=useState("All");
   const [route,setRoute]=useState<PublicRoute|null>(()=>{const value=new URLSearchParams(window.location.search).get("route");return parsePublicRoute(value||window.location.pathname);});
-  const [directory,setDirectory]=useState<ReturnType<typeof parseDirectoryPath>>(()=>parseDirectoryPath(window.location.pathname));
+  const [directory,setDirectory]=useState<ReturnType<typeof parseDirectoryPath>>(()=>{const value=new URLSearchParams(window.location.search).get("route");return parseDirectoryPath(value||window.location.pathname);});
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const value=params.get("route");
-    if(value){const path=value.startsWith("/")?value:"/"+value;window.history.replaceState({pharmaGrid:true,workspace:"retailer"},"",path);setRoute(parsePublicRoute(path));}
-    else if(params.get("home")==="1"){window.history.replaceState({pharmaGrid:true,workspace:"retailer"},"","/");setRoute(null);}
+    if(value){const path=value.startsWith("/")?value:"/"+value;const nextRoute=parsePublicRoute(path);const nextDirectory=parseDirectoryPath(path);window.history.replaceState({pharmaGrid:true,workspace:"retailer"},"",path);setRoute(nextRoute);setDirectory(nextDirectory);}
+    else if(params.get("home")==="1"){window.history.replaceState({pharmaGrid:true,workspace:"retailer"},"","/");setRoute(null);setDirectory(null);}
     const onPop=()=>{setRoute(parsePublicRoute(window.location.pathname));setDirectory(parseDirectoryPath(window.location.pathname));};
     window.addEventListener("popstate",onPop);
     return ()=>window.removeEventListener("popstate",onPop);
