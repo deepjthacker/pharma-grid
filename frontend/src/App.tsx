@@ -2326,7 +2326,6 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
                 const groupMatches=!term||hierarchyMatch||visibleProducts.length>0;
                 if(!groupMatches)return null;
                 const visibleSelected=visibleProducts.filter((product:any)=>!excludedProductIds.has(String(product.id))).length;
-                const allVisibleSelected=visibleProducts.length>0&&visibleSelected===visibleProducts.length;
                 return <article className="dashboard-catalogue-group catalogue-company-card" key={claim.id}>
                   <div className="catalogue-company-topline"><span className="catalogue-company-icon"><Building2 size={20}/></span><div className="catalogue-company-title"><span className="catalogue-scope-label">{statusLabel(claim.scope)} COVERAGE</span><b>{claim.requested_name}</b><small>{claim.requested_parent_name&&claim.requested_parent_name!==claim.requested_name?claim.requested_parent_name+" · ":""}Approved distributorship</small></div><span className="claim-status status-approved"><CheckCircle2 size={13}/> Approved</span></div>
                   <div className="catalogue-company-stats"><div><b>{availableCount}</b><small>Selected</small></div><div><b>{products.length}</b><small>Total products</small></div><div className="catalogue-progress"><span><i style={{width:(products.length?availableCount/products.length*100:0)+"%"}}/></span><small>{products.length?Math.round(availableCount/products.length*100):0}% included</small></div></div>
