@@ -1184,3 +1184,16 @@ body{zoom:1.08}
 @media(max-width:850px){.footer-main{grid-template-columns:1.2fr 1fr;gap:26px 34px}.footer-brand-block{grid-row:span 2}}
 @media(max-width:560px){.public-footer{margin-top:36px}.footer-main{width:calc(100% - 36px);grid-template-columns:1fr 1fr;gap:25px 18px;padding:27px 0 25px}.footer-brand-block{grid-column:1/-1;grid-row:auto}.footer-brand-block>p{max-width:360px;margin:12px 0 13px}.footer-column h3{font-size:10px}.footer-column>a,.footer-column p{font-size:9px}.footer-brand img{width:39px;height:39px}.footer-brand b{font-size:16px}}
 @media(max-width:360px){.footer-main{grid-template-columns:1fr}.footer-brand-block{grid-column:auto}}
+
+
+/* Compact medicine search result cards */
+.public-product-card-compact{display:block;padding:13px 16px;margin:8px 0;border:1px solid #e2eaf0;border-radius:11px;background:#fff}
+.public-product-card-compact .compact-product-main{display:block;min-width:0}
+.compact-product-heading{display:flex;align-items:center;justify-content:flex-start;gap:9px;flex-wrap:wrap}
+.compact-product-heading .public-verified-label,.compact-product-heading .public-unverified-label{order:0;flex-shrink:0}
+.compact-product-heading .public-verified-label{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;background:#e8f6f2}
+.compact-product-heading .public-product-title-link{font-size:15px;font-weight:800;line-height:1.3}
+.public-product-card-compact .compact-product-company{margin:4px 0 0 0;color:#63798a;font-size:11px;font-weight:550}
+.compact-product-availability{display:flex;gap:18px;flex-wrap:wrap;margin-top:9px;color:#536b7c;font-size:11px}
+.compact-product-availability b{color:#173d57;font-weight:800}
+@media(max-width:600px){.public-product-card-compact{padding:12px}.compact-product-heading{gap:7px}.compact-product-heading .public-product-title-link{font-size:14px}.compact-product-availability{gap:12px;font-size:10px}}
