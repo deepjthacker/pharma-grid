@@ -185,7 +185,7 @@ export async function fetchMyDistributorWorkspace(session:AuthSession){
 }
 
 
-export async function fetchMyDistributorDocuments(session:AuthSession,accountId:string){if(!accountId)return [];return apiRequest("distributor_documents?select=id,account_id,document_type,document_label,document_number,original_filename,file_size,expires_on,verification_status,uploaded_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=uploaded_at.desc",session);}
+export async function fetchMyDistributorDocuments(session:AuthSession,accountId:string){if(!accountId)return [];return apiRequest("distributor_documents?select=id,account_id,document_type,document_label,document_number,original_filename,file_size,expires_on,verification_status,uploaded_at,uploaded_by,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=uploaded_at.desc",session);}
 export async function uploadMyDistributorDocument(session:AuthSession,accountId:string,file:File,metadata:{documentType:"gst_certificate"|"drug_licence"|"other";documentLabel:string;documentNumber:string;expiresOn:string}){
  if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Upload a PDF, JPG, PNG or WebP document.");
  if(file.size<=0||file.size>10*1024*1024)throw new Error("Document must be between 1 byte and 10 MB.");
