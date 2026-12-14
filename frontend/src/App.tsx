@@ -2040,6 +2040,8 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [dashboardTab,setDashboardTab] = useState<"overview"|"profile"|"documents"|"distributorships"|"catalogue"|"coverage"|"analytics"|"settings">("overview");
   const [catalogueBusy,setCatalogueBusy]=useState(false);
   const [catalogueMessage,setCatalogueMessage]=useState("");
+  const [catalogueSearch,setCatalogueSearch]=useState("");
+  const [catalogueAppliedSearch,setCatalogueAppliedSearch]=useState("");
   const [profileDraft,setProfileDraft]=useState<any>({});
   const [profileBusy,setProfileBusy]=useState(false);
   const [myDocuments,setMyDocuments]=useState<any[]>([]);
@@ -2298,17 +2300,51 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
               <p className="dashboard-note">Approved company, division and brand distributorships automatically include all products linked to that directory level. You do not need separate product claims for those products. Product-level claims are reserved for individual exceptions. Removing a selection withdraws only your claim; it never deletes a master directory record.</p>
             </div>}
             
-            {dashboardTab==="catalogue"&&<div className="dashboard-panel"><h2>My product catalogue</h2><p className="dashboard-subtitle">Choose the specific products you actually handle under each approved company, division or brand. Products are included by default; untick products you do not distribute.</p>
+            {dashboardTab==="catalogue"&&<div className="dashboard-panel distributor-catalogue-panel">
+              <div className="catalogue-page-heading">
+                <div><p className="eyebrow">YOUR DISTRIBUTION PORTFOLIO</p><h2>Product catalogue</h2><p className="dashboard-subtitle">Build an accurate catalogue of the products your business actually supplies. Approved company, division and brand coverage is organised into clear collections.</p></div>
+                <div className="catalogue-total-badge"><Package size={19}/><span><b>{approvedCatalogueClaims.reduce((sum:number,claim:any)=>sum+(claim.covered_products||[]).filter((product:any)=>!excludedProductIds.has(String(product.id))).length,0)}</b><small>Active products</small></span></div>
+              </div>
+              <div className="catalogue-search-panel">
+                <div className="catalogue-search-copy"><b>Find in your catalogue</b><small>Search by product, company, division or brand.</small></div>
+                <form className="catalogue-search-form" onSubmit={event=>{event.preventDefault();setCatalogueAppliedSearch(catalogueSearch.trim());}}>
+                  <Search size={18}/><input value={catalogueSearch} onChange={event=>setCatalogueSearch(event.target.value)} placeholder="Search products, companies, divisions or brands…" aria-label="Search product catalogue"/>
+                  <button type="submit" className="primary-button"><Search size={15}/> Search</button>
+                  {catalogueAppliedSearch&&<button type="button" className="catalogue-clear-search" onClick={()=>{setCatalogueSearch("");setCatalogueAppliedSearch("");}}>Clear</button>}
+                </form>
+                {catalogueAppliedSearch&&<p className="catalogue-search-result">Showing matches for <b>“{catalogueAppliedSearch}”</b></p>}
+              </div>
               {catalogueMessage&&<p className="dashboard-note" role="status">{catalogueMessage}</p>}
-              {approvedCatalogueClaims.length>0?<div className="dashboard-catalogue-list">{approvedCatalogueClaims.map((claim:any)=>{
+              {approvedCatalogueClaims.length>0?<div className="dashboard-catalogue-list catalogue-card-stack">{approvedCatalogueClaims.map((claim:any)=>{
                 const products=claim.covered_products||[];
                 const availableCount=products.filter((product:any)=>!excludedProductIds.has(String(product.id))).length;
                 const productIds=products.map((product:any)=>String(product.id));
-                return <article className="dashboard-catalogue-group" key={claim.id}><div><b>{claim.requested_name}</b><small>{statusLabel(claim.scope)} distributorship · {availableCount} of {products.length} products selected · Approved</small>
-                  <div className="catalogue-bulk-actions"><button type="button" className="outline-button" disabled={catalogueBusy||availableCount===products.length} onClick={()=>saveCatalogueProducts(productIds,true)}>Select all</button><button type="button" className="outline-button" disabled={catalogueBusy||availableCount===0} onClick={()=>saveCatalogueProducts(productIds,false)}>Deselect all</button></div>
-                  <details className="covered-products-details"><summary>Manage products ({products.length})</summary><ul className="covered-products-list">{products.map((product:any)=><li key={product.id}><label className="catalogue-product-option"><input type="checkbox" checked={!excludedProductIds.has(String(product.id))} disabled={catalogueBusy} onChange={event=>saveCatalogueProducts([String(product.id)],event.target.checked)}/><span>{product.name}</span></label></li>)}</ul></details>
-                </div><span className="claim-status status-approved">Approved</span></article>;
-              })}</div>:<div className="dashboard-feature-empty"><span>▦</span><b>No approved product coverage yet</b><p>Products appear here when a company, division, brand or individual product distributorship is approved and linked to products. Pending selections are not shown as authorised products.</p><button onClick={()=>setDashboardTab("distributorships")}>Manage product selections</button></div>}
+                const term=catalogueAppliedSearch.toLowerCase();
+                const hierarchyText=[claim.requested_name,claim.requested_parent_name,claim.scope].filter(Boolean).join(" ").toLowerCase();
+                const hierarchyMatch=!!term&&hierarchyText.includes(term);
+                const visibleProducts=term&&!hierarchyMatch?products.filter((product:any)=>String(product.name||"").toLowerCase().includes(term)):products;
+                const groupMatches=!term||hierarchyMatch||visibleProducts.length>0;
+                if(!groupMatches)return null;
+                const visibleSelected=visibleProducts.filter((product:any)=>!excludedProductIds.has(String(product.id))).length;
+                const allVisibleSelected=visibleProducts.length>0&&visibleSelected===visibleProducts.length;
+                return <article className="dashboard-catalogue-group catalogue-company-card" key={claim.id}>
+                  <div className="catalogue-company-topline"><span className="catalogue-company-icon"><Building2 size={20}/></span><div className="catalogue-company-title"><span className="catalogue-scope-label">{statusLabel(claim.scope)} COVERAGE</span><b>{claim.requested_name}</b><small>{claim.requested_parent_name&&claim.requested_parent_name!==claim.requested_name?claim.requested_parent_name+" · ":""}Approved distributorship</small></div><span className="claim-status status-approved"><CheckCircle2 size={13}/> Approved</span></div>
+                  <div className="catalogue-company-stats"><div><b>{availableCount}</b><small>Selected</small></div><div><b>{products.length}</b><small>Total products</small></div><div className="catalogue-progress"><span><i style={{width:(products.length?availableCount/products.length*100:0)+"%"}}/></span><small>{products.length?Math.round(availableCount/products.length*100):0}% included</small></div></div>
+                  <div className="catalogue-company-actions"><button type="button" className="catalogue-action-primary" disabled={catalogueBusy||availableCount===products.length} onClick={()=>saveCatalogueProducts(productIds,true)}><CheckCircle2 size={15}/> Select all</button><button type="button" className="catalogue-action-secondary" disabled={catalogueBusy||availableCount===0} onClick={()=>saveCatalogueProducts(productIds,false)}><X size={15}/> Deselect all</button><span>{catalogueBusy?"Saving selection…":"Changes save automatically"}</span></div>
+                  <details className="covered-products-details catalogue-products-accordion">
+                    <summary><span><Package size={16}/> Browse products</span><b>{term?visibleProducts.length:products.length} product{(term?visibleProducts.length:products.length)===1?"":"s"}</b><ChevronDown size={17}/></summary>
+                    <div className="catalogue-product-list">{visibleProducts.length?visibleProducts.map((product:any)=>{
+                      const selected=!excludedProductIds.has(String(product.id));
+                      return <label className={"catalogue-product-option catalogue-product-row "+(selected?"is-selected":"is-excluded")} key={product.id}>
+                        <input type="checkbox" checked={selected} disabled={catalogueBusy} onChange={event=>saveCatalogueProducts([String(product.id)],event.target.checked)}/>
+                        <span className="catalogue-product-check"><CheckCircle2 size={15}/></span><span className="catalogue-product-name">{product.name}</span><span className={"catalogue-product-state "+(selected?"included":"excluded")}>{selected?"Included":"Not handled"}</span>
+                      </label>;
+                    }):<p className="catalogue-no-match">No products in this collection match your search.</p>}</div>
+                    {term&&visibleProducts.length>0&&!hierarchyMatch&&<small className="catalogue-filter-note">Product matches within this collection. Clear search to browse the full list.</small>}
+                  </details>
+                </article>;
+              })}</div>:<div className="dashboard-feature-empty"><span><PackageSearch size={27}/></span><b>No approved product coverage yet</b><p>Products appear here when a company, division, brand or individual product distributorship is approved and linked to products. Pending selections are not shown as authorised products.</p><button onClick={()=>setDashboardTab("distributorships")}>Manage distributorships</button></div>}
+              {approvedCatalogueClaims.length>0&&catalogueAppliedSearch&&!approvedCatalogueClaims.some((claim:any)=>{const t=catalogueAppliedSearch.toLowerCase();return [claim.requested_name,claim.requested_parent_name,claim.scope].filter(Boolean).join(" ").toLowerCase().includes(t)||(claim.covered_products||[]).some((product:any)=>String(product.name||"").toLowerCase().includes(t));})&&<div className="catalogue-empty-search"><Search size={22}/><b>No matching catalogue items</b><span>Try another product, company, division or brand name.</span></div>}
             </div>}
             {dashboardTab==="coverage"&&<div className="dashboard-panel"><h2>Service areas</h2><p className="dashboard-subtitle">Select the PIN codes where you can deliver. All products included in your approved distributorships will be available across these areas. PIN codes are checked against India Post.</p>
               <div className="service-area-add"><input inputMode="numeric" maxLength={6} value={servicePin} onChange={e=>setServicePin(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="Enter six-digit PIN code"/><button className="primary-button" disabled={serviceBusy||servicePin.length!==6} onClick={async()=>{setServiceBusy(true);setServiceMessage("");try{await addMyDistributorServiceArea(session,account.id,servicePin);const fresh=await fetchMyDistributorWorkspace(session);setExistingWorkspace(fresh);setServicePin("");setServiceMessage("Service area added. All your authorised products are now associated with this delivery PIN.");}catch(err){setServiceMessage(err instanceof Error?err.message:"Could not add this service area.");}finally{setServiceBusy(false);}}}>{serviceBusy?"Adding…":"Add PIN code"}</button></div>
