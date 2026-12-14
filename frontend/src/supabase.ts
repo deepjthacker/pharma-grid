@@ -557,7 +557,7 @@ export async function fetchProductEditorOptions(session:AuthSession,table:"compa
 
 export type AdminProductFilters={status?:string;missing?:string;companyId?:string};
 export async function fetchAdminProductPage(session:AuthSession,query:string,filters:AdminProductFilters,offset:number,limit=50){
-  const fields="id,name,normalized_name,company_id,subsidiary_company_id,division_id,brand_id,generic_name,strength_text,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,is_published,verification_status";
+  const fields="id,name,normalized_name,company_id,subsidiary_company_id,division_id,brand_id,generic_name,strength_text,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,product_description,is_published,verification_status";
   const params:string[]=["select="+fields,"order=name.asc","limit="+limit];
   const term=query.trim();
   if(term){const safe=term.replace(/[(),]/g," ");const encoded=encodeURIComponent("*"+safe+"*");params.push("or=(name.ilike."+encoded+",composition.ilike."+encoded+",generic_name.ilike."+encoded+",strength_text.ilike."+encoded+")");}
