@@ -1904,7 +1904,7 @@ function TerritoryPage({session,onNotice}:{session:AuthSession;onNotice:(message
     const haystack=[row.distributor_accounts?.legal_business_name,row.pincode,row.district_name,row.state_name,row.verification_status].filter(Boolean).join(" ").toLowerCase();
     return haystack.includes(query.toLowerCase())&&(!statusFilter||row.verification_status===statusFilter);
   });
-  const statusOptions=["self_declared","approved","rejected","correction_requested","withdrawn"];
+  const statusOptions=["self_declared","pending","approved","rejected","correction_requested"];
   return <>
     <div className="page-intro"><p className="eyebrow">DISTRIBUTOR TERRITORIES</p><h2>Distributor delivery areas</h2><p className="muted">A distributor’s approved distributorships determine which products they can supply. Their selected delivery PIN codes determine where all those products can be delivered. One PIN code is one delivery-area record; district and state are shown for grouping.</p></div>
     <div className="how-card"><b>How product availability works</b><p>There are no product-by-product coverage records here. Every product covered by a distributor’s approved company, division, brand or product authorisations is available across that distributor’s active delivery PIN codes. Adding another PIN extends the territory for all their authorised products.</p></div>
