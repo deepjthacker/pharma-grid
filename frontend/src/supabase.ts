@@ -822,6 +822,38 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
   return {stateId,districtId,cityId};
 }
 
+export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:string){
+  if(!/^\\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
+  const response=await fetch("https://api.postalpincode.in/pincode/"+pincode);
+  if(!response.ok)throw new Error("Postal PIN verification service is unavailable.");
+  const payload=await response.json();
+  const result=Array.isArray(payload)?payload[0]:null;
+  const records=result?.Status==="Success"&&Array.isArray(result.PostOffice)?result.PostOffice:[];
+  if(!records.length)throw new Error("The PIN code was not found in the postal directory.");
+  const districts=Array.from(new Set(records.map((x:any)=>String(x.District||"").trim()).filter(Boolean)));
+  const states=Array.from(new Set(records.map((x:any)=>String(x.State||"").trim()).filter(Boolean)));
+  if(districts.length!==1||states.length!==1)throw new Error("This PIN maps to multiple districts or states. Manual review is required.");
+  const stateName=states[0],districtName=districts[0];
+  const stateRows=await apiRequest("location_states?select=id&name=eq."+encodeURIComponent(stateName),session);
+  let stateId=stateRows?.[0]?.id;
+  if(!stateId){
+    const created=await apiRequest("location_states",session,"POST",{name:stateName,is_active:true},"return=representation");
+    stateId=Array.isArray(created)?created[0]?.id:created?.id;
+  }
+  if(!stateId)throw new Error("Could not save the verified state.");
+  const districtRows=await apiRequest("location_districts?select=id&state_id=eq."+encodeURIComponent(stateId)+"&name=eq."+encodeURIComponent(districtName),session);
+  let districtId=districtRows?.[0]?.id;
+  if(!districtId){
+    const created=await apiRequest("location_districts",session,"POST",{state_id:stateId,name:districtName},"return=representation");
+    districtId=Array.isArray(created)?created[0]?.id:created?.id;
+  }
+  if(!districtId)throw new Error("Could not save the verified district.");
+  await apiRequest("location_pincodes?on_conflict=pincode",session,"POST",{
+    pincode,district_id:districtId,state_id:stateId,source:"postalpincode_api",last_checked_at:new Date().toISOString()
+  },"resolution=merge-duplicates,return=representation");
+  return {pincode,districtName,stateName};
+}
+
 export async function fetchAdminServiceAreas(session:AuthSession){
   return apiRequest("distributor_service_areas?select=id,account_id,pincode,district_name,state_name,verification_status,review_note,reviewed_at,reviewed_by,created_at,distributor_accounts(legal_business_name,account_status)&order=created_at.desc&limit=10000",session);
 }
