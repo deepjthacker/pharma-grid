@@ -809,6 +809,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const [officialEmail,setOfficialEmail]=useState("");
   const [officialPhone,setOfficialPhone]=useState("");
   const [companyDescription,setCompanyDescription]=useState("");
+  const [entityDescription,setEntityDescription]=useState("");
   const [officialSourceUrl,setOfficialSourceUrl]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -838,6 +839,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     setOfficialEmail((row as any)?.official_contact_email||"");
     setOfficialPhone((row as any)?.official_contact_phone||"");
     setCompanyDescription((row as any)?.company_description||"");
+    setEntityDescription(kind==="divisions"?(row as any)?.division_description||"":kind==="brands"?(row as any)?.brand_description||"":"");
     setOfficialSourceUrl((row as any)?.official_source_url||"");
     setError("");
   };
@@ -860,6 +862,8 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
       payload.official_source_url=officialSourceUrl.trim()||null;
     }
     if(kind==="subsidiary_companies")payload.parent_company_id=parentId;
+    if(kind==="divisions")payload.division_description=entityDescription.trim()||null;
+    if(kind==="brands")payload.brand_description=entityDescription.trim()||null;
     if(kind==="divisions"){payload.company_id=companyId||null;payload.subsidiary_company_id=parentId||null;}
     if(kind==="brands"){payload.company_id=companyId;payload.division_id=parentId||null;}
     try{await saveAdminDirectoryEntity(session,kind,selected?.id||null,payload);edit(null);await load();onNotice(title+" record saved.");}
@@ -889,6 +893,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
           <label>Official source URL<input type="url" value={officialSourceUrl} onChange={e=>setOfficialSourceUrl(e.target.value)} placeholder="Link used to verify these details"/></label>
           <p className="decision-footnote">Only enter details supported by an official company source. These fields do not automatically verify or publish the company.</p>
         </div>}
+        {(kind==="divisions"||kind==="brands")&&<label>{kind==="divisions"?"Division description":"Brand description"}<textarea value={entityDescription} onChange={e=>setEntityDescription(e.target.value)} rows={4} placeholder={"Add a useful "+(kind==="divisions"?"division":"brand")+" overview, therapeutic focus or product range."}/></label>}
         {kind==="subsidiary_companies"&&<label>Parent company<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select parent company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
         {kind==="divisions"&&<><label>Parent company<select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select parent company (if applicable)</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Subsidiary company (optional)<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">No subsidiary</option>{subsidiaries.filter(x=>!companyId||x.parent_company_id===companyId).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></>}
         {kind==="brands"&&<><label>Linked company<select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Linked division (optional)<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Company-level brand</option>{divisions.filter(x=>!companyId||x.company_id===companyId).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></>}
