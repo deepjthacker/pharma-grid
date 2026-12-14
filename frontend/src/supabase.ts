@@ -894,6 +894,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     rows=await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else if(kind==="distributor"){
     rows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:20});
+    rows=(Array.isArray(rows)?rows:[]).map((row:any)=>({...row,name:row.display_name||row.legal_business_name}));
   }else if(kind==="composition"){
     rows=await apiRequest("active_ingredients?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else{
