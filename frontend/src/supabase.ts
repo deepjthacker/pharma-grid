@@ -800,7 +800,7 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
     stateId=Array.isArray(created)?created[0]?.id:created?.id;
   }
   if(!stateId)throw new Error("Could not create or find the state record.");
-  const districtRows=await apiRequest("location_districts?select=id&state_id=eq."+encodeURIComponent(stateId)+"&name=eq."+encodeURIComponent(districtName),session);
+  const districtRows=await apiRequest("location_districts?select=id&state_id=eq."+encodeURIComponent(String(stateId))+"&name=eq."+encodeURIComponent(districtName),session);
   let districtId=districtRows?.[0]?.id;
   if(!districtId){
     const created=await apiRequest("location_districts",session,"POST",{state_id:stateId,name:districtName});
@@ -833,7 +833,7 @@ export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:stri
   const districts=Array.from(new Set(records.map((x:any)=>String(x.District||"").trim()).filter(Boolean)));
   const states=Array.from(new Set(records.map((x:any)=>String(x.State||"").trim()).filter(Boolean)));
   if(districts.length!==1||states.length!==1)throw new Error("This PIN maps to multiple districts or states. Manual review is required.");
-  const stateName=states[0],districtName=districts[0];
+  const stateName=String(states[0]),districtName=String(districts[0]);
   const stateRows=await apiRequest("location_states?select=id&name=eq."+encodeURIComponent(stateName),session);
   let stateId=stateRows?.[0]?.id;
   if(!stateId){
