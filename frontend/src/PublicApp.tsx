@@ -6,7 +6,7 @@ type Workspace = "retailer" | "distributor" | "admin";
 type PublicRoute={kind:"product"|"company"|"division"|"brand"|"distributor"|"composition"|"city";slug:string};
 type DirectoryKind="company"|"division"|"brand"|"product"|"distributor";
 const DIRECTORY_ITEMS:[DirectoryKind,string,string][]=[["company","Companies","/companies/"],["division","Divisions","/divisions/"],["brand","Brands","/brands/"],["product","Products","/products/"],["distributor","Distributors","/distributors/"]];
-function parseDirectoryPath(path:string){const key=path.replace(/^\\/+|\\/+$/g,"").toLowerCase();return DIRECTORY_ITEMS.find((item)=>item[2].replace(/^\\/+|\\/+$/g,"")===key)||null;}
+function parseDirectoryPath(path:string){const key=path.split("/").filter(Boolean).join("/").toLowerCase();return DIRECTORY_ITEMS.find((item)=>item[2].split("/").filter(Boolean).join("/")===key)||null;}
 function parsePublicRoute(path:string):PublicRoute|null{
   const match=path.match(/^\/(product|company|division|brand|distributor|composition|city)\/([^/]+)\/?$/i);
   return match?{kind:match[1].toLowerCase() as PublicRoute["kind"],slug:decodeURIComponent(match[2])}:null;
