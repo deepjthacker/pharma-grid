@@ -880,3 +880,89 @@ body{zoom:1.08}
  .catalogue-product-name{font-size:10px}
  .catalogue-product-state{font-size:7px}
 }
+
+
+/* Distributor portal — premium distributorship and profile experience */
+.distributor-portfolio-panel,.distributor-profile-panel{padding:clamp(16px,2.4vw,26px);border:1px solid #e0eaf0;border-radius:16px;background:linear-gradient(180deg,#fff 0%,#fbfdfe 100%);box-shadow:0 8px 28px #183d5208}
+.portfolio-panel-heading,.profile-panel-heading{align-items:flex-start;margin-bottom:16px}
+.portfolio-panel-heading h2,.profile-panel-heading h2{margin:0 0 6px;color:#173b55;font-size:23px}
+.portfolio-panel-heading p:not(.eyebrow),.profile-panel-heading p:not(.eyebrow){max-width:650px;margin:0;color:#788d9b;font-size:11px;line-height:1.6}
+.portfolio-heading-mark{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;border-radius:14px;background:linear-gradient(145deg,#eaf5f4,#edf3f8);color:#218b8e}
+.portfolio-summary-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 22px}
+.portfolio-summary-strip article{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid #e3ebef;border-radius:12px;background:#fff}
+.portfolio-summary-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:#edf4f7;color:#52788b}
+.portfolio-summary-icon.approved{background:#eaf7f1;color:#20866a}
+.portfolio-summary-icon.pending{background:#fff5e7;color:#b17b28}
+.portfolio-summary-strip article>div{display:grid;gap:3px}
+.portfolio-summary-strip article b{font:800 18px Manrope,sans-serif;color:#1b4258}
+.portfolio-summary-strip article small{font-size:9px;color:#8394a0}
+.portfolio-mode-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:5px 0 10px}
+.portfolio-mode-heading b{font-size:13px;color:#25475d}
+.portfolio-mode-heading span{font-size:9px;color:#8797a3}
+.portfolio-mode-tabs{display:flex;gap:7px;padding:5px;border:1px solid #e2ebef;border-radius:11px;background:#f5f8fa}
+.portfolio-mode-tabs button{flex:1;min-height:39px;border-radius:8px;font-size:10px;font-weight:800;transition:all .15s}
+.portfolio-mode-tabs button.primary-button{background:linear-gradient(110deg,#173b55,#207c83);box-shadow:0 4px 10px #1c59641b}
+.portfolio-builder{padding:18px;border:1px solid #dfe9ee;border-radius:14px;background:linear-gradient(180deg,#f9fcfd,#fff);box-shadow:0 4px 14px #173b5506}
+.portfolio-builder .dashboard-form-grid label{font-size:10px;color:#35566b}
+.portfolio-builder .dashboard-form-grid input,.portfolio-builder .dashboard-form-grid select{min-height:42px;border-radius:9px}
+.portfolio-actions{margin-top:12px}
+.portfolio-actions button{min-height:38px;border-radius:9px;font-size:10px;font-weight:800}
+.portfolio-results{gap:9px}
+.portfolio-results>b{padding:0 2px;font-size:11px}
+.portfolio-results article{padding:13px;border-color:#e1eaf0;border-radius:11px;box-shadow:0 2px 8px #193e5206}
+.portfolio-results article button{min-width:88px;min-height:34px;border-radius:8px;font-size:10px}
+.portfolio-selected{margin-top:16px;padding:14px;border:1px solid #cfe4e2;border-radius:12px;background:#f4faf9}
+.portfolio-selected-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.portfolio-selected-heading>div{display:grid;gap:3px}
+.portfolio-selected-heading b,.portfolio-selected>b{font-size:12px;color:#245264}
+.portfolio-selected-heading small{font-size:9px;color:#7d929e}
+.portfolio-selected article{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #dfedeb}
+.portfolio-selected article>div{display:grid;gap:3px;min-width:0}
+.portfolio-selected article strong{font-size:11px;color:#31556a;overflow-wrap:anywhere}
+.portfolio-selected article small{font-size:9px;color:#8496a2}
+.portfolio-selected>button.primary-button{margin-top:12px;min-height:39px}
+.portfolio-submissions-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 12px;padding-top:19px;border-top:1px solid #e8eef1}
+.portfolio-submissions-heading>div{display:grid;gap:4px}
+.portfolio-submissions-heading .eyebrow{margin:0}
+.portfolio-submissions-heading .portfolio-section-title{margin:0;font-size:17px;color:#1d4359}
+.portfolio-submissions-heading span{font-size:10px;color:#82939f}
+.portfolio-submissions-heading> b{padding:7px 10px;border:1px solid #e0e9ee;border-radius:20px;background:#f6f9fa;color:#557184;font-size:9px}
+.distributor-claim-card{position:relative;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;margin:0 0 10px;padding:15px!important;border:1px solid #e0e9ee!important;border-radius:13px;background:#fff;box-shadow:0 3px 12px #173b5507}
+.distributor-claim-card>div:first-child{min-width:0}
+.distributor-claim-card h3{margin:5px 0 4px;color:#21465c;font-size:13px}
+.distributor-claim-card p{font-size:10px;line-height:1.5}
+.distributor-claim-card>.claim-status{align-self:start;white-space:nowrap}
+.distributor-claim-card>button.text-button{grid-column:1/-1;justify-self:start;padding:5px 0;color:#a65c55;font-size:9px}
+.distributor-claim-card details{grid-column:1/-1;margin-top:8px;padding:10px 11px;border:1px solid #e4edef;border-radius:9px;background:#f8fbfc}
+.distributor-claim-card details summary{color:#416477;font-size:10px;font-weight:800;cursor:pointer}
+.distributor-claim-card .covered-products-list{max-height:190px;overflow:auto;margin:10px 0 0;padding-left:17px}
+.distributor-claim-card .covered-products-list li{padding:4px 0;color:#617b8b;font-size:10px}
+.distributor-claim-card .dashboard-review-note{margin-top:7px;border-radius:8px;font-size:10px!important}
+.profile-identity-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,.55fr);gap:14px;align-items:center;margin:16px 0 22px;padding:14px;border:1px solid #dce9ed;border-radius:14px;background:linear-gradient(120deg,#f4f9fa,#fbfdfe)}
+.profile-identity-card .distributor-logo-editor{margin:0;padding:0;border:0;background:transparent}
+.profile-identity-card .distributor-logo-editor>div:last-child>b{font-size:12px;color:#274a60}
+.profile-identity-card .distributor-logo-editor p{max-width:330px;font-size:10px}
+.profile-identity-copy{display:grid;gap:5px;padding:12px 15px;border-left:1px solid #dce8ec}
+.profile-identity-copy b{font-size:14px;color:#1d4359;overflow-wrap:anywhere}
+.profile-identity-copy span{font-size:10px;color:#6e8796}
+.profile-identity-copy small{font-size:9px;color:#218b8e;font-weight:800;letter-spacing:.3px}
+.profile-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:21px 0 4px;padding-bottom:9px;border-bottom:1px solid #e9eff2}
+.profile-section-heading b{font-size:12px;color:#274b61}
+.profile-section-heading span{font-size:9px;color:#8596a2}
+.profile-form-grid{margin-top:13px!important}
+.distributor-profile-panel .dashboard-form-grid label{font-size:10px}
+.distributor-profile-panel .dashboard-form-grid input,.distributor-profile-panel .dashboard-form-grid textarea{border-radius:9px;min-height:41px}
+.distributor-profile-panel .dashboard-form-grid textarea{min-height:78px}
+.distributor-profile-panel .dashboard-toggle{padding:13px 14px;border:1px solid #dcebe7;border-radius:10px;background:#f4faf7;font-size:10px}
+.distributor-profile-panel>.primary-button{min-height:41px;padding:10px 20px;border-radius:9px;font-size:11px;font-weight:800}
+@media(max-width:650px){
+ .portfolio-summary-strip{gap:6px}.portfolio-summary-strip article{gap:7px;padding:9px}.portfolio-summary-icon{width:29px;height:29px;flex-basis:29px}.portfolio-summary-strip article b{font-size:15px}.portfolio-summary-strip article small{font-size:8px}
+ .portfolio-mode-heading{align-items:flex-start;flex-direction:column;gap:4px}
+ .portfolio-builder{padding:12px}
+ .portfolio-submissions-heading{align-items:flex-start}
+ .distributor-claim-card{grid-template-columns:1fr;gap:8px}
+ .distributor-claim-card>.claim-status{justify-self:start}
+ .profile-identity-card{grid-template-columns:1fr}
+ .profile-identity-copy{padding:11px 3px 2px;border-left:0;border-top:1px solid #dce8ec}
+ .profile-section-heading{align-items:flex-start;flex-direction:column;gap:3px}
+}
