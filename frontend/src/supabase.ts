@@ -893,7 +893,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
     rows=await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else if(kind==="distributor"){
-    rows=await apiRequest("distributor_public_profiles?select=*,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,business_address,account_status)&public_listing_enabled=eq.true&distributor_accounts.account_status=eq.approved&distributor_accounts.legal_business_name=ilike."+pattern+"&limit=20",publicReadSession);
+    rows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:20});
   }else if(kind==="composition"){
     rows=await apiRequest("active_ingredients?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else{
@@ -920,8 +920,8 @@ export async function searchPublicDirectory(searchType:string,query:string){
       return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:kind.toLowerCase()}));
     }
     if(kind==="Distributor"){
-      const rows=await apiRequest("distributor_public_profiles?select=*,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&distributor_accounts.legal_business_name=ilike."+pattern+"&limit=30",publicReadSession);
-      return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,name:row.distributor_accounts?.legal_business_name||row.legal_business_name,record_type:"distributor"}));
+      const rows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:term,p_limit:50});
+      return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,name:row.display_name||row.legal_business_name,verification_status:row.account_status==="approved"?"account_approved":"unverified",record_type:"distributor"}));
     }
     return [];
   });
