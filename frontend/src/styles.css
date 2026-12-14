@@ -1073,3 +1073,20 @@ body{zoom:1.08}
  .profile-identity-copy{padding:11px 3px 2px;border-left:0;border-top:1px solid #dce8ec}
  .profile-section-heading{align-items:flex-start;flex-direction:column;gap:3px}
 }
+
+
+.public-location-search{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:12px;margin:16px 2px 5px}
+.public-location-search label{display:block;margin:0 0 6px;color:#476176;font-size:10px;font-weight:750}
+.public-location-search input,.public-location-search select{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;background:#fff;color:#20384b;font:inherit;font-size:11px}
+.product-distributor-results{width:100%;flex-basis:100%;padding:14px 0 0;margin-top:12px;border-top:1px solid #e8eef2}
+.product-distributor-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.product-distributor-heading b{font-size:11px;color:#173d54}
+.product-distributor-heading span,.no-distributor-match{font-size:10px;color:#7c8e9d}
+.public-distributor-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;margin:7px 0;border:1px solid #e4edf1;border-radius:10px;background:#fbfdfd}
+.public-distributor-main{display:grid;gap:4px;min-width:0}
+.public-distributor-main b{font-size:11px;color:#173d54}
+.public-distributor-main small{font-size:10px;color:#718796}
+.public-sponsored-label{width:max-content;color:#94631a;background:#fff5df;border-radius:20px;padding:3px 7px;font-size:8px;font-weight:800;text-transform:uppercase}
+.public-distributor-actions{display:flex;gap:7px;flex-shrink:0}
+.public-distributor-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid #cfe2e2;border-radius:8px;padding:8px 11px;color:#167d7d;background:#fff;text-decoration:none;font-size:10px;font-weight:800}
+@media(max-width:600px){.public-location-search{grid-template-columns:1fr}.public-distributor-card{align-items:flex-start;flex-direction:column}.public-distributor-actions{width:100%}.public-distributor-actions a{flex:1}}
