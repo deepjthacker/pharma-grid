@@ -483,9 +483,8 @@ export async function createAdminDistributorDocumentUrl(session:AuthSession,docu
 }
 export async function reviewAdminDistributorDocument(session:AuthSession,documentId:string,status:"pending"|"verified"|"rejected"|"expired",note:string,expiresOn:string){
   if(!documentId)throw new Error("Select a document to review.");
-  return apiRequest("distributor_documents?id=eq."+encodeURIComponent(documentId),session,"PATCH",{
-    verification_status:status,review_note:note.trim()||null,expires_on:expiresOn||null,
-    reviewed_by:session.user.id,reviewed_at:new Date().toISOString()
+  return apiRequest("rpc/admin_review_distributor_document",session,"POST",{
+    p_document_id:documentId,p_decision:status,p_note:note.trim()||null,p_expires_on:expiresOn||null
   });
 }
 export async function createAdminDistributor(session:AuthSession,account:Record<string,unknown>,profile:Record<string,unknown>){
@@ -827,8 +826,8 @@ export async function fetchAdminServiceAreas(session:AuthSession){
   return apiRequest("distributor_service_areas?select=id,account_id,pincode,district_name,state_name,verification_status,review_note,reviewed_at,reviewed_by,created_at,distributor_accounts(legal_business_name,account_status)&order=created_at.desc&limit=10000",session);
 }
 export async function updateAdminServiceArea(session:AuthSession,id:string,status:string,note:string){
-  if(!["self_declared","approved","rejected","correction_requested","withdrawn"].includes(status))throw new Error("Invalid delivery-area status.");
-  return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"PATCH",{verification_status:status,review_note:note.trim()||null,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id},"return=representation");
+  if(!["pending","self_declared","approved","rejected","correction_requested"].includes(status))throw new Error("Invalid delivery-area status.");
+  return apiRequest("rpc/admin_review_distributor_service_area",session,"POST",{p_service_area_id:id,p_decision:status,p_note:note.trim()||null});
 }
 
 export async function fetchAdminCoverageData(session:AuthSession){
