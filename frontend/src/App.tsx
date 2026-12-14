@@ -913,7 +913,7 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
     {name:"Brands",desc:"Brand names linked to the correct company and division.",icon:ShieldCheck,action:()=>onNavigate("directory-brands"),label:"Open brand records"},
     {name:"Products",desc:"Product identity, composition, strengths, dosage forms, aliases and packs.",icon:PackageSearch,action:()=>onNavigate("products"),label:"Manage products"},
     {name:"Distributors",desc:"Business profiles, approval status and public contact information.",icon:Users,action:()=>onNavigate("all-distributors"),label:"Manage distributors"},
-    {name:"Distributor coverage",desc:"Company, division, brand or product distributorship by city.",icon:MapPin,action:()=>onNavigate("territories"),label:"Manage coverage"}
+    {name:"Distributor delivery areas",desc:"Manage the PIN codes where distributors can deliver all their authorised products.",icon:MapPin,action:()=>onNavigate("territories"),label:"Manage coverage"}
   ];
   const download=(filename:string,content:string,mime:string)=>{
     const blob=new Blob([content],{type:mime+";charset=utf-8"});
@@ -1872,147 +1872,52 @@ function Distributor360Panel({session,accountId,onClose,onEdit}:{session:AuthSes
 
 function TerritoryPage({session,onNotice}:{session:AuthSession;onNotice:(message:string)=>void}){
   const [rows,setRows]=useState<any[]>([]);
-  const [distributors,setDistributors]=useState<any[]>([]);
-  const [cities,setCities]=useState<any[]>([]);
-  const [companies,setCompanies]=useState<any[]>([]);
-  const [divisions,setDivisions]=useState<any[]>([]);
-  const [brands,setBrands]=useState<any[]>([]);
-  const [products,setProducts]=useState<any[]>([]);
   const [query,setQuery]=useState("");
   const [statusFilter,setStatusFilter]=useState("");
   const [selectedId,setSelectedId]=useState("");
+  const [editStatus,setEditStatus]=useState("approved");
+  const [reviewNote,setReviewNote]=useState("");
   const [formOpen,setFormOpen]=useState(false);
-  const [accountId,setAccountId]=useState("");
-  const [scope,setScope]=useState("company");
-  const [companyId,setCompanyId]=useState("");
-  const [divisionId,setDivisionId]=useState("");
-  const [brandId,setBrandId]=useState("");
-  const [productId,setProductId]=useState("");
-  const [productQuery,setProductQuery]=useState("");
-  const [cityId,setCityId]=useState("");
-  const [status,setStatus]=useState("pending");
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState("");
-  const [locationPincode,setLocationPincode]=useState("");
-  const [locationDistrict,setLocationDistrict]=useState("");
-  const [locationState,setLocationState]=useState("");
-  const [locationCityName,setLocationCityName]=useState("");
-  const [locationStatus,setLocationStatus]=useState("");
-  const [checkingLocation,setCheckingLocation]=useState(false);
-  const [savingLocation,setSavingLocation]=useState(false);
   const load=async()=>{
     setLoading(true);setError("");
-    try{
-      const [claims,accounts,cityRows,companyRows,divisionRows,brandRows]=await Promise.all([
-        fetchAdminCoverageData(session),fetchAdminDistributors(session),fetchAdminDistributorLocations(session),
-        fetchProductEditorOptions(session,"companies"),fetchProductEditorOptions(session,"divisions"),fetchProductEditorOptions(session,"brands")
-      ]);
-      setRows(claims||[]);setDistributors((accounts||[]).filter((x:any)=>x.account_status==="approved"));
-      setCities(cityRows||[]);setCompanies(companyRows||[]);setDivisions(divisionRows||[]);setBrands(brandRows||[]);
-    }catch(e){setError(e instanceof Error?e.message:"Could not load distributorship coverage.");}
+    try{setRows(await fetchAdminServiceAreas(session));}
+    catch(e){setError(e instanceof Error?e.message:"Could not load distributor delivery areas.");}
     finally{setLoading(false);}
   };
   useEffect(()=>{void load();},[session]);
-  useEffect(()=>{
-    let live=true;
-    if(scope!=="product"||!productQuery.trim()){setProducts([]);return;}
-    fetchAdminProductPage(session,productQuery,{status:"",missing:"",companyId},0,15).then(result=>{if(live)setProducts(result.rows||[]);}).catch(()=>{if(live)setProducts([]);});
-    return ()=>{live=false;};
-  },[session,scope,productQuery,companyId]);
-  const clearForm=()=>{
-    setSelectedId("");setAccountId("");setScope("company");setCompanyId("");setDivisionId("");setBrandId("");setProductId("");setProductQuery("");setProducts([]);setCityId("");setStatus("pending");setError("");
-  };
-  const edit=(row:any|null)=>{
-    if(!row){clearForm();setFormOpen(true);return;}
-    setSelectedId(row.id);setAccountId(row.account_id||"");setScope(row.scope||"company");
-    setCompanyId(row.company_id||"");setDivisionId(row.division_id||"");setBrandId(row.brand_id||"");setProductId(row.product_id||"");
-    setProductQuery(row.products?.name||"");setCityId(row.city_id||"");setStatus(row.status||"pending");setFormOpen(true);setError("");
-  };
-  const entityName=()=>{
-    if(scope==="company")return companies.find((x:any)=>x.id===companyId)?.name||"";
-    if(scope==="division")return divisions.find((x:any)=>x.id===divisionId)?.name||"";
-    if(scope==="brand")return brands.find((x:any)=>x.id===brandId)?.name||"";
-    return products.find((x:any)=>x.id===productId)?.name||rows.find(x=>x.product_id===productId)?.products?.name||"";
+  const edit=(row:any)=>{
+    setSelectedId(row.id);setEditStatus(row.verification_status||"self_declared");setReviewNote(row.review_note||"");setFormOpen(true);setError("");
   };
   const save=async()=>{
-    const distributor=distributors.find((x:any)=>x.id===accountId);
-    const name=entityName();
-    if(!distributor){setError("Select an approved distributor.");return;}
-    if(!cityId){setError("Select a verified service city.");return;}
-    if(!name){setError("Select a directory record for the selected coverage scope.");return;}
-    const payload:any={account_id:accountId,scope,company_id:scope==="company"?companyId:null,division_id:scope==="division"?divisionId:null,brand_id:scope==="brand"?brandId:null,product_id:scope==="product"?productId:null,city_id:cityId,requested_name:name,requested_parent_name:scope==="product"?(products.find((x:any)=>x.id===productId)?.company_id?companies.find((x:any)=>x.id===products.find((p:any)=>p.id===productId)?.company_id)?.name:null):null,status};
+    if(!selectedId)return;
     setSaving(true);setError("");
     try{
-      if(selectedId)await updateAdminCoverageRecord(session,selectedId,payload);
-      else await createAdminCoverageRecord(session,payload);
-      await load();clearForm();setFormOpen(false);onNotice(selectedId?"Coverage record updated.":"City-wise distributorship coverage created.");
-    }catch(e){setError(e instanceof Error?e.message:"Could not save coverage record.");}
+      await updateAdminServiceArea(session,selectedId,editStatus,reviewNote);
+      await load();setFormOpen(false);setSelectedId("");onNotice("Distributor delivery area review saved.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not update delivery area.");}
     finally{setSaving(false);}
   };
-  const checkLocationPin=async()=>{
-    if(!/^\\d{6}$/.test(locationPincode)){setLocationStatus("Enter a valid six-digit PIN code.");return;}
-    setCheckingLocation(true);setLocationStatus("Checking PIN code…");setLocationDistrict("");setLocationState("");
-    try{
-      const response=await fetch("https://api.postalpincode.in/pincode/"+locationPincode);
-      if(!response.ok)throw new Error("PIN lookup unavailable");
-      const payload=await response.json();const result=Array.isArray(payload)?payload[0]:null;
-      const records=result?.Status==="Success"&&Array.isArray(result.PostOffice)?result.PostOffice:[];
-      if(!records.length){setLocationStatus("No location found for this PIN code.");return;}
-      const districts:Array<string>=Array.from(new Set<string>(records.map((item:any)=>String(item.District||"").trim()).filter((x:string)=>!!x)));
-      const states:Array<string>=Array.from(new Set<string>(records.map((item:any)=>String(item.State||"").trim()).filter((x:string)=>!!x)));
-      if(districts.length!==1||states.length!==1){setLocationStatus("This PIN returned multiple districts or states. It needs manual verification.");return;}
-      setLocationDistrict(districts[0]);setLocationState(states[0]);setLocationStatus("PIN verified for "+districts[0]+", "+states[0]+". Enter the city or town name to add.");
-    }catch{setLocationStatus("PIN lookup is temporarily unavailable. Retry later.");}
-    finally{setCheckingLocation(false);}
-  };
-  const addVerifiedCity=async()=>{
-    if(!locationDistrict||!locationState||!locationCityName.trim()||!/^\\d{6}$/.test(locationPincode)){setLocationStatus("Check the PIN and enter a city or town name.");return;}
-    setSavingLocation(true);setLocationStatus("");
-    try{
-      await saveAdminLocationFromPin(session,locationPincode,locationDistrict,locationState,locationCityName.trim());
-      setLocationStatus("Verified city added to the location master.");
-      setLocationPincode("");setLocationDistrict("");setLocationState("");setLocationCityName("");
-      await load();onNotice("Verified city and PIN mapping saved.");
-    }catch(e){setLocationStatus(e instanceof Error?e.message:"Could not save the verified city.");}
-    finally{setSavingLocation(false);}
-  };
   const filtered=rows.filter(row=>{
-    const text=[row.requested_name,row.requested_parent_name,row.distributor_accounts?.legal_business_name,row.companies?.name,row.divisions?.name,row.brands?.name,row.products?.name,row.location_cities?.name].filter(Boolean).join(" ").toLowerCase();
-    return text.includes(query.toLowerCase())&&(!statusFilter||row.status===statusFilter);
+    const haystack=[row.distributor_accounts?.legal_business_name,row.pincode,row.district_name,row.state_name,row.verification_status].filter(Boolean).join(" ").toLowerCase();
+    return haystack.includes(query.toLowerCase())&&(!statusFilter||row.verification_status===statusFilter);
   });
-  const statusOptions=["pending","approved","rejected","correction_requested","withdrawn"];
+  const statusOptions=["self_declared","approved","rejected","correction_requested","withdrawn"];
   return <>
-    <div className="page-intro"><p className="eyebrow">SERVICE AREA MANAGEMENT</p><h2>Distributor coverage by city</h2><p className="muted">Manage each distributor’s approved company, division, brand or product coverage in a specific verified city. One coverage record represents one city.</p></div>
-    <section className="product-form-section distributor-create-card territory-location-master">
-      <div className="section-heading"><div><h3>Verified city & PIN master</h3><p>Check a six-digit PIN to verify its district and state, then enter the actual city or town name. Post-office names and branch categories are not stored as city names.</p></div></div>
-      <div className="product-form-grid">
-        <label>6-digit PIN code<input inputMode="numeric" maxLength={6} value={locationPincode} onChange={e=>{setLocationPincode(e.target.value.replace(/\\D/g,"").slice(0,6));setLocationDistrict("");setLocationState("");setLocationStatus("");}} placeholder="Enter PIN code"/></label>
-        <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" disabled={checkingLocation||locationPincode.length!==6} onClick={()=>void checkLocationPin()}>{checkingLocation?"Checking…":"Check PIN code"}</button></label>
-        <label>Verified district<input value={locationDistrict} readOnly placeholder="Filled after PIN check"/></label>
-        <label>Verified state<input value={locationState} readOnly placeholder="Filled after PIN check"/></label>
-        <label className="wide-field">City / town name<input value={locationCityName} onChange={e=>setLocationCityName(e.target.value)} placeholder="Enter actual city or town name"/></label>
-      </div>
-      {locationStatus&&<p className="pin-status">{locationStatus}</p>}
-      <div className="portal-actions"><button className="primary-button" disabled={savingLocation||!locationDistrict||!locationState||!locationCityName.trim()} onClick={()=>void addVerifiedCity()}>{savingLocation?"Saving…":"Add verified city to master"}</button></div>
-    </section>
-    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor, company, product or city…"/></div><button className="primary-button" onClick={()=>edit(null)}><Plus size={16}/> Add coverage</button></div>
-    <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option>{statusOptions.map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label><button className="outline-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button><span className="muted">{filtered.length} coverage records</span></div>
+    <div className="page-intro"><p className="eyebrow">DISTRIBUTOR TERRITORIES</p><h2>Distributor delivery areas</h2><p className="muted">A distributor’s approved distributorships determine which products they can supply. Their selected delivery PIN codes determine where all those products can be delivered. One PIN code is one delivery-area record; district and state are shown for grouping.</p></div>
+    <div className="how-card"><b>How product availability works</b><p>There are no product-by-product coverage records here. Every product covered by a distributor’s approved company, division, brand or product authorisations is available across that distributor’s active delivery PIN codes. Adding another PIN extends the territory for all their authorised products.</p></div>
+    <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor, PIN, district or state…"/></div><button className="outline-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
+    <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option>{statusOptions.map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label><span className="muted">{filtered.length} delivery-area records</span></div>
     {error&&<div className="auth-error">{error}</div>}
-    {formOpen&&<section className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>{selectedId?"Edit coverage record":"Add city-wise coverage"}</h3><p>Choose an approved distributor, exact directory scope and verified city. A pending record is not shown as approved coverage.</p></div></div>
+    {formOpen&&<section className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>Review delivery area</h3><p>Changing this status affects whether this PIN code is included in the distributor’s public product delivery coverage.</p></div></div>
       <div className="product-form-grid">
-        <label className="wide-field">Approved distributor<select value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Select distributor</option>{distributors.map((x:any)=><option key={x.id} value={x.id}>{x.legal_business_name} · {x.business_city_name||"Location not set"}</option>)}</select></label>
-        <label>Coverage level<select value={scope} onChange={e=>{setScope(e.target.value);setCompanyId("");setDivisionId("");setBrandId("");setProductId("");setProductQuery("");}}><option value="company">Entire company</option><option value="division">Specific division</option><option value="brand">Specific brand</option><option value="product">Specific product</option></select></label>
-        {scope==="company"&&<label>Company<select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{companies.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-        {scope==="division"&&<label>Division<select value={divisionId} onChange={e=>setDivisionId(e.target.value)}><option value="">Select division</option>{divisions.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-        {scope==="brand"&&<label>Brand<select value={brandId} onChange={e=>setBrandId(e.target.value)}><option value="">Select brand</option>{brands.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-        {scope==="product"&&<><label className="wide-field">Find product<input value={productQuery} onChange={e=>{setProductQuery(e.target.value);setProductId("");}} placeholder="Type product name to search"/></label><label className="wide-field">Matching products<select value={productId} onChange={e=>setProductId(e.target.value)}><option value="">Select exact product</option>{products.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></>}
-        <label className="wide-field">Verified service city<select value={cityId} onChange={e=>setCityId(e.target.value)}><option value="">{cities.length?"Select verified city":"No verified cities available in the location master"}</option>{cities.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {x.district_name}, {x.state_name}</option>)}</select></label>
-        <label>Status<select value={status} onChange={e=>setStatus(e.target.value)}>{statusOptions.filter(x=>x!=="withdrawn").map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label>
-      </div><div className="portal-actions"><button className="outline-button" onClick={()=>{clearForm();setFormOpen(false);}}>Cancel</button><button className="primary-button" disabled={saving||cities.length===0||distributors.length===0} onClick={()=>void save()}>{saving?"Saving…":"Save coverage"}</button></div>
-      {cities.length===0&&<p className="decision-footnote">The verified city master is currently empty. Populate verified cities and PIN mappings before adding city coverage. No free-text city entry is allowed.</p>}
+        <label>Status<select value={editStatus} onChange={e=>setEditStatus(e.target.value)}>{statusOptions.map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label>
+        <label className="wide-field">Admin review note<textarea value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Optional note for the distributor"/></label>
+      </div><div className="portal-actions"><button className="outline-button" onClick={()=>setFormOpen(false)}>Cancel</button><button className="primary-button" disabled={saving} onClick={()=>void save()}>{saving?"Saving…":"Save review"}</button></div>
     </section>}
-    {loading?<p className="muted">Loading coverage records…</p>:filtered.length===0?<div className="distributor-directory-empty"><MapPin/><h3>No coverage records found</h3><p>Add a city-specific distributorship record after approved distributor and verified city data are available.</p></div>:<div className="csv-table-wrap"><table className="distributor-directory-table"><thead><tr><th>Distributor</th><th>Coverage scope</th><th>City</th><th>Status</th><th>Action</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td><b>{row.distributor_accounts?.legal_business_name||"Distributor"}</b></td><td>{row.scope} · {row.requested_name}</td><td>{row.location_cities?.name||"City not linked"}</td><td><span className={"status-pill "+row.status}>{row.status.replace(/_/g," ")}</span></td><td><button className="outline-button" onClick={()=>edit(row)}><Pencil size={14}/> Edit</button></td></tr>)}</tbody></table></div>}
+    {loading?<p className="muted">Loading delivery areas…</p>:filtered.length===0?<div className="distributor-directory-empty"><MapPin/><h3>No delivery areas found</h3><p>Distributor-selected PIN codes will appear here. Product authorisations are managed separately under Distributorship Review.</p></div>:<div className="csv-table-wrap"><table className="distributor-directory-table"><thead><tr><th>Distributor</th><th>PIN code</th><th>District</th><th>State</th><th>Status</th><th>Action</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td><b>{row.distributor_accounts?.legal_business_name||"Distributor"}</b></td><td>{row.pincode}</td><td>{row.district_name||"—"}</td><td>{row.state_name||"—"}</td><td><span className={"status-pill "+row.verification_status}>{row.verification_status==="self_declared"?"distributor declared":row.verification_status.replace(/_/g," ")}</span></td><td><button className="outline-button" onClick={()=>edit(row)}><Pencil size={14}/> Review</button></td></tr>)}</tbody></table></div>}
   </>;
 }
 function AnalyticsPage(){return <><div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE</p><h2>Understand what retailers need</h2><p className="muted">These insights will use real search and directory activity after launch.</p></div><div className="metric-grid"><Metric title="Total searches" value="—" note="Will use real search events" icon={<Search/>}/><Metric title="No-result searches" value="—" note="Find missing directory data" icon={<Activity/>}/><Metric title="City coverage" value="—" note="Measure service availability" icon={<MapPin/>}/><Metric title="Data freshness" value="—" note="Track last confirmation" icon={<ShieldCheck/>}/></div><div className="how-card"><b>No invented analytics</b><p>We will display actual searches, common missing results, city-wise demand and distributor data freshness—not sample numbers presented as real performance.</p></div></>}
