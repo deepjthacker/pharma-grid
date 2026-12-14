@@ -196,6 +196,20 @@ export async function uploadMyDistributorDocument(session:AuthSession,accountId:
  try{return await apiRequest("distributor_documents",active,"POST",{account_id:accountId,document_type:metadata.documentType,document_label:metadata.documentLabel.trim()||null,document_number:metadata.documentNumber.trim()||null,original_filename:file.name,object_path:path,mime_type:file.type,file_size:file.size,expires_on:metadata.expiresOn||null,uploaded_by:active.user.id,verification_status:"pending"},"return=representation");}
  catch(err){await fetch(SUPABASE_URL+"/storage/v1/object/distributor-documents/"+path,{method:"DELETE",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+active.access_token}}).catch(()=>undefined);throw err;}
 }
+export async function deleteMyPendingDistributorDocument(session:AuthSession,documentId:string){
+ const rows=await apiRequest("distributor_documents?select=id,account_id,object_path,uploaded_by,verification_status&id=eq."+encodeURIComponent(documentId),session);
+ const doc=Array.isArray(rows)?rows[0]:null;
+ if(!doc)throw new Error("Document not found or access unavailable.");
+ if(doc.verification_status!=="pending"||doc.uploaded_by!==session.user.id)throw new Error("Only your own documents that are still pending review can be deleted.");
+ const deleted=await apiRequest("distributor_documents?id=eq."+encodeURIComponent(documentId)+"&verification_status=eq.pending&uploaded_by=eq."+encodeURIComponent(session.user.id),session,"DELETE",undefined,"return=representation");
+ if(!Array.isArray(deleted)||!deleted.length)throw new Error("The document could not be deleted. It may already have been reviewed.");
+ const active=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
+ if(!active)throw new Error("Document record deleted, but your session expired before the stored file could be removed. Contact the administrator.");
+ const response=await fetch(SUPABASE_URL+"/storage/v1/object/distributor-documents/"+doc.object_path,{method:"DELETE",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+active.access_token}});
+ if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error("Document record deleted, but stored file cleanup failed: "+(data.message||data.error||"please contact the administrator."));}
+ return true;
+}
+
 export async function createMyDistributorDocumentUrl(session:AuthSession,id:string){const rows=await apiRequest("distributor_documents?select=object_path&id=eq."+encodeURIComponent(id),session);const path=rows?.[0]?.object_path;if(!path)throw new Error("Document not found or access unavailable.");const active=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;if(!active)throw new Error("Session expired. Sign in again.");const res=await fetch(SUPABASE_URL+"/storage/v1/object/sign/distributor-documents/"+path,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+active.access_token,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:300})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.message||data.error||"Could not open document.");const signed=data.signedURL||data.signedUrl;if(!signed)throw new Error("No secure document link returned.");return signed.startsWith("http")?signed:SUPABASE_URL+"/storage/v1"+(signed.startsWith("/")?signed:"/"+signed);}
 
 export async function saveMyDistributorProfile(session:AuthSession,accountId:string,accountPatch:Record<string,unknown>,profilePatch:Record<string,unknown>){
