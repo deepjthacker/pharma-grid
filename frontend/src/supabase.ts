@@ -185,6 +185,19 @@ export async function fetchMyDistributorWorkspace(session:AuthSession){
 }
 
 
+export async function fetchMyDistributorDocuments(session:AuthSession,accountId:string){if(!accountId)return [];return apiRequest("distributor_documents?select=id,account_id,document_type,document_label,document_number,original_filename,file_size,expires_on,verification_status,uploaded_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=uploaded_at.desc",session);}
+export async function uploadMyDistributorDocument(session:AuthSession,accountId:string,file:File,metadata:{documentType:"gst_certificate"|"drug_licence"|"other";documentLabel:string;documentNumber:string;expiresOn:string}){
+ if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Upload a PDF, JPG, PNG or WebP document.");
+ if(file.size<=0||file.size>10*1024*1024)throw new Error("Document must be between 1 byte and 10 MB.");
+ const active=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;if(!active)throw new Error("Session expired. Sign in again.");
+ const path=accountId+"/"+Date.now()+"-"+(file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100)||"document");
+ const up=await fetch(SUPABASE_URL+"/storage/v1/object/distributor-documents/"+path,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+active.access_token,"Content-Type":file.type},body:file});
+ const ud=await up.json().catch(()=>({}));if(!up.ok)throw new Error(ud.message||ud.error||"Private document upload failed.");
+ try{return await apiRequest("distributor_documents",active,"POST",{account_id:accountId,document_type:metadata.documentType,document_label:metadata.documentLabel.trim()||null,document_number:metadata.documentNumber.trim()||null,original_filename:file.name,object_path:path,mime_type:file.type,file_size:file.size,expires_on:metadata.expiresOn||null,uploaded_by:active.user.id,verification_status:"pending"},"return=representation");}
+ catch(err){await fetch(SUPABASE_URL+"/storage/v1/object/distributor-documents/"+path,{method:"DELETE",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+active.access_token}}).catch(()=>undefined);throw err;}
+}
+export async function createMyDistributorDocumentUrl(session:AuthSession,id:string){const rows=await apiRequest("distributor_documents?select=object_path&id=eq."+encodeURIComponent(id),session);const path=rows?.[0]?.object_path;if(!path)throw new Error("Document not found or access unavailable.");const active=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;if(!active)throw new Error("Session expired. Sign in again.");const res=await fetch(SUPABASE_URL+"/storage/v1/object/sign/distributor-documents/"+path,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+active.access_token,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:300})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.message||data.error||"Could not open document.");const signed=data.signedURL||data.signedUrl;if(!signed)throw new Error("No secure document link returned.");return signed.startsWith("http")?signed:SUPABASE_URL+"/storage/v1"+(signed.startsWith("/")?signed:"/"+signed);}
+
 export async function saveMyDistributorProfile(session:AuthSession,accountId:string,accountPatch:Record<string,unknown>,profilePatch:Record<string,unknown>){
   if(Object.keys(accountPatch).length)await apiRequest("distributor_accounts?id=eq."+encodeURIComponent(accountId),session,"PATCH",{...accountPatch,updated_at:new Date().toISOString()});
   if(Object.keys(profilePatch).length)await apiRequest("distributor_public_profiles?account_id=eq."+encodeURIComponent(accountId),session,"PATCH",{...profilePatch,updated_at:new Date().toISOString()});
