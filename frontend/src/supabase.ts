@@ -907,19 +907,20 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     ||(Array.isArray(rows)?rows[0]:null)||null;
 }
 
-export async function searchPublicDirectory(searchType:string,query:string){
+export async function searchPublicDirectory(searchType:string,query:string,offset=0){
   const term=query.trim();
   const pattern="*"+encodeURIComponent(term)+"*";
   const kinds=searchType==="All"||searchType==="Everything"?["Product","Company","Division","Brand","Distributor"]:[searchType];
   const tasks=kinds.map(async(kind)=>{
     if(kind==="Product"){
-      const rows=term?await searchPublicProducts(term):await apiRequest("products?select=*&is_published=eq.true&order=name.asc&limit=100",publicReadSession);
+      const productFilter=term?"&name=ilike."+pattern:"";
+      const rows=await apiRequest("products?select=*&is_published=eq.true"+productFilter+"&order=name.asc&limit=100&offset="+Math.max(0,offset),publicReadSession);
       return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:"product"}));
     }
     if(kind==="Company"||kind==="Division"||kind==="Brand"){
       const table=kind==="Company"?"companies":kind==="Division"?"divisions":"brands";
       const filter=term?"&name=ilike."+pattern:"";
-      const rows=await apiRequest(table+"?select=*&is_published=eq.true"+filter+"&order=name.asc&limit=100",publicReadSession);
+      const rows=await apiRequest(table+"?select=*&is_published=eq.true"+filter+"&order=name.asc&limit=100&offset="+Math.max(0,offset),publicReadSession);
       return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:kind.toLowerCase()}));
     }
     if(kind==="Distributor"){
