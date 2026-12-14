@@ -192,7 +192,7 @@ export async function fetchMyDistributorWorkspace(session:AuthSession){
     if(claim.scope==="brand"&&claim.brand_id)return [{claimId:claim.id,filter:"brand_id=eq."+encodeURIComponent(claim.brand_id)}];
     return [];
   });
-  const productResults=await Promise.all(productRequests.map(async request=>{
+  const productResults=await Promise.all(productRequests.map(async (request:{claimId:string;filter:string})=>{
     const rows=await apiRequest("products?select=id,name,company_id,division_id,brand_id&"+request.filter+"&order=name.asc",session);
     return {claimId:request.claimId,products:Array.isArray(rows)?rows:[]};
   }));
