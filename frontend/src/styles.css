@@ -1161,3 +1161,26 @@ body{zoom:1.08}
 .public-footer nav a{color:#d5e5ec;text-decoration:none;font-size:10px;font-weight:700}
 .public-footer nav a:hover{color:#fff;text-decoration:underline}
 @media(max-width:640px){.legal-page-wrap{width:calc(100% - 24px);margin:18px auto 40px}.legal-page-hero{padding:22px 18px}.legal-page-section{padding:17px 16px}.legal-page-section p{font-size:11px}.public-footer{align-items:flex-start}.public-footer nav{justify-content:flex-start}}
+
+
+/* Pharma Grid compact premium public footer */
+.public-footer{display:block!important;width:100%;margin-top:58px;padding:0!important;border:0!important;background:#102d43!important;color:#e8f1f5!important;text-align:left!important}
+.footer-main{width:min(1200px,calc(100% - 48px));margin:0 auto;display:grid;grid-template-columns:1.45fr .8fr 1.25fr .95fr;gap:34px;padding:34px 0 30px}
+.footer-brand-block{min-width:0}
+.footer-brand{display:flex;align-items:center;gap:11px;color:#fff!important;text-decoration:none!important}
+.footer-brand img{width:43px;height:43px;object-fit:contain;padding:4px;border-radius:11px;background:#fff}
+.footer-brand span{display:grid;gap:3px}
+.footer-brand b{font:800 18px Manrope,sans-serif;letter-spacing:-.3px;color:#fff}
+.footer-brand small{font-size:9px;line-height:1.4;color:#a9c4d0}
+.footer-brand-block>p{max-width:290px;margin:16px 0 23px;color:#c0d1da;font-size:11px;line-height:1.75}
+.footer-copyright{color:#86a4b3;font-size:9px}
+.footer-column{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0}
+.footer-column h3{margin:3px 0 7px;color:#fff;font:800 11px Manrope,sans-serif;letter-spacing:.35px}
+.footer-column>a{color:#c3d5de!important;font-size:10px;line-height:1.5;text-decoration:none!important;overflow-wrap:anywhere;transition:color .15s ease}
+.footer-column>a:hover{color:#65d0c6!important}
+.footer-column p{margin:0;color:#c3d5de;font-size:10px;line-height:1.7;overflow-wrap:anywhere}
+.footer-column p b{color:#fff;font-weight:800}
+.footer-contact{gap:8px}
+@media(max-width:850px){.footer-main{grid-template-columns:1.2fr 1fr;gap:26px 34px}.footer-brand-block{grid-row:span 2}}
+@media(max-width:560px){.public-footer{margin-top:36px}.footer-main{width:calc(100% - 36px);grid-template-columns:1fr 1fr;gap:25px 18px;padding:27px 0 25px}.footer-brand-block{grid-column:1/-1;grid-row:auto}.footer-brand-block>p{max-width:360px;margin:12px 0 13px}.footer-column h3{font-size:10px}.footer-column>a,.footer-column p{font-size:9px}.footer-brand img{width:39px;height:39px}.footer-brand b{font-size:16px}}
+@media(max-width:360px){.footer-main{grid-template-columns:1fr}.footer-brand-block{grid-column:auto}}
