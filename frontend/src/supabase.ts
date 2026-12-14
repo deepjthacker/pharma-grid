@@ -199,9 +199,15 @@ export async function fetchMyDistributorWorkspace(session:AuthSession){
   const coveredProductsByClaim:Record<string,any[]>={};
   for(const result of productResults)coveredProductsByClaim[result.claimId]=result.products;
   const enrichedClaims=accountClaims.map((claim:any)=>({...claim,covered_products:coveredProductsByClaim[claim.id]||[]}));
-  return {memberships:memberships||[],account,application:(applications||[]).find((x:any)=>x.account_id===accountId)||null,claims:enrichedClaims,profile:(profiles||[]).find((x:any)=>x.account_id===accountId)||null,serviceAreas:(serviceAreas||[]).filter((x:any)=>x.account_id===accountId),analyticsEvents:analyticsEvents||[]};
+  const excludedProductIds=await apiRequest("rpc/get_my_distributor_product_exclusions",session,"POST",{p_account_id:accountId}).catch(()=>[]);
+  return {memberships:memberships||[],account,application:(applications||[]).find((x:any)=>x.account_id===accountId)||null,claims:enrichedClaims,excludedProductIds:Array.isArray(excludedProductIds)?excludedProductIds:[],profile:(profiles||[]).find((x:any)=>x.account_id===accountId)||null,serviceAreas:(serviceAreas||[]).filter((x:any)=>x.account_id===accountId),analyticsEvents:analyticsEvents||[]};
 }
 
+
+export async function setMyDistributorProductAvailability(session:AuthSession,accountId:string,productIds:string[],isAvailable:boolean){
+  if(!productIds.length)return 0;
+  return apiRequest("rpc/set_distributor_product_availability",session,"POST",{p_account_id:accountId,p_product_ids:productIds,p_is_available:isAvailable});
+}
 
 export async function fetchMyDistributorDocuments(session:AuthSession,accountId:string){if(!accountId)return [];return apiRequest("distributor_documents?select=id,account_id,document_type,document_label,document_number,original_filename,file_size,expires_on,verification_status,uploaded_at,uploaded_by,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=uploaded_at.desc",session);}
 export async function uploadMyDistributorDocument(session:AuthSession,accountId:string,file:File,metadata:{documentType:"gst_certificate"|"drug_licence"|"other";documentLabel:string;documentNumber:string;expiresOn:string}){
