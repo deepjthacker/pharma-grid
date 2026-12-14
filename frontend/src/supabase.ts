@@ -792,7 +792,7 @@ export async function saveAdminDirectoryEntity(session:AuthSession,table:Directo
 }
 
 export async function saveAdminLocationFromPin(session:AuthSession,pincode:string,districtName:string,stateName:string,cityName:string){
-  if(!/^\\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
+  if(!/^\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
   const stateRows=await apiRequest("location_states?select=id&name=eq."+encodeURIComponent(stateName),session);
   let stateId=stateRows?.[0]?.id;
   if(!stateId){
@@ -823,7 +823,7 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
 }
 
 export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:string){
-  if(!/^\\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
+  if(!/^\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
   const response=await fetch("https://api.postalpincode.in/pincode/"+pincode);
   if(!response.ok)throw new Error("Postal PIN verification service is unavailable.");
   const payload=await response.json();
