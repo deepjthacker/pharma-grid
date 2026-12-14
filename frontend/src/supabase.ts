@@ -887,7 +887,9 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     const found=await searchPublicProducts(query);
     rows=Array.isArray(found)?found:[];
     const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-    return rows.find((row:any)=>norm(row.name)===slug)||rows[0]||null;
+    const matched=rows.find((row:any)=>norm(row.name)===slug)||rows[0]||null;
+    if(matched?.id){const details=await apiRequest("products?select=product_description&id=eq."+encodeURIComponent(String(matched.id))+"&limit=1",publicReadSession).catch(()=>[]);return {...matched,...(details?.[0]||{})};}
+    return matched;
   }
   if(kind==="company"||kind==="division"||kind==="brand"){
     const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
