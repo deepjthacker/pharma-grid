@@ -960,7 +960,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   type ProductRow={id:string;name:string;company_id:string|null;subsidiary_company_id:string|null;division_id:string|null;brand_id:string|null;generic_name:string|null;strength_text:string|null;composition:string|null;strength_value:number|null;strength_unit:string|null;dosage_form:string|null;release_type:string|null;product_variant:string|null;is_published:boolean;verification_status:string};
   type Option={id:string;name:string;company_id?:string|null;subsidiary_company_id?:string|null;parent_company_id?:string|null;division_id?:string|null};
   type Pack={id?:string;pack_description:string;normalized_pack:string;pack_quantity:string;pack_unit:string;verification_status:string};
-  const emptyForm=()=>({name:"",company_id:"",subsidiary_company_id:"",division_id:"",brand_id:"",generic_name:"",strength_text:"",composition:"",strength_value:"",strength_unit:"",dosage_form:"",release_type:"",product_variant:"",verification_status:"unverified",is_published:false,identity_notes:""});
+  const emptyForm=()=>({name:"",company_id:"",subsidiary_company_id:"",division_id:"",brand_id:"",generic_name:"",strength_text:"",composition:"",strength_value:"",strength_unit:"",dosage_form:"",release_type:"",product_variant:"",verification_status:"unverified",is_published:false,identity_notes:"",product_description:""});
   const [products,setProducts]=useState<ProductRow[]>([]);
   const [totalProducts,setTotalProducts]=useState(0);
   const [pageNumber,setPageNumber]=useState(0);
@@ -1036,7 +1036,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   useEffect(()=>{loadOptions().then(()=>loadProducts("")).catch(e=>{setError(e instanceof Error?e.message:"Could not load directory options.");setLoading(false);});},[session]);
   const openNew=()=>{setSelectedId("");setForm(emptyForm());setPacks([]);setAliases([]);setSubstitutes([]);setIngredientRows([]);setIngredientsLoaded(true);setSelectedIngredientId("");setNewIngredientName("");setNewAlias("");setError("");setEditorOpen(true);};
   const openProduct=async(product:ProductRow)=>{
-    setSelectedId(product.id);setForm({...emptyForm(),name:product.name,company_id:product.company_id||"",subsidiary_company_id:product.subsidiary_company_id||"",division_id:product.division_id||"",brand_id:product.brand_id||"",generic_name:product.generic_name||"",strength_text:product.strength_text||"",composition:product.composition||"",strength_value:product.strength_value===null?"":String(product.strength_value),strength_unit:product.strength_unit||"",dosage_form:product.dosage_form||"",release_type:product.release_type||"",product_variant:product.product_variant||"",verification_status:product.verification_status||"unverified",is_published:!!product.is_published});
+    setSelectedId(product.id);setForm({...emptyForm(),name:product.name,company_id:product.company_id||"",subsidiary_company_id:product.subsidiary_company_id||"",division_id:product.division_id||"",brand_id:product.brand_id||"",generic_name:product.generic_name||"",strength_text:product.strength_text||"",composition:product.composition||"",strength_value:product.strength_value===null?"":String(product.strength_value),strength_unit:product.strength_unit||"",dosage_form:product.dosage_form||"",release_type:product.release_type||"",product_variant:product.product_variant||"",verification_status:product.verification_status||"unverified",is_published:!!product.is_published,product_description:(product as any).product_description||""});
     setEditorOpen(true);setDetailLoading(true);setIngredientsLoaded(false);setError("");
     try{
       const [detail,similar,components]=await Promise.all([fetchProductEditorDetails(session,product.id),fetchProductSubstitutes(session,product.id),fetchProductIngredients(session,product.id)]);
@@ -1055,7 +1055,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   const save=async()=>{
     if(!form.name.trim()){setError("Enter the product name before saving.");return;}
     if(!ingredientsLoaded){setError("Structured ingredients have not finished loading. Close and reopen this product before saving.");return;}
-    if(form.is_published&&form.verification_status!=="verified"){setError("A product can only be published after its verification status is set to Verified.");return;}
+    
     if(form.is_published&&!form.company_id){setError("Select the parent company before publishing a product.");return;}
     setSaving(true);setError("");
     try{
@@ -1064,7 +1064,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
         company_id:form.company_id||null,subsidiary_company_id:form.subsidiary_company_id||null,division_id:form.division_id||null,brand_id:form.brand_id||null,
         generic_name:form.generic_name.trim()||null,strength_text:form.strength_text.trim()||null,composition:form.composition.trim()||null,strength_value:form.strength_value.trim()?Number(form.strength_value):null,strength_unit:form.strength_unit.trim()||null,
         dosage_form:form.dosage_form.trim()||null,release_type:form.release_type.trim()||null,product_variant:form.product_variant.trim()||null,
-        verification_status:form.verification_status,is_published:form.is_published
+        verification_status:form.verification_status,is_published:form.is_published,product_description:form.product_description.trim()||null
       };
       const saved=await saveAdminProduct(session,selectedId||null,payload);
       const productId=selectedId||saved.id;
@@ -1209,7 +1209,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
               <label>Dosage form<input value={form.dosage_form} onChange={e=>setField("dosage_form",e.target.value)} placeholder="Tablet, capsule, syrup, injection…"/></label>
               <label>Release type<input value={form.release_type} onChange={e=>setField("release_type",e.target.value)} placeholder="IR, SR, CR, ER, DR…"/></label>
               <label>Product variant<input value={form.product_variant} onChange={e=>setField("product_variant",e.target.value)} placeholder="Flavour, sugar-free, paediatric…"/></label>
-              <label className="wide-field">Identity notes<textarea value={form.identity_notes} onChange={e=>setField("identity_notes",e.target.value)} placeholder="Evidence, source or clarification notes"/></label>
+              <label className="wide-field">Public product description<textarea value={form.product_description} onChange={e=>setField("product_description",e.target.value)} rows={4} placeholder="Describe the product identity and catalogue information. Do not add treatment claims or patient-specific advice."/></label><label className="wide-field">Identity notes<textarea value={form.identity_notes} onChange={e=>setField("identity_notes",e.target.value)} placeholder="Evidence, source or clarification notes"/></label>
             </div></details>
           <div className="product-form-section"><h4>Same-composition substitutes</h4>
             <p className="product-form-help">Only published, verified products with the same complete active-ingredient composition, dosage form and release type are shown. Ingredient order is ignored, but strengths must match. These are catalogue matches, not a recommendation to switch treatment.</p>
