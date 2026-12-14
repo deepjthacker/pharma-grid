@@ -32,6 +32,7 @@ function PublicRecordPage({route}:{route:PublicRoute}){
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [substitutes,setSubstitutes]=useState<any[]>([]);
+  const [substituteLoading,setSubstituteLoading]=useState(false);
   useEffect(()=>{
     let active=true;setLoading(true);setError("");
     fetchPublicDirectoryRecord(route.kind,route.slug).then(async(value:any)=>{if(active){setRecord(value);if(!value)setError("This directory record could not be found or is not publicly available.");if(route.kind==="product"&&value?.id){setSubstituteLoading(true);try{const matches=await fetchPublicProductSubstitutes(String(value.id));if(active)setSubstitutes(Array.isArray(matches)?matches:[]);}catch{}finally{if(active)setSubstituteLoading(false);}}}})
@@ -105,7 +106,6 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
   const [submitted,setSubmitted]=useState(false);
   const [results,setResults]=useState<any[]>([]);
   const [loading,setLoading]=useState(false);
-  const [substituteLoading,setSubstituteLoading]=useState(false);
   const [searchError,setSearchError]=useState("");
   const [distributorRows,setDistributorRows]=useState<any[]>([]);
   const [substituteCounts,setSubstituteCounts]=useState<Record<string,number>>({});
