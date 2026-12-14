@@ -2052,6 +2052,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [profileMessage,setProfileMessage]=useState("");
   const [logoBusy,setLogoBusy]=useState(false);
   const [portfolioMode,setPortfolioMode]=useState<"existing"|"new">("existing");
+  const [portfolioAddOpen,setPortfolioAddOpen]=useState(false);
   const [proposalRows,setProposalRows]=useState<CsvImportRow[]>([]);
   const [proposalFileName,setProposalFileName]=useState("");
   const [proposalMatchBusy,setProposalMatchBusy]=useState(false);
@@ -2279,7 +2280,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
       <p className="eyebrow">DISTRIBUTION MANAGEMENT</p>
       <h2>My distributorships</h2>
       <p>One place to manage the companies and product ranges your business is authorised to supply.</p>
-      <button className="portfolio-add-cta" onClick={()=>setPortfolioMode("existing")}><Plus size={16}/> Add distribution rights <ArrowRight size={15}/></button>
+      <button type="button" className="portfolio-add-cta" onClick={()=>{setPortfolioMode("existing");setPortfolioAddOpen(true);}}><Plus size={16}/> Add distribution rights <ArrowRight size={15}/></button>
     </div>
     <div className="portfolio-hero-art"><Building2 size={34}/><span>YOUR PORTFOLIO</span><b>{approvedClaims}</b><small>approved rights</small></div>
   </section>
@@ -2303,7 +2304,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
       {["pending","rejected","correction_requested"].includes(claim.status)&&<button className="text-button" onClick={async()=>{if(!window.confirm("Remove this distributorship selection? The directory record itself will not be deleted."))return;try{await withdrawMyDistributorClaim(session,claim.id);const fresh=await fetchMyDistributorWorkspace(session);setExistingWorkspace(fresh);}catch(err){setPortfolioMessage(err instanceof Error?err.message:"Could not withdraw this selection.");}}}>Remove</button>}
     </article>)}</div>:<div className="portfolio-history-empty-v2">No requests are awaiting review. All submitted rights are approved.</div>}
   </section>
-  <details className="portfolio-add-panel-v2">
+  <details className="portfolio-add-panel-v2" open={portfolioAddOpen} onToggle={e=>setPortfolioAddOpen((e.currentTarget as HTMLDetailsElement).open)}>
     <summary><span className="portfolio-add-panel-icon"><Plus size={18}/></span><span><b>Add or update your portfolio</b><small>Search the directory, submit new distributorship requests or suggest missing records.</small></span><ChevronDown size={19}/></summary>
     <div className="portfolio-add-panel-content-v2">
       <div className="portfolio-mode-tabs"><button className={portfolioMode==="existing"?"primary-button":"outline-button"} onClick={()=>setPortfolioMode("existing")}>Existing Directory</button><button className={portfolioMode==="new"?"primary-button":"outline-button"} onClick={()=>setPortfolioMode("new")}>Suggest New Entry</button></div>
