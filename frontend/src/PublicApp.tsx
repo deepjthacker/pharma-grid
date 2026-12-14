@@ -137,6 +137,7 @@ function PublicApp(){
   },[]);
   const switchWorkspace=(workspace:Workspace)=>{window.location.href=workspace==="admin"?"/admin/":workspace==="distributor"?"/distributor/":"/";};
   if(route)return <PublicRecordPage route={route}/>;
+  if(directory)return <PublicDirectoryPage kind={directory[0]} title={directory[1]}/>;
   return <PublicWorkspace search={search} setSearch={setSearch} searchType={searchType} setSearchType={setSearchType} onSwitch={switchWorkspace}/>;
 }
 export default PublicApp;
