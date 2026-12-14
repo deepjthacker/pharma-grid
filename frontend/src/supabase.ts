@@ -799,6 +799,14 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
   return {stateId,districtId,cityId};
 }
 
+export async function fetchAdminServiceAreas(session:AuthSession){
+  return apiRequest("distributor_service_areas?select=id,account_id,pincode,district_name,state_name,verification_status,review_note,reviewed_at,reviewed_by,created_at,distributor_accounts(legal_business_name,account_status)&order=created_at.desc&limit=10000",session);
+}
+export async function updateAdminServiceArea(session:AuthSession,id:string,status:string,note:string){
+  if(!["self_declared","approved","rejected","correction_requested","withdrawn"].includes(status))throw new Error("Invalid delivery-area status.");
+  return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"PATCH",{verification_status:status,review_note:note.trim()||null,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id},"return=representation");
+}
+
 export async function fetchAdminCoverageData(session:AuthSession){
   return apiRequest("distributorship_claims?select=*,distributor_accounts(legal_business_name,account_status),companies(name),divisions(name),brands(name),products(name),location_cities(name)&order=submitted_at.desc&limit=5000",session);
 }
