@@ -1248,3 +1248,10 @@ body{zoom:1.08}
 .public-product-results .public-product-card-compact .compact-product-availability{display:flex!important;flex-direction:column!important;align-items:flex-end!important;justify-content:flex-start!important;gap:3px!important;margin:0!important;text-align:right!important;white-space:nowrap!important}
 .public-product-results .public-product-card-compact .compact-product-availability span{display:block!important;white-space:nowrap!important;line-height:1.25!important}
 @media(max-width:600px){.public-product-results .public-product-card.public-product-card-compact{grid-template-columns:minmax(0,1fr) 145px!important;gap:8px!important;padding:9px 10px!important}.public-product-results .public-product-card-compact .compact-product-main .public-product-title-link{font-size:14px!important}.public-product-results .public-product-card-compact .compact-product-composition,.public-product-results .public-product-card-compact .compact-product-company{font-size:10px!important}.public-product-results .public-product-card-compact .compact-product-availability{font-size:9px!important}}
+
+/* Search card availability: label on line one, count on line two. */
+.public-product-results .public-product-card-compact .compact-product-availability{display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:5px!important;white-space:normal!important}
+.public-product-results .public-product-card-compact .compact-availability-item{display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:1px!important;white-space:nowrap!important}
+.public-product-results .public-product-card-compact .compact-availability-label{font-weight:500!important;line-height:1.2!important}
+.public-product-results .public-product-card-compact .compact-availability-value{font-weight:600!important;line-height:1.2!important;white-space:nowrap!important}
+.public-product-results .public-product-card-compact .compact-product-company{font-weight:600!important}
