@@ -191,7 +191,7 @@ function parseLegalPage(path:string):LegalPageKey|null{
 
 function PublicApp(){
   const [search,setSearch]=useState("");
-  const [searchType,setSearchType]=useState("All");
+  const [searchType]=useState("All");
   const [route,setRoute]=useState<PublicRoute|null>(()=>{const value=new URLSearchParams(window.location.search).get("route");return parsePublicRoute(value||window.location.pathname);});
   const [directory,setDirectory]=useState<ReturnType<typeof parseDirectoryPath>>(()=>{const value=new URLSearchParams(window.location.search).get("route");return parseDirectoryPath(value||window.location.pathname);});
   const [legalPage,setLegalPage]=useState<LegalPageKey|null>(()=>parseLegalPage(window.location.pathname));
