@@ -103,6 +103,7 @@ function PublicRecordPage({route}:{route:PublicRoute}){
     const companies=record.companies;
     const keys=companies.map((company:any,index:number)=>String(company.id||company.company_name||index));
     setExpandedCompany(keys);
+    setCompanyCatalogueLoading(Object.fromEntries(keys.map(key=>[key,true])));
     let active=true;
     Promise.all(companies.map(async(company:any,index:number)=>{
       const key=keys[index];
