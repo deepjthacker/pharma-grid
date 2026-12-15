@@ -385,12 +385,15 @@ export async function fetchAdminDistributors(session:AuthSession){
     }
     return rows;
   };
-  const [accounts,profiles]=await Promise.all([
+  const [accounts,profiles,memberships]=await Promise.all([
     fetchAll("distributor_accounts?select=id,legal_business_name,gstin,drug_license_number,contact_person,login_email,contact_mobile,business_address,business_pincode,city_id,district_id,state_id,account_status,business_city_name,business_district_name,business_state_name,created_at&order=legal_business_name.asc,id.asc"),
-    fetchAll("distributor_public_profiles?select=account_id,public_whatsapp,public_phone,public_email,public_address&order=account_id.asc")
+    fetchAll("distributor_public_profiles?select=account_id,public_whatsapp,public_phone,public_email,public_address&order=account_id.asc"),
+    fetchAll("distributor_memberships?select=account_id,membership_status,created_at&order=created_at.desc")
   ]);
   const byAccount=new Map<string,any>((profiles||[]).map((profile:any)=>[profile.account_id,profile] as [string,any]));
-  return (accounts||[]).map((account:any)=>({...account,...(byAccount.get(account.id)||{})}));
+  const membershipByAccount=new Map<string,string>();
+  for(const membership of memberships||[]) if(!membershipByAccount.has(membership.account_id)) membershipByAccount.set(membership.account_id,membership.membership_status);
+  return (accounts||[]).map((account:any)=>({...account,...(byAccount.get(account.id)||{}),login_status:membershipByAccount.get(account.id)||"not_invited"}));
 }
 export async function fetchAdminDistributor360(session:AuthSession,accountId:string){
   if(!accountId)throw new Error("Select a distributor to open its management profile.");
