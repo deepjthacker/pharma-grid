@@ -358,7 +358,7 @@ function AdminAccessPending({session,onSignOut}:{session:AuthSession;onSignOut:(
 
 function DirectoryDisputesPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
   const [rows,setRows]=useState<any[]>([]);
-  const [stagedRows,setStagedRows]=useState<any[]>([]);const [selected,setSelected]=useState<any|null>(null);const [note,setNote]=useState("");const [busy,setBusy]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState("");
+  const [selected,setSelected]=useState<any|null>(null);const [note,setNote]=useState("");const [busy,setBusy]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState("");
   const load=async()=>{setBusy(true);setError("");try{const data=await fetchDirectoryDisputes(session,null);setRows(Array.isArray(data)?data:[]);setSelected((old:any)=>old?(data||[]).find((x:any)=>x.id===old.id)||null:null);}catch(e){setError(e instanceof Error?e.message:"Could not load data reports.");}finally{setBusy(false);}};
   useEffect(()=>{void load();},[session.user.id]);
   const decide=async(status:"investigating"|"corrected"|"dismissed")=>{if(!selected)return;if(status!=="investigating"&&!note.trim()){setError("Add a note before closing a report.");return;}setSaving(true);setError("");try{await reviewDirectoryDispute(session,selected.id,status,note);onNotice("Report updated: "+status+".");setNote("");await load();}catch(e){setError(e instanceof Error?e.message:"Could not update this report.");}finally{setSaving(false);}};
@@ -1495,6 +1495,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
 function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}) {
   type City={id:string;name:string;district_id:string;district_name:string;state_id:string;state_name:string};
   const [rows,setRows]=useState<any[]>([]);
+  const [stagedRows,setStagedRows]=useState<any[]>([]);
   const [sponsorships,setSponsorships]=useState<any[]>([]);
   const [sponsorshipEndDate,setSponsorshipEndDate]=useState(()=>{const d=new Date();d.setDate(d.getDate()+30);return d.toISOString().slice(0,10);});
   const [cities,setCities]=useState<City[]>([]);
