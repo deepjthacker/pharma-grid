@@ -1052,8 +1052,14 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   let rows:any[]=[];
   if(companyId){rows=await apiRequest("distributorship_directory?"+select+"&company_id=eq."+encodeURIComponent(companyId),publicReadSession).catch(()=>[]);}
   if(!Array.isArray(rows)||rows.length===0){rows=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);}
+  const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/limited$/,"ltd").trim();
+  if((!Array.isArray(rows)||rows.length===0)&&!companyId&&companyName.trim()){
+    const firstToken=encodeURIComponent(companyName.trim().split(/\\s+/)[0]);
+    const candidates=await apiRequest("distributorship_directory?"+select+"&company_name=ilike.*"+firstToken+"*",publicReadSession).catch(()=>[]);
+    const target=norm(companyName);
+    rows=(Array.isArray(candidates)?candidates:[]).filter((row:any)=>norm(row.company_name)===target);
+  }
   const grouped=new Map<string,any>();
-  const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").trim();
   (Array.isArray(rows)?rows:[]).forEach((row:any)=>{
     const key=norm(row.distributor_name);if(!key)return;
     const entry=grouped.get(key)||{name:row.distributor_name,record_type:"distributor",account_id:row.distributor_account_id||null,locations:[],relationships:[]};
