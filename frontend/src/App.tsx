@@ -970,10 +970,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
         if(!ingredient?.id)throw new Error("The ingredient could not be saved.");
         setIngredientOptions(old=>[...old,ingredient].sort((a:any,b:any)=>a.name.localeCompare(b.name)));
       }
-      const normalizedStrength=strength.toLowerCase().replace(/\s+/g," ").trim();
-      await createAdminIngredientStrengths(session,[{ingredient_id:ingredient.id,strength_text:strength,normalized_strength:normalizedStrength}]);
-      const refreshed=await fetchIngredientStrengths(session);
-      setIngredientStrengthOptions(refreshed||[]);
+      if(strength){const normalizedStrength=strength.toLowerCase().replace(/\s+/g," ").trim();await createAdminIngredientStrengths(session,[{ingredient_id:ingredient.id,strength_text:strength,normalized_strength:normalizedStrength}]);const refreshed=await fetchIngredientStrengths(session);setIngredientStrengthOptions(refreshed||[]);}
       setSelectedIngredientId(ingredient.id);
       setComponentStrength(strength);
       setNewIngredientName("");
@@ -989,7 +986,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
   };
   const addIngredientComponent=()=>{
     const selected=ingredientOptions.find((x:any)=>x.id===selectedIngredientId);if(!selected){setError("Select an ingredient from the master list.");return;}
-    if(!componentStrength.trim()||!/^\d+(?:\.\d+)?\s*[a-zA-Zµμ%]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ]+)?$/i.test(componentStrength.trim())){setError("Enter the exact strength with its unit, e.g. 500 mg or 125 mg/5ml.");return;}
+    if(componentStrength.trim()&&!/^\d+(?:\.\d+)?\s*[a-zA-Zµμ%]+(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ]+)?$/i.test(componentStrength.trim())){setError("Enter a valid strength with its unit, or leave it blank if not supplied.");return;}
     if(ingredientRows.some((x:any)=>x.ingredient_id===selected.id)){setError("This ingredient is already listed for this product.");return;}
     setIngredientRows(old=>[...old,{ingredient_id:selected.id,ingredient_name:selected.name,ingredient_status:selected.verification_status,strength_text:componentStrength.trim(),salt_form:"",strength_basis:"per unit",verification_status:"pending_review",source_note:""}]);
     setComponentStrength("");setError("");
