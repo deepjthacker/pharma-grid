@@ -2062,8 +2062,10 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
         batch("product",productTerms),batch("company",companyTerms),batch("division",divisionTerms),batch("brand",brandTerms)
       ]);
       const next=csvRows.map((row,index)=>{
-        const key=normaliseDirectoryText((row.subsidiaryCompany||row.parentCompany)+"|"+row.product);
-        const priorIndex=csvRows.slice(0,index).findIndex(item=>key&&normaliseDirectoryText((item.subsidiaryCompany||item.parentCompany)+"|"+item.product)===key);
+        const companyKey=normaliseDirectoryText(row.subsidiaryCompany||row.parentCompany);
+        const productKey=normaliseDirectoryText(row.product);
+        const key=companyKey&&productKey?companyKey+"|"+productKey:"";
+        const priorIndex=csvRows.slice(0,index).findIndex(item=>key&&normaliseDirectoryText(item.subsidiaryCompany||item.parentCompany)+"|"+normaliseDirectoryText(item.product)===key);
         const duplicate=!!key&&priorIndex>=0;
         const duplicateOf=duplicate?priorIndex+1:undefined;
         const companyText=row.subsidiaryCompany||row.parentCompany;
@@ -2072,7 +2074,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
         const brand=exactDirectoryMatch(brands,row.brand);
         const exactProducts=products.filter((item:any)=>normaliseDirectoryText(item.name)===normaliseDirectoryText(row.product));
         const productByCompany=company?exactProducts.find((item:any)=>[item.company_id,item.subsidiary_company_id].filter(Boolean).includes(company.id)):undefined;
-        const product=productByCompany||(exactProducts.length===1?exactProducts[0]:undefined);
+        const product=productByCompany||(!companyText&&exactProducts.length===1?exactProducts[0]:undefined);
         const productCompany=product?.companies?.name||"";
         const hierarchyConflict=exactProducts.length>0&&!product;
         const matchStatus=product
@@ -2090,8 +2092,8 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
           matchedDivisionId:division?.id||(canLinkProduct?product.division_id:undefined),
           matchedBrandId:brand?.id||(canLinkProduct?product.brand_id:undefined),
           matchedCompanyName:company?.name||productCompany||row.subsidiaryCompany||row.parentCompany,
-          matchedDivisionName:division?.name||product?.divisions?.name||row.division,
-          matchedBrandName:brand?.name||product?.brands?.name||row.brand,
+          matchedDivisionName:product?.divisions?.name||division?.name||row.division,
+          matchedBrandName:product?.brands?.name||brand?.name||row.brand,
           matchStatus:duplicate?"Repeated upload row — same product as row "+duplicateOf:matchStatus
         };
       });
