@@ -376,6 +376,21 @@ export async function notifyPharmaGridEmail(session:AuthSession,payload:{event:"
   if(!response.ok)throw new Error(data.error||"The notification email could not be sent.");
   return data;
 }
+export type PublicLocationState={id:string;name:string};
+export type PublicLocationDistrict={id:string;name:string;state_id:string};
+export type PublicLocationCity={id:string;name:string;district_id:string};
+export async function fetchPublicLocationOptions():Promise<{states:PublicLocationState[];districts:PublicLocationDistrict[];cities:PublicLocationCity[]}>{
+  const [states,districts,cities]=await Promise.all([
+    apiRequest("location_states?select=id,name&is_active=eq.true&order=name.asc&limit=100",publicReadSession),
+    apiRequest("location_districts?select=id,name,state_id&order=name.asc&limit=5000",publicReadSession),
+    apiRequest("location_cities?select=id,name,district_id&is_verified=eq.true&order=name.asc&limit=20000",publicReadSession)
+  ]);
+  return {
+    states:Array.isArray(states)?states:[],
+    districts:Array.isArray(districts)?districts:[],
+    cities:Array.isArray(cities)?cities:[]
+  };
+}
 export type AdminDistributorLocation={id:string;name:string;district_id:string;district_name:string;state_id:string;state_name:string};
 export async function fetchAdminDistributorLocations(session:AuthSession):Promise<AdminDistributorLocation[]>{
   const [cities,districts,states]=await Promise.all([
