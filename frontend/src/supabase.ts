@@ -1035,6 +1035,39 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
   const sponsored=await fetchSponsoredAccountIds();
   return combined.map((row:any)=>row.record_type==="distributor"&&sponsored.has(String(row.account_id))?{...row,is_sponsored:true}:row).sort((a:any,b:any)=>Number(Boolean(b.record_type==="distributor"&&b.is_sponsored))-Number(Boolean(a.record_type==="distributor"&&a.is_sponsored)));
 }
+export async function fetchPublicCompanyDistributors(companyName:string){
+  const pattern=encodeURIComponent(companyName.trim());
+  const rows=await apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified&company_name=ilike."+pattern+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[]);
+  const grouped=new Map<string,any>();
+  const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").trim();
+  (Array.isArray(rows)?rows:[]).forEach((row:any)=>{
+    const key=norm(row.distributor_name);if(!key)return;
+    const entry=grouped.get(key)||{name:row.distributor_name,record_type:"distributor",account_id:row.distributor_account_id||null,locations:[],relationships:[]};
+    const location=[row.location_city,row.location_district,row.territory].filter(Boolean).join(", ");
+    if(location&&!entry.locations.includes(location))entry.locations.push(location);
+    const relationship={division_name:row.division_name,category:row.category,territory:row.territory};
+    if(!entry.relationships.some((x:any)=>JSON.stringify(x)===JSON.stringify(relationship)))entry.relationships.push(relationship);
+    if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
+    grouped.set(key,entry);
+  });
+  return [...grouped.values()].sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name)));
+}
+export async function fetchPublicEntityProducts(kind:"company"|"division"|"brand",entity:any,query=""){
+  const id=String(entity?.id||"");
+  const field=kind+"_id";
+  const params=["select=*","is_published=eq.true","verification_status=neq.rejected","order=name.asc","limit=100"];
+  if(id)params.push(field+"=eq."+encodeURIComponent(id));
+  else if(entity?.name)params.push("company_name=ilike."+encodeURIComponent(entity.name));
+  if(query.trim())params.push("name=ilike.*"+encodeURIComponent(query.trim())+"*");
+  if(id){
+    const rows=await apiRequest("products?"+params.join("&"),publicReadSession).catch(()=>[]);
+    if(Array.isArray(rows)&&rows.length)return rows.map((row:any)=>({...row,record_type:"product"}));
+  }
+  const term=query.trim()||String(entity?.name||"");
+  const found=await searchPublicDirectory("Product",term);
+  const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g," ").trim();
+  return (Array.isArray(found)?found:[]).filter((row:any)=>norm(row[field.replace("_id","_name")]||row.company_name)===norm(entity?.name)).map((row:any)=>({...row,record_type:"product"}));
+}
 export async function fetchPublicDirectoryStats():Promise<Record<string,number>>{
   const result=await apiRequest("rpc/get_public_directory_stats",publicReadSession,"POST",{});
   return result&&typeof result==="object"?result as Record<string,number>:{companies:0,brands:0,divisions:0,products:0,distributors:0};
