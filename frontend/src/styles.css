@@ -1262,3 +1262,7 @@ body{zoom:1.08}
 .public-substitutes-card .public-substitutes-count b{font-weight:600}
 .public-substitutes-card .public-substitute-name{font-weight:600!important}
 .public-substitutes-card .public-directory-row{gap:5px}
+
+/* Clickable company and composition values on product detail pages. */
+.public-detail-value-link{color:#176f83;text-decoration:underline;text-decoration-color:rgba(23,111,131,.35);text-underline-offset:3px;font-weight:600}
+.public-detail-value-link:hover{color:#0f294a;text-decoration-color:currentColor}
