@@ -949,11 +949,13 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     (Array.isArray(accountRows)?accountRows:[]).forEach((row:any)=>{const name=row.display_name||row.legal_business_name||"";const key=normName(name);if(key)grouped.set(key,{...row,name,legal_business_name:name,record_type:"distributor",companies:[]});});
     (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
       const name=row.distributor_name||"";const key=normName(name);if(!key)return;
-      const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,companies:[]};
+      const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,business_city_name:row.location_city,business_district_name:row.location_district,companies:[]};
       const company={id:row.id,company_name:row.company_name,division_name:row.division_name,category:row.category,territory:row.territory,location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};
       const companyKey=[company.company_name,company.division_name,company.territory].map(normName).join("|");
       if(!entry.companies.some((item:any)=>[item.company_name,item.division_name,item.territory].map(normName).join("|")===companyKey))entry.companies.push(company);
       if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
+      if(!entry.business_city_name&&row.location_city)entry.business_city_name=row.location_city;
+      if(!entry.business_district_name&&row.location_district)entry.business_district_name=row.location_district;
       entry.verification_status="verified";
       grouped.set(key,entry);
     });
@@ -1014,11 +1016,13 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
       (Array.isArray(accountRows)?accountRows:[]).forEach((row:any)=>{const name=row.display_name||row.legal_business_name||"";const key=normName(name);if(key)grouped.set(key,{...row,name,legal_business_name:name,verification_status:row.account_status==="approved"?"account_approved":"unverified",record_type:"distributor",companies:[]});});
       (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
         const name=row.distributor_name||"";const key=normName(name);if(!key)return;
-        const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,verification_status:row.verification_status,companies:[]};
+        const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,business_city_name:row.location_city,business_district_name:row.location_district,verification_status:row.verification_status,companies:[]};
         const company={id:row.id,company_name:row.company_name,division_name:row.division_name,category:row.category,territory:row.territory,location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};
         const companyKey=[company.company_name,company.division_name,company.territory].map(normName).join("|");
         if(!entry.companies.some((item:any)=>[item.company_name,item.division_name,item.territory].map(normName).join("|")===companyKey))entry.companies.push(company);
         if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
+        if(!entry.business_city_name&&row.location_city)entry.business_city_name=row.location_city;
+        if(!entry.business_district_name&&row.location_district)entry.business_district_name=row.location_district;
         entry.verification_status="verified";
         grouped.set(key,entry);
       });
