@@ -940,12 +940,23 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
     rows=await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else if(kind==="distributor"){
-    rows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:20}).catch(()=>[]);
-    rows=(Array.isArray(rows)?rows:[]).map((row:any)=>({...row,name:row.display_name||row.legal_business_name}));
-    if(!rows.length){
-      const directoryRows=await apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status&status=eq.active&verification_status=eq.verified&distributor_name=ilike."+pattern+"&order=company_name.asc&limit=50",publicReadSession);
-      rows=(Array.isArray(directoryRows)?directoryRows:[]).map((row:any)=>({...row,name:row.distributor_name,legal_business_name:row.distributor_name,business_city_name:row.location_city,business_district_name:row.location_district,record_type:"distributorship"}));
-    }
+    const [accountRows,directoryRows]=await Promise.all([
+      apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:100}).catch(()=>[]),
+      apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified&distributor_name=ilike."+pattern+"&order=company_name.asc&limit=1000",publicReadSession).catch(()=>[])
+    ]);
+    const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
+    const grouped=new Map<string,any>();
+    (Array.isArray(accountRows)?accountRows:[]).forEach((row:any)=>{const name=row.display_name||row.legal_business_name||"";const key=normName(name);if(key)grouped.set(key,{...row,name,legal_business_name:name,record_type:"distributor",companies:[]});});
+    (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
+      const name=row.distributor_name||"";const key=normName(name);if(!key)return;
+      const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,companies:[]};
+      const company={id:row.id,company_name:row.company_name,division_name:row.division_name,category:row.category,territory:row.territory,location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};
+      const companyKey=[company.company_name,company.division_name,company.territory].map(normName).join("|");
+      if(!entry.companies.some((item:any)=>[item.company_name,item.division_name,item.territory].map(normName).join("|")===companyKey))entry.companies.push(company);
+      if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
+      grouped.set(key,entry);
+    });
+    rows=[...grouped.values()].map((row:any)=>({...row,companies:row.companies.sort((a:any,b:any)=>String(a.company_name||"").localeCompare(String(b.company_name||"")))}));
   }else if(kind==="composition"){
     // Composition pages are strength-specific product searches, not ingredient-master records.
     return {name:query};
@@ -995,11 +1006,21 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
     if(kind==="Distributor"){
       const [accountRows,directoryRows]=await Promise.all([
         apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:term,p_limit:100}).catch(()=>[]),
-        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&or=(distributor_name.ilike.*"+pattern.slice(1,-1)+"*,company_name.ilike.*"+pattern.slice(1,-1)+"*)":"")+"&order=distributor_name.asc&limit=200",publicReadSession).catch(()=>[])
+        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&or=(distributor_name.ilike.*"+pattern.slice(1,-1)+"*,company_name.ilike.*"+pattern.slice(1,-1)+"*)":"")+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[])
       ]);
-      const accounts=(Array.isArray(accountRows)?accountRows:[]).map((row:any)=>({...row,name:row.display_name||row.legal_business_name,verification_status:row.account_status==="approved"?"account_approved":"unverified",record_type:"distributor"}));
-      const relationships=(Array.isArray(directoryRows)?directoryRows:[]).map((row:any)=>({...row,id:"distrel-"+row.id,name:row.distributor_name,legal_business_name:row.distributor_name,business_city_name:row.location_city,business_district_name:row.location_district,company_name:row.company_name,division_name:row.division_name,category:row.category,territory:row.territory,verification_status:row.verification_status,company_match_status:row.company_match_status,account_id:row.distributor_account_id,record_type:"distributorship"}));
-      return [...accounts,...relationships];
+      const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
+      const grouped=new Map<string,any>();
+      (Array.isArray(accountRows)?accountRows:[]).forEach((row:any)=>{const name=row.display_name||row.legal_business_name||"";const key=normName(name);if(key)grouped.set(key,{...row,name,legal_business_name:name,verification_status:row.account_status==="approved"?"account_approved":"unverified",record_type:"distributor",companies:[]});});
+      (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
+        const name=row.distributor_name||"";const key=normName(name);if(!key)return;
+        const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,verification_status:row.verification_status,companies:[]};
+        const company={id:row.id,company_name:row.company_name,division_name:row.division_name,category:row.category,territory:row.territory,location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};
+        const companyKey=[company.company_name,company.division_name,company.territory].map(normName).join("|");
+        if(!entry.companies.some((item:any)=>[item.company_name,item.division_name,item.territory].map(normName).join("|")===companyKey))entry.companies.push(company);
+        if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
+        grouped.set(key,entry);
+      });
+      return [...grouped.values()].map((row:any)=>({...row,companies:row.companies.sort((a:any,b:any)=>String(a.company_name||"").localeCompare(String(b.company_name||"")))}));
     }
     return [];
   });
