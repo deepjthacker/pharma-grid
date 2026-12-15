@@ -974,8 +974,13 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     rows=await searchPublicDirectory(label,query).catch(()=>[]);
   }
   const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-  return (Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===slug)
+  const matched=(Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===slug)
     ||(Array.isArray(rows)?rows[0]:null)||null;
+  if(matched&&(kind==="division"||kind==="brand")&&matched.company_id&&!matched.company_name){
+    const parent=await apiRequest("companies?select=name&id=eq."+encodeURIComponent(String(matched.company_id))+"&limit=1",publicReadSession).catch(()=>[]);
+    if(parent?.[0]?.name)matched.company_name=parent[0].name;
+  }
+  return matched;
 }
 
 export async function fetchAdminDistributorshipDirectory(session:AuthSession,query="",offset=0){
