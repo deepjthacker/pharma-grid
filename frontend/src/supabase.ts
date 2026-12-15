@@ -1046,9 +1046,12 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
   const sponsored=await fetchSponsoredAccountIds();
   return combined.map((row:any)=>row.record_type==="distributor"&&sponsored.has(String(row.account_id))?{...row,is_sponsored:true}:row).sort((a:any,b:any)=>Number(Boolean(b.record_type==="distributor"&&b.is_sponsored))-Number(Boolean(a.record_type==="distributor"&&a.is_sponsored)));
 }
-export async function fetchPublicCompanyDistributors(companyName:string){
+export async function fetchPublicCompanyDistributors(companyName:string,companyId?:string){
   const pattern=encodeURIComponent(companyName.trim());
-  const rows=await apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified&company_name=ilike."+pattern+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[]);
+  const select="select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified&order=distributor_name.asc&limit=1000";
+  let rows:any[]=[];
+  if(companyId){rows=await apiRequest("distributorship_directory?"+select+"&company_id=eq."+encodeURIComponent(companyId),publicReadSession).catch(()=>[]);}
+  if(!Array.isArray(rows)||rows.length===0){rows=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);}
   const grouped=new Map<string,any>();
   const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").trim();
   (Array.isArray(rows)?rows:[]).forEach((row:any)=>{
