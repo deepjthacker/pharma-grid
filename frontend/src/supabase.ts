@@ -950,9 +950,12 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
       const name=row.distributor_name||"";const key=normName(name);if(!key)return;
       const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,business_city_name:row.location_city,business_district_name:row.location_district,companies:[]};
-      const company={id:row.id,company_name:row.company_name,division_name:row.division_name,category:row.category,territory:row.territory,location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};
-      const companyKey=[company.company_name,company.division_name,company.territory].map(normName).join("|");
-      if(!entry.companies.some((item:any)=>[item.company_name,item.division_name,item.territory].map(normName).join("|")===companyKey))entry.companies.push(company);
+      const companyKey=normName(row.company_name);
+      let company=entry.companies.find((item:any)=>normName(item.company_name)===companyKey);
+      if(!company){company={id:row.id,company_name:row.company_name,division_names:[],territories:[],categories:[],location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};entry.companies.push(company);}
+      if(row.division_name&&!company.division_names.includes(row.division_name))company.division_names.push(row.division_name);
+      if(row.territory&&!company.territories.includes(row.territory))company.territories.push(row.territory);
+      if(row.category&&!company.categories.includes(row.category))company.categories.push(row.category);
       if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
       if(!entry.business_city_name&&row.location_city)entry.business_city_name=row.location_city;
       if(!entry.business_district_name&&row.location_district)entry.business_district_name=row.location_district;
@@ -1017,9 +1020,12 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
       (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
         const name=row.distributor_name||"";const key=normName(name);if(!key)return;
         const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,business_city_name:row.location_city,business_district_name:row.location_district,verification_status:row.verification_status,companies:[]};
-        const company={id:row.id,company_name:row.company_name,division_name:row.division_name,category:row.category,territory:row.territory,location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};
-        const companyKey=[company.company_name,company.division_name,company.territory].map(normName).join("|");
-        if(!entry.companies.some((item:any)=>[item.company_name,item.division_name,item.territory].map(normName).join("|")===companyKey))entry.companies.push(company);
+        const companyKey=normName(row.company_name);
+        let company=entry.companies.find((item:any)=>normName(item.company_name)===companyKey);
+        if(!company){company={id:row.id,company_name:row.company_name,division_names:[],territories:[],categories:[],location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};entry.companies.push(company);}
+        if(row.division_name&&!company.division_names.includes(row.division_name))company.division_names.push(row.division_name);
+        if(row.territory&&!company.territories.includes(row.territory))company.territories.push(row.territory);
+        if(row.category&&!company.categories.includes(row.category))company.categories.push(row.category);
         if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
         if(!entry.business_city_name&&row.location_city)entry.business_city_name=row.location_city;
         if(!entry.business_district_name&&row.location_district)entry.business_district_name=row.location_district;
