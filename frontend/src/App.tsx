@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorLocations, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, addMyDistributorServiceArea, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship } from "./supabase";
+import { inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorLocations, fetchAdminDistributorshipDirectory, updateAdminDistributorshipDirectory, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, addMyDistributorServiceArea, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals";
+type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals" | "distributorship-directory";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean; matchedProductId?:string; matchedCompanyId?:string; matchedDivisionId?:string; matchedBrandId?:string; matchedCompanyName?:string; matchedDivisionName?:string; matchedBrandName?:string; matchedParentCompanyId?:string; matchedSubsidiaryCompanyId?:string; matchedScope?:"company"|"division"|"brand"|""; };
 
@@ -36,6 +36,7 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "directory-proposals", label: "New directory proposals", icon: ClipboardList, count: "Review first" },
   { id: "all-distributors", label: "All distributors", icon: Building2 },
   { id: "changes", label: "Distributorship reviews", icon: ClipboardList, count: "Review first" },
+  { id: "distributorship-directory", label: "Distributorship directory", icon: Building2 },
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
   { id: "products", label: "All products", icon: Package },
@@ -287,6 +288,7 @@ function App() {
               {page === "applications" && <ReviewPage kind="applications" session={session!} onNotice={showNotice}/>}
               {page === "all-distributors" && <AllDistributorsPage session={session!} onNotice={showNotice}/>}
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
+              {page === "distributorship-directory" && <DistributorshipDirectoryPage session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
               {page === "directory" && <DirectoryPage session={session!} onNotice={showNotice} onNavigate={setPage}/>}
               {page === "directory-proposals" && <DirectoryProposalsPage session={session!} onNotice={showNotice}/>}
@@ -1883,6 +1885,50 @@ function TerritoryPage({session,onNotice}:{session:AuthSession;onNotice:(message
     {loading?<p className="muted">Loading delivery areas…</p>:filtered.length===0?<div className="distributor-directory-empty"><MapPin/><h3>No delivery areas found</h3><p>Distributor-selected PIN codes will appear here. Product authorisations are managed separately under Distributorship Review.</p></div>:<div className="csv-table-wrap"><table className="distributor-directory-table"><thead><tr><th>Distributor</th><th>PIN code</th><th>District</th><th>State</th><th>Status</th><th>Action</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td><b>{row.distributor_accounts?.legal_business_name||"Distributor"}</b></td><td>{row.pincode}</td><td>{row.district_name||"—"}</td><td>{row.state_name||"—"}</td><td><span className={"status-pill "+row.verification_status}>{row.verification_status==="self_declared"?"distributor declared":row.verification_status.replace(/_/g," ")}</span></td><td><div className="directory-entity-actions">{row.pin_verified?<span className="status-pill approved"><ShieldCheck size={13}/> PIN verified</span>:<button className="outline-button" disabled={verifyingPinId===row.id} onClick={()=>void verifyPin(row)}><MapPin size={14}/>{verifyingPinId===row.id?"Verifying…":"Verify PIN"}</button>}<button className="outline-button" onClick={()=>edit(row)}><Pencil size={14}/> Review</button></div></td></tr>)}</tbody></table></div>}
   </>;
 }
+function DistributorshipDirectoryPage({session,onNotice}:{session:AuthSession;onNotice:(message:string)=>void}){
+  const [rows,setRows]=useState<any[]>([]);
+  const [query,setQuery]=useState("");
+  const [loading,setLoading]=useState(false);
+  const [saving,setSaving]=useState<string|null>(null);
+  const [offset,setOffset]=useState(0);
+  const [hasMore,setHasMore]=useState(true);
+  const [drafts,setDrafts]=useState<Record<string,{status:string;verification_status:string}>>({});
+  const load=async(reset=true)=>{
+    setLoading(true);
+    try{
+      const next=reset?0:offset;
+      const data=await fetchAdminDistributorshipDirectory(session,query,next);
+      const list=Array.isArray(data)?data:[];
+      setRows(current=>reset?list:[...current,...list]);
+      setOffset(next+list.length);
+      setHasMore(list.length===200);
+    }catch(e){onNotice(e instanceof Error?e.message:"Could not load distributorship directory.");}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{void load(true);},[]);
+  const save=async(row:any)=>{
+    const draft=drafts[row.id]||{status:row.status,verification_status:row.verification_status};
+    setSaving(row.id);
+    try{
+      await updateAdminDistributorshipDirectory(session,row.id,{status:draft.status,verification_status:draft.verification_status,updated_at:new Date().toISOString()});
+      setRows(current=>current.map(item=>item.id===row.id?{...item,...draft}:item));
+      setDrafts(current=>{const next={...current};delete next[row.id];return next;});
+      onNotice("Distributorship record updated.");
+    }catch(e){onNotice(e instanceof Error?e.message:"Could not update this record.");}
+    finally{setSaving(null);}
+  };
+  const updateDraft=(row:any,key:"status"|"verification_status",value:string)=>{
+    setDrafts(current=>({...current,[row.id]:{status:current[row.id]?.status||row.status,verification_status:current[row.id]?.verification_status||row.verification_status,[key]:value}}));
+  };
+  return <div className="admin-page-content">
+    <div className="page-intro"><p className="eyebrow">DISTRIBUTOR NETWORK DATA</p><h2>Distributorship directory</h2><p className="muted">Imported source relationships, separate from distributor login accounts and account approval. Review company matches and verification before changing public eligibility.</p></div>
+    <div className="metric-grid"><Metric title="Loaded records" value={rows.length.toLocaleString()}/><Metric title="Company linked" value={rows.filter(x=>x.company_id).length.toLocaleString()}/><Metric title="Needs company match" value={rows.filter(x=>!x.company_id).length.toLocaleString()}/><Metric title="Needs verification review" value={rows.filter(x=>x.verification_status!=="verified").length.toLocaleString()}/></div>
+    <div className="directory-toolbar"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor, company or location"/><button className="primary-button" disabled={loading} onClick={()=>{setOffset(0);void load(true);}}>Search directory</button><button className="outline-button" disabled={loading} onClick={()=>{setQuery("");setOffset(0);void load(true);}}>Clear</button></div>
+    {loading&&rows.length===0?<p className="muted">Loading distributorship records…</p>:<div className="csv-table-wrap"><table className="distributor-directory-table"><thead><tr><th>Distributor</th><th>Company / Division</th><th>Location</th><th>Company match</th><th>Record status</th><th>Verification</th><th>Action</th></tr></thead><tbody>{rows.map(row=>{const draft=drafts[row.id]||{status:row.status,verification_status:row.verification_status};return <tr key={row.id}><td><b>{row.distributor_name}</b><small>Source row {row.source_row_number}</small></td><td>{row.company_name}<small>{row.division_name||row.category||"—"}</small></td><td>{[row.location_city,row.location_district,row.territory].filter(Boolean).join(" · ")||"—"}</td><td><span className={"status-pill "+(row.company_id?"approved":"pending")}>{row.company_id?"Linked":"Unmatched"}</span></td><td><select value={draft.status} onChange={e=>updateDraft(row,"status",e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select></td><td><select value={draft.verification_status} onChange={e=>updateDraft(row,"verification_status",e.target.value)}><option value="verified">Verified</option><option value="unverified">Unverified</option><option value="needs_review">Needs review</option><option value="rejected">Rejected</option></select></td><td><button className="outline-button" disabled={saving===row.id||!drafts[row.id]} onClick={()=>void save(row)}>{saving===row.id?"Saving…":"Save"}</button></td></tr>;})}</tbody></table></div>}
+    {hasMore&&<div className="portal-actions"><button className="outline-button" disabled={loading} onClick={()=>void load(false)}>{loading?"Loading…":"Load more records"}</button></div>}
+  </div>;
+}
+
 function AnalyticsPage(){return <><div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE</p><h2>Understand what retailers need</h2><p className="muted">These insights will use real search and directory activity after launch.</p></div><div className="metric-grid"><Metric title="Total searches" value="—" note="Will use real search events" icon={<Search/>}/><Metric title="No-result searches" value="—" note="Find missing directory data" icon={<Activity/>}/><Metric title="City coverage" value="—" note="Measure service availability" icon={<MapPin/>}/><Metric title="Data freshness" value="—" note="Track last confirmation" icon={<ShieldCheck/>}/></div><div className="how-card"><b>No invented analytics</b><p>We will display actual searches, common missing results, city-wise demand and distributor data freshness—not sample numbers presented as real performance.</p></div></>}
 
 function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{search:string;setSearch:(v:string)=>void;searchType:string;setSearchType:(v:string)=>void;onSwitch:(w:Workspace)=>void}) {
