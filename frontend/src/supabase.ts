@@ -1054,7 +1054,7 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   if(!Array.isArray(rows)||rows.length===0){rows=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);}
   const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/limited$/,"ltd").trim();
   if((!Array.isArray(rows)||rows.length===0)&&!companyId&&companyName.trim()){
-    const firstToken=encodeURIComponent(companyName.trim().split(/\\s+/)[0]);
+    const firstToken=encodeURIComponent(companyName.trim().split(/\s+/)[0]);
     const candidates=await apiRequest("distributorship_directory?"+select+"&company_name=ilike.*"+firstToken+"*",publicReadSession).catch(()=>[]);
     const target=norm(companyName);
     rows=(Array.isArray(candidates)?candidates:[]).filter((row:any)=>norm(row.company_name)===target);
