@@ -267,3 +267,5 @@ function PublicApp(){
   return <PublicWorkspace search={search} setSearch={setSearch} searchType={searchType} onSwitch={switchWorkspace}/>;
 }
 export default PublicApp;
+
+/* Homepage live directory statistics are rendered in PublicWorkspace. */
