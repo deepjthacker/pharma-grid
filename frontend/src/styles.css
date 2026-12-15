@@ -1398,3 +1398,17 @@ body{zoom:1.08}
 .admin-directory-stat strong{display:block;color:#fff;font:800 25px Manrope,sans-serif;letter-spacing:-.5px}
 .admin-directory-stat span{display:block;margin-top:3px;color:rgba(255,255,255,.82);font-size:10px;font-weight:700}
 @media(max-width:760px){.admin-directory-overview{padding:18px}.admin-directory-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-directory-stat:last-child{grid-column:span 2}}
+
+.marketing-share-tools{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.marketing-share-tools h2{margin:0 0 5px}
+.marketing-share-tools .muted{margin:0;font-size:12px}
+.marketing-share-actions{display:flex;gap:8px;flex-wrap:wrap}
+.marketing-share-actions button{border:1px solid #d8e5e9;border-radius:9px;padding:10px 13px;background:#f4f9fa;color:#1b5261;font-size:11px;font-weight:800}
+.marketing-share-actions button:first-child{background:#0f294a;color:#fff;border-color:#0f294a}
+.marketing-share-actions button:disabled{opacity:.6;cursor:wait}
+.marketing-share-message{flex-basis:100%;color:#287e80;font-size:11px;overflow-wrap:anywhere}
+.icon-contact-actions a,.product-distributor-actions .contact-icon-action{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.icon-contact-actions a img,.product-distributor-actions .contact-icon-action img{width:22px;height:22px;object-fit:contain;background:#fff;border-radius:50%;padding:2px}
+.product-distributor-actions .contact-icon-action{min-height:34px;padding:5px 9px;border:1px solid #e1eaed;border-radius:8px;background:#f8fbfc;color:#1c6270;font-size:11px;font-weight:800;text-decoration:none}
+.icon-contact-actions a{min-height:42px;padding:8px 12px;border:1px solid #e1eaed;border-radius:9px;background:#f8fbfc;color:#1c6270;text-decoration:none;font-size:12px;font-weight:800}
+@media(max-width:650px){.marketing-share-tools{align-items:flex-start}.marketing-share-actions{width:100%}.marketing-share-actions button{flex:1 1 100%}.icon-contact-actions{gap:8px;flex-wrap:wrap}}
