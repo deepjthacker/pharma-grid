@@ -898,9 +898,14 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     rows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:20});
     rows=(Array.isArray(rows)?rows:[]).map((row:any)=>({...row,name:row.display_name||row.legal_business_name}));
   }else if(kind==="composition"){
-    rows=await apiRequest("active_ingredients?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
+    // Composition pages are strength-specific product searches, not ingredient-master records.
+    return {name:query};
   }else{
     rows=await apiRequest("location_cities?select=*&name=ilike."+pattern+"&is_verified=eq.true&limit=20",publicReadSession);
+  }
+  if((!Array.isArray(rows)||rows.length===0)&&(kind==="company"||kind==="division"||kind==="brand")){
+    const label=kind==="company"?"Company":kind==="division"?"Division":"Brand";
+    rows=await searchPublicDirectory(label,query).catch(()=>[]);
   }
   const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
   return (Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===slug)
