@@ -26,7 +26,7 @@ const directorySimilarity = (left:string,right:string) => {
   const intersection=[...at].filter(token=>bt.has(token)).length;
   return intersection/Math.max(1,new Set([...at,...bt]).size);
 };
-const exactDirectoryMatch = (rows:any[],value:string) => rows.find(item=>normaliseDirectoryText(String(item.name||""))===normaliseDirectoryText(value));
+const exactDirectoryMatch = (rows:any[],value:string) => {const matches=rows.filter(item=>normaliseDirectoryText(String(item.name||""))===normaliseDirectoryText(value));return matches.length===1?matches[0]:undefined;};
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
   { id: "reports", label: "Data dispute reports", icon: ClipboardList },
