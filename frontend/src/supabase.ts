@@ -954,6 +954,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
       const companyKey=[company.company_name,company.division_name,company.territory].map(normName).join("|");
       if(!entry.companies.some((item:any)=>[item.company_name,item.division_name,item.territory].map(normName).join("|")===companyKey))entry.companies.push(company);
       if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
+      entry.verification_status="verified";
       grouped.set(key,entry);
     });
     rows=[...grouped.values()].map((row:any)=>({...row,companies:row.companies.sort((a:any,b:any)=>String(a.company_name||"").localeCompare(String(b.company_name||"")))}));
@@ -1006,7 +1007,7 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
     if(kind==="Distributor"){
       const [accountRows,directoryRows]=await Promise.all([
         apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:term,p_limit:100}).catch(()=>[]),
-        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&or=(distributor_name.ilike.*"+pattern.slice(1,-1)+"*,company_name.ilike.*"+pattern.slice(1,-1)+"*)":"")+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[])
+        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&distributor_name=ilike.*"+pattern.slice(1,-1)+"*":"")+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[])
       ]);
       const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
       const grouped=new Map<string,any>();
@@ -1018,6 +1019,7 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
         const companyKey=[company.company_name,company.division_name,company.territory].map(normName).join("|");
         if(!entry.companies.some((item:any)=>[item.company_name,item.division_name,item.territory].map(normName).join("|")===companyKey))entry.companies.push(company);
         if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
+        entry.verification_status="verified";
         grouped.set(key,entry);
       });
       return [...grouped.values()].map((row:any)=>({...row,companies:row.companies.sort((a:any,b:any)=>String(a.company_name||"").localeCompare(String(b.company_name||"")))}));
