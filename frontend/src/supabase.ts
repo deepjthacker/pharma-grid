@@ -1017,7 +1017,7 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
     if(kind==="Distributor"){
       const [accountRows,directoryRows]=await Promise.all([
         apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:term,p_limit:100}).catch(()=>[]),
-        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&distributor_name=ilike.*"+pattern.slice(1,-1)+"*":"")+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[])
+        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&or=(distributor_name.ilike.*"+encodeURIComponent(term)+"*,company_name.ilike.*"+encodeURIComponent(term)+"*,location_city.ilike.*"+encodeURIComponent(term)+"*,location_district.ilike.*"+encodeURIComponent(term)+"*,territory.ilike.*"+encodeURIComponent(term)+"*)":"")+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[])
       ]);
       const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
       const grouped=new Map<string,any>();
