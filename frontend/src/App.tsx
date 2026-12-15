@@ -1631,10 +1631,10 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
     const city=String(row.source_city||"").trim();
     const district=String(row.source_district||"").trim();
     const state=String(row.source_state||"").trim();
-    const missing=(!business?["business name"]:[]).concat(!contact?["contact person"]:[]).concat(!email?["email"]:[]).concat(mobile.replace(/\\D/g,"").length<10?["mobile"]:[]).concat(!address?["business address"]:[]).concat(!/^\\d{6}$/.test(pincode)?["6-digit PIN"]:[]).concat(!city?["city"]:[]).concat(!district?["district"]:[]).concat(!state?["state"]:[]);
+    const missing=(!business?["business name"]:[]).concat(!contact?["contact person"]:[]).concat(!email?["email"]:[]).concat(mobile.replace(/\D/g,"").length<10?["mobile"]:[]).concat(!address?["business address"]:[]).concat(!/^\d{6}$/.test(pincode)?["6-digit PIN"]:[]).concat(!city?["city"]:[]).concat(!district?["district"]:[]).concat(!state?["state"]:[]);
     if(missing.length){setError("Cannot create the distributor account yet. Complete: "+missing.join(", ")+".");return;}
     if(row.duplicate_mobile_flag){setError("This imported row is flagged for a possible duplicate mobile number. Resolve the duplicate check before creating an account.");return;}
-    const duplicate=rows.find(item=>String(item.login_email||"").toLowerCase()===email||String(item.contact_mobile||"").replace(/\\D/g,"")===mobile.replace(/\\D/g,""));
+    const duplicate=rows.find(item=>String(item.login_email||"").toLowerCase()===email||String(item.contact_mobile||"").replace(/\D/g,"")===mobile.replace(/\D/g,""));
     if(duplicate){setError("A distributor account already uses this email or mobile number. Edit or link the existing account instead of creating a duplicate.");return;}
     setSaving(true);setError("");
     try{
