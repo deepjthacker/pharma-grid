@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
-import { fetchPublicDirectoryRecord, fetchPublicProductSubstitutes, fetchPublicProductDistributors, fetchPublicLocationOptions, searchPublicDirectory } from "./supabase";
+import { fetchPublicDirectoryRecord, fetchPublicProductSubstitutes, fetchPublicProductDistributors, fetchPublicLocationOptions, searchPublicDirectory, fetchPublicDirectoryStats } from "./supabase";
 
 type Workspace = "retailer" | "distributor" | "admin";
 type PublicRoute={kind:"product"|"company"|"division"|"brand"|"distributor"|"composition"|"city";slug:string};
@@ -112,6 +112,8 @@ function PublicWorkspace({search,setSearch,searchType,onSwitch}:{search:string;s
   const [distributorRows,setDistributorRows]=useState<any[]>([]);
   const [substituteCounts,setSubstituteCounts]=useState<Record<string,number>>({});
   const [substituteCountsLoading,setSubstituteCountsLoading]=useState(false);
+  const [directoryStats,setDirectoryStats]=useState<Record<string,number>|null>(null);
+  const [directoryStatsLoading,setDirectoryStatsLoading]=useState(true);
   const [locationStates,setLocationStates]=useState<any[]>([]);
   const [locationDistricts,setLocationDistricts]=useState<any[]>([]);
   const [locationCities,setLocationCities]=useState<any[]>([]);
@@ -120,6 +122,11 @@ function PublicWorkspace({search,setSearch,searchType,onSwitch}:{search:string;s
   const [selectedStateId,setSelectedStateId]=useState("");
   const [selectedDistrictId,setSelectedDistrictId]=useState("");
   const [selectedCityId,setSelectedCityId]=useState("");
+  useEffect(()=>{
+    let active=true;
+    fetchPublicDirectoryStats().then((stats)=>{if(active)setDirectoryStats(stats);}).catch(()=>{}).finally(()=>{if(active)setDirectoryStatsLoading(false);});
+    return ()=>{active=false;};
+  },[]);
   useEffect(()=>{
     let active=true;
     fetchPublicLocationOptions().then((options)=>{
@@ -152,7 +159,7 @@ function PublicWorkspace({search,setSearch,searchType,onSwitch}:{search:string;s
     }catch(e){setSearchError(e instanceof Error?e.message:"Product search is temporarily unavailable.");setResults([]);setDistributorRows([]);}
     finally{setLoading(false);}
   };
-  return <div className="public-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links">{DIRECTORY_ITEMS.map(item=><a className={window.location.pathname===item[2]?"is-current":""} key={item[0]} href={item[2]}>{item[1]}</a>)}<button className={window.location.pathname.startsWith("/distributor")?"is-current":""} onClick={()=>onSwitch("distributor")}>Distributor portal</button><button className={"nav-admin-link "+(window.location.pathname.startsWith("/admin")?"is-current":"")} onClick={()=>onSwitch("admin")}>Admin</button></div></header><main className="public-content"><p className="eyebrow">PHARMACEUTICAL DISTRIBUTION DIRECTORY</p><h1>Find the right distributor.<br/><em>Without the guesswork.</em></h1><p className="public-lead">Search medicines by product name, company, brand or active composition. Compare complete compositions and exact strengths, then contact eligible distributors directly.</p><div className="public-search"><div className="search-entry"><Search/><input className="product-search-input" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")runSearch();}} placeholder="Search product or active ingredient"/><button onClick={runSearch} disabled={loading}>{loading?"Searching…":"Search"}</button></div><div className="location-select-group" aria-label="Filter distributors by business location">
+  return <div className="public-shell"><header className="public-header"><a className="public-brand" href="../"><img src="../Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links">{DIRECTORY_ITEMS.map(item=><a className={window.location.pathname===item[2]?"is-current":""} key={item[0]} href={item[2]}>{item[1]}</a>)}<button className={window.location.pathname.startsWith("/distributor")?"is-current":""} onClick={()=>onSwitch("distributor")}>Distributor portal</button><button className={"nav-admin-link "+(window.location.pathname.startsWith("/admin")?"is-current":"")} onClick={()=>onSwitch("admin")}>Admin</button></div></header><main className="public-content"><p className="eyebrow">PHARMACEUTICAL DISTRIBUTION DIRECTORY</p><h1>Find the right distributor.<br/><em>Without the guesswork.</em></h1><p className="public-lead">Search medicines by product name, company, brand or active composition. Compare complete compositions and exact strengths, then contact eligible distributors directly.</p><section className="directory-stats-panel" aria-label="Pharma Grid directory statistics"><div className="directory-stats-heading"><b>Our directory at a glance</b><span>{directoryStatsLoading?"Updating live counts":"Directory records"}</span></div><div className="directory-stats-grid">{[{label:"Companies",key:"companies",href:"/companies/"},{label:"Brands",key:"brands",href:"/brands/"},{label:"Divisions",key:"divisions",href:"/divisions/"},{label:"Products",key:"products",href:"/products/"},{label:"Distributors",key:"distributors",href:"/distributors/"}].map(item=><a className="directory-stat-item" href={item.href} key={item.key}><strong>{directoryStatsLoading?"—":Number(directoryStats?.[item.key]||0).toLocaleString("en-IN")}</strong><span>{item.label}</span></a>)}</div></section><div className="public-search"><div className="search-entry"><Search/><input className="product-search-input" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")runSearch();}} placeholder="Search product or active ingredient"/><button onClick={runSearch} disabled={loading}>{loading?"Searching…":"Search"}</button></div><div className="location-select-group" aria-label="Filter distributors by business location">
   <select className="location-search-input" aria-label="Select state" value={selectedStateId} disabled={locationLoading} onChange={e=>{setSelectedStateId(e.target.value);setSelectedDistrictId("");setSelectedCityId("");}}>
     <option value="">{locationLoading?"Loading states…":"All states"}</option>
     {locationStates.map((item:any)=><option key={item.id} value={item.id}>{item.name}</option>)}
