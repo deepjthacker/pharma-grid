@@ -957,6 +957,18 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     ||(Array.isArray(rows)?rows[0]:null)||null;
 }
 
+export async function fetchAdminDistributorshipDirectory(session:AuthSession,query="",offset=0){
+  const params=["select=*","order=distributor_name.asc","limit=200","offset="+Math.max(0,offset)];
+  if(query.trim()){
+    const term=encodeURIComponent(query.trim().replace(/[(),]/g," "));
+    params.push("or=(distributor_name.ilike.*"+term+"*,company_name.ilike.*"+term+"*,location_city.ilike.*"+term+"*,location_district.ilike.*"+term+"*)");
+  }
+  return apiRequest("distributorship_directory?"+params.join("&"),session);
+}
+export async function updateAdminDistributorshipDirectory(session:AuthSession,id:string,payload:Record<string,unknown>){
+  return apiRequest("distributorship_directory?id=eq."+encodeURIComponent(id),session,"PATCH",payload);
+}
+
 export async function searchPublicDirectory(searchType:string,query:string,offset=0){
   const term=query.trim();
   const pattern="*"+encodeURIComponent(term)+"*";
@@ -977,8 +989,13 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
       return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:kind.toLowerCase()}));
     }
     if(kind==="Distributor"){
-      const rows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:term,p_limit:100});
-      return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,name:row.display_name||row.legal_business_name,verification_status:row.account_status==="approved"?"account_approved":"unverified",record_type:"distributor"}));
+      const [accountRows,directoryRows]=await Promise.all([
+        apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:term,p_limit:100}).catch(()=>[]),
+        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&or=(distributor_name.ilike.*"+pattern.slice(1,-1)+"*,company_name.ilike.*"+pattern.slice(1,-1)+"*)":"")+"&order=distributor_name.asc&limit=200",publicReadSession).catch(()=>[])
+      ]);
+      const accounts=(Array.isArray(accountRows)?accountRows:[]).map((row:any)=>({...row,name:row.display_name||row.legal_business_name,verification_status:row.account_status==="approved"?"account_approved":"unverified",record_type:"distributor"}));
+      const relationships=(Array.isArray(directoryRows)?directoryRows:[]).map((row:any)=>({...row,id:"distrel-"+row.id,name:row.distributor_name,legal_business_name:row.distributor_name,business_city_name:row.location_city,business_district_name:row.location_district,company_name:row.company_name,division_name:row.division_name,category:row.category,territory:row.territory,verification_status:row.verification_status,company_match_status:row.company_match_status,account_id:row.distributor_account_id,record_type:"distributorship"}));
+      return [...accounts,...relationships];
     }
     return [];
   });
