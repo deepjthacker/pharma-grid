@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributor360, fetchAdminDistributorLocations, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, addMyDistributorServiceArea, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship } from "./supabase";
+import { inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributor360, fetchAdminDistributorLocations, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, addMyDistributorServiceArea, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
@@ -13,154 +13,9 @@ import {
 type Workspace = "retailer" | "distributor" | "admin";
 type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
-type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean; matchedParentCompanyId?:string; matchedSubsidiaryCompanyId?:string; matchedDivisionId?:string; matchedBrandId?:string; matchedScope?: "company"|"division"|"brand"|"" };
+type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean; matchedProductId?:string; matchedCompanyId?:string; matchedDivisionId?:string; matchedBrandId?:string; matchedCompanyName?:string; matchedDivisionName?:string; matchedBrandName?:string; };
 
-// Temporary preview seed data supplied for distributor-panel testing. Not a verified live directory.
-const PREVIEW_DIRECTORY = [
-  {
-    "company": "Vicco Laboratories",
-    "division": "Bathing Bars",
-    "product": "Camphor bathing bar"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Bathing Bars",
-    "product": "Coconut milk aloevera bathing bar"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Bathing Bars",
-    "product": "Turmeric glycerin bathing bar"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Bathing Bars",
-    "product": "Turmeric milk protein bathing bar"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Bathing Bars",
-    "product": "Turmeric sandal bathing bar"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco aloe vera & kokam butter multipurpose lotion"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco aloe vera face wash"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco aloe vera facewash (pack of 2) 200gm"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco aloevera gel (150ml)"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Bathing Bars",
-    "product": "Vicco luxury ayurvedic assorted bathing bars (pack of 5)"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Pain Relief",
-    "product": "Vicco Narayani Cream"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Grooming",
-    "product": "Vicco Turmeric - S in Shaving Cream Base"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco turmeric aloe vera skin cream"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco turmeric and aloe vera facewash (pack of 2) 200gm"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco turmeric face wash"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco turmeric facewash (pack of 2) 200gm"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Grooming",
-    "product": "Vicco Turmeric in Shaving Cream Base"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco turmeric lotion in oil base"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco turmeric shaadi pack"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco turmeric skin cream"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "Vicco turmeric WSO shaadi pack"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Oral Care",
-    "product": "Vicco vajradanti paste"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Oral Care",
-    "product": "Vicco vajradanti paste in dalchini flavour"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Oral Care",
-    "product": "Vicco vajradanti paste in saunf flavour"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Oral Care",
-    "product": "Vicco vajradanti powder"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Oral Care",
-    "product": "Vicco vajradanti sugar free paste"
-  },
-  {
-    "company": "Vicco Laboratories",
-    "division": "Skin Care",
-    "product": "WSO skin cream"
-  }
-] as const;
-const normaliseDirectoryText = (value:string) => value.toLowerCase().replace(/[^a-z0-9]/g,"");
-const PREVIEW_COMPANIES = [{id:"company-vicco-laboratories",name:"Vicco Laboratories"}];
-const PREVIEW_DIVISIONS = Array.from(new Set(PREVIEW_DIRECTORY.map(item=>item.division))).map(name=>({id:"division-vicco-"+normaliseDirectoryText(name),name,companyId:"company-vicco-laboratories"}));
-const PREVIEW_PRODUCTS = PREVIEW_DIRECTORY.map((item,index)=>({...item,id:"product-vicco-"+(index+1),companyId:"company-vicco-laboratories",divisionId:"division-vicco-"+normaliseDirectoryText(item.division)}));
-const findExactCompany = (value:string) => PREVIEW_COMPANIES.find(item=>normaliseDirectoryText(item.name)===normaliseDirectoryText(value));
-const findExactDivision = (value:string,company:string) => PREVIEW_DIVISIONS.find(item=>normaliseDirectoryText(item.name)===normaliseDirectoryText(value)&&(!company||normaliseDirectoryText(company)==="viccolaboratories"));
-const findExactProduct = (value:string) => PREVIEW_PRODUCTS.find(item=>normaliseDirectoryText(item.product)===normaliseDirectoryText(value));
-
+const normaliseDirectoryText = (value:string) => value.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/g,"");
 const directorySimilarity = (left:string,right:string) => {
   const a=normaliseDirectoryText(left), b=normaliseDirectoryText(right);
   if(!a||!b)return 0;
@@ -171,12 +26,7 @@ const directorySimilarity = (left:string,right:string) => {
   const intersection=[...at].filter(token=>bt.has(token)).length;
   return intersection/Math.max(1,new Set([...at,...bt]).size);
 };
-const findDirectoryMatches = (query:string) => PREVIEW_PRODUCTS
-  .map(item=>({...item,score:directorySimilarity(query,item.product)}))
-  .filter(item=>item.score>=0.34)
-  .sort((a,b)=>b.score-a.score)
-  .slice(0,5);
-
+const exactDirectoryMatch = (rows:any[],value:string) => rows.find(item=>normaliseDirectoryText(String(item.name||""))===normaliseDirectoryText(value));
 const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; count?: string }[] = [
   { id: "home", label: "Home", icon: LayoutDashboard },
   { id: "reports", label: "Data dispute reports", icon: ClipboardList },
@@ -2143,6 +1993,9 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [csvRows,setCsvRows] = useState<CsvImportRow[]>([]);
   const [csvFileName,setCsvFileName] = useState("");
   const [csvStatus,setCsvStatus] = useState("");
+  const [csvMatchBusy,setCsvMatchBusy] = useState(false);
+  const [claimDirectoryMatches,setClaimDirectoryMatches] = useState<Record<string,{query:string;rows:any[];loading:boolean;error:string}>>({});
+  const claimSearchTimers = useRef<Record<string,ReturnType<typeof setTimeout>>>({});
   const csvAddedKeys = useRef<Set<string>>(new Set());
   const [cityQuery,setCityQuery] = useState("");
   const [businessCityOther,setBusinessCityOther] = useState("");
@@ -2153,6 +2006,35 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [pinStatus,setPinStatus] = useState("");
   const updateClaim = (id:string,key:keyof Omit<DistributorshipClaim,"id">,value:string) => setClaims(items=>items.map(item=>item.id===id?{...item,[key]:value}:item));
   const addClaim = () => setClaims(items=>[...items,{id:"claim-"+Date.now(),level:"Product",company:"",division:"",brand:"",product:""}]);
+  const applyClaimDirectoryMatch = (claimId:string,scope:"company"|"division"|"brand"|"product",match:any) => {
+    setClaims(items=>items.map(item=>{
+      if(item.id!==claimId)return item;
+      if(scope==="company")return {...item,company:match.name,linkedCompanyId:match.id,linkedDivisionId:undefined,linkedBrandId:undefined,linkedProductId:undefined};
+      if(scope==="division")return {...item,division:match.name,company:match.companies?.name||item.company,linkedCompanyId:item.linkedCompanyId||match.company_id||match.subsidiary_company_id||undefined,linkedDivisionId:match.id,linkedBrandId:undefined,linkedProductId:undefined};
+      if(scope==="brand")return {...item,brand:match.name,division:match.divisions?.name||item.division,company:match.companies?.name||item.company,linkedCompanyId:item.linkedCompanyId||match.company_id||match.subsidiary_company_id||undefined,linkedDivisionId:item.linkedDivisionId||match.division_id||undefined,linkedBrandId:match.id,linkedProductId:undefined};
+      return {...item,product:match.name,company:match.companies?.name||item.company,division:match.divisions?.name||item.division,brand:match.brands?.name||item.brand,linkedCompanyId:match.company_id||match.subsidiary_company_id||undefined,linkedDivisionId:match.division_id||undefined,linkedBrandId:match.brand_id||undefined,linkedProductId:match.id};
+    }));
+  };
+  const searchClaimDirectory = (claimId:string,scope:"company"|"division"|"brand"|"product",term:string) => {
+    const key=claimId+":"+scope;
+    const clean=term.trim();
+    if(claimSearchTimers.current[key])clearTimeout(claimSearchTimers.current[key]);
+    if(clean.length<2){setClaimDirectoryMatches(current=>({...current,[key]:{query:clean,rows:[],loading:false,error:""}}));return;}
+    setClaimDirectoryMatches(current=>({...current,[key]:{query:clean,rows:[],loading:true,error:""}}));
+    claimSearchTimers.current[key]=setTimeout(async()=>{
+      try{
+        if(!session)throw new Error("Sign in to search the live directory.");
+        const rows=await searchDistributorDirectory(session,scope,clean);
+        const results=Array.isArray(rows)?rows:[];
+        setClaimDirectoryMatches(current=>({...current,[key]:{query:clean,rows:results,loading:false,error:""}}));
+        const exact=exactDirectoryMatch(results,clean);
+        if(exact)applyClaimDirectoryMatch(claimId,scope,exact);
+      }catch(error){
+        setClaimDirectoryMatches(current=>({...current,[key]:{query:clean,rows:[],loading:false,error:error instanceof Error?error.message:"Directory search failed."}}));
+      }
+    },300);
+  };
+  useEffect(()=>()=>{Object.values(claimSearchTimers.current).forEach(timer=>clearTimeout(timer));},[]);
   const downloadSampleCsv = () => { const content = "Parent Company,Subsidiary Company,Division,Brand,Product Name\r\nExample Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 500 mg Tablet\r\nExample Pharma Group,Example Pharma Ltd,General Medicines,Example Brand,Example 250 mg Syrup\r\nExample Pharma Group,Example Pharma Ltd,Speciality Division,Another Brand,Example Injection"; const blob = new Blob([content],{type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href=url; link.download="pharma-grid-distributorship-template.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); };
   const handleCsvFile = async (file?:File) => {
     if(!file)return;
@@ -2160,45 +2042,90 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
     try {const parsed=parseDistributorCsv(await file.text());if(!parsed.length){setCsvStatus("No data rows found. Check the five-column CSV format.");return;}setCsvRows(parsed);setCsvFileName(file.name);setClaims(current=>current.filter(claim=>[claim.company,claim.division,claim.brand,claim.product].some(value=>value.trim())));setCsvStatus(parsed.length+" rows loaded. Empty manual-entry cards were cleared automatically. Select Check only — no upload to compare this file.");}
     catch {setCsvStatus("Could not read this file. Save it as UTF-8 CSV and retry.");}
   };
-  const fetchCsvRows = () => {
-    const seen=new Map<string,number>();
-    const next=csvRows.map((row,index)=>{
-      const key=normaliseDirectoryText(row.product);
-      const duplicate=!!key&&seen.has(key);
-      const duplicateOf=duplicate?seen.get(key):undefined;
-      if(key&&!seen.has(key))seen.set(key,index+1);
-      const matched=findExactProduct(row.product);
-      const companyText=row.subsidiaryCompany||row.parentCompany;
-      const companyMatch=findExactCompany(row.parentCompany)||findExactCompany(row.subsidiaryCompany);
-      const hierarchyConflict=!!matched&&!!companyText&&!companyMatch;
-      const matchStatus=matched?(hierarchyConflict?"Product exists; company name needs review":"Already in Pharma Grid · link existing product"):companyMatch?"Company exists · link existing company":row.division&&findExactDivision(row.division,companyText)?"Division exists · link existing division":"New / not matched · admin review required";
-      return {...row,duplicate,duplicateOf,matchedProduct:!!matched,directoryMatch:matched?.product,matchStatus};
-    });
-    const duplicateCount=next.filter(row=>row.duplicate).length;
-    const matchedCount=next.filter(row=>!row.duplicate&&row.matchedProduct).length;
-    setCsvRows(next);
-    setCsvStatus("Checked "+next.length+" rows against the Vicco preview directory: "+matchedCount+" existing product match(es), "+duplicateCount+" repeated row(s) inside this upload. Other rows are new or need hierarchy review.");
+  const fetchCsvRows = async () => {
+    if(!csvRows.length||csvMatchBusy)return;
+    setCsvMatchBusy(true);setCsvStatus("Checking uploaded rows against the live Pharma Grid directory…");
+    try{
+      const unique=(values:string[])=>[...new Set(values.map(v=>v.trim()).filter(v=>v.length>=2))];
+      const productTerms=unique(csvRows.map(r=>r.product));
+      const companyTerms=unique(csvRows.flatMap(r=>[r.parentCompany,r.subsidiaryCompany]));
+      const divisionTerms=unique(csvRows.map(r=>r.division));
+      const brandTerms=unique(csvRows.map(r=>r.brand));
+      const batch=async(scope:"company"|"division"|"brand"|"product",terms:string[])=>{
+        const chunks:string[][]=[];for(let i=0;i<terms.length;i+=12)chunks.push(terms.slice(i,i+12));
+        const output:any[]=[];
+        for(const chunk of chunks){const rows=await searchDistributorDirectoryBatch(session!,scope,chunk);if(Array.isArray(rows))output.push(...rows);}
+        return output;
+      };
+      if(!session)throw new Error("Sign in to check the live directory.");
+      const [products,companies,divisions,brands]=await Promise.all([
+        batch("product",productTerms),batch("company",companyTerms),batch("division",divisionTerms),batch("brand",brandTerms)
+      ]);
+      const next=csvRows.map((row,index)=>{
+        const key=normaliseDirectoryText(row.product);
+        const priorIndex=csvRows.slice(0,index).findIndex(item=>key&&normaliseDirectoryText(item.product)===key);
+        const duplicate=!!key&&priorIndex>=0;
+        const duplicateOf=duplicate?priorIndex+1:undefined;
+        const product=exactDirectoryMatch(products,row.product);
+        const companyText=row.subsidiaryCompany||row.parentCompany;
+        const company=exactDirectoryMatch(companies,companyText);
+        const division=exactDirectoryMatch(divisions,row.division);
+        const brand=exactDirectoryMatch(brands,row.brand);
+        const productCompany=product?.companies?.name||"";
+        const hierarchyConflict=!!product&&!!companyText&&!!productCompany&&normaliseDirectoryText(productCompany)!==normaliseDirectoryText(companyText);
+        const matchStatus=product
+          ?(hierarchyConflict?"Product name matches, but company differs — manual review required":"Existing live product · "+product.name+(productCompany?" · "+productCompany:""))
+          :company?"Existing live company · "+company.name
+          :division?"Existing live division · "+division.name
+          :brand?"Existing live brand · "+brand.name
+          :"New / not matched · administrator review required";
+        const canLinkProduct=!!product&&!hierarchyConflict;
+        return {
+          ...row,duplicate,duplicateOf,matchedProduct:canLinkProduct,directoryMatch:product?.name,
+          matchedProductId:canLinkProduct?product.id:undefined,
+          matchedCompanyId:company?.id||(canLinkProduct?(product.company_id||product.subsidiary_company_id):undefined),
+          matchedDivisionId:division?.id||(canLinkProduct?product.division_id:undefined),
+          matchedBrandId:brand?.id||(canLinkProduct?product.brand_id:undefined),
+          matchedCompanyName:company?.name||productCompany||row.subsidiaryCompany||row.parentCompany,
+          matchedDivisionName:division?.name||product?.divisions?.name||row.division,
+          matchedBrandName:brand?.name||product?.brands?.name||row.brand,
+          matchStatus:duplicate?"Repeated upload row — same product as row "+duplicateOf:matchStatus
+        };
+      });
+      const duplicateCount=next.filter(row=>row.duplicate).length;
+      const matchedCount=next.filter(row=>!row.duplicate&&row.matchedProduct).length;
+      const conflicts=next.filter(row=>!row.duplicate&&row.matchStatus?.includes("company differs")).length;
+      setCsvRows(next);
+      setCsvStatus("Checked "+next.length+" rows against the live published directory: "+matchedCount+" exact product match(es), "+conflicts+" company conflict(s), "+duplicateCount+" repeated upload row(s). Other rows need administrator review.");
+    }catch(error){
+      setCsvStatus(error instanceof Error?error.message:"Could not check the live directory. Retry the check.");
+    }finally{setCsvMatchBusy(false);}
   };
   const stageCsvRows = () => {
     const checked=csvRows.some(row=>row.matchStatus);
-    const rowsToCheck=checked?csvRows:csvRows.map(row=>({...row,matchedProduct:!!findExactProduct(row.product),directoryMatch:findExactProduct(row.product)?.product,matchStatus:findExactProduct(row.product)?"Already in Pharma Grid · link existing product":"New / not matched · admin review required"}));
-    const usable=rowsToCheck.filter(r=>!r.duplicate&&(r.parentCompany||r.subsidiaryCompany||r.division||r.brand||r.product));
-    const skipped=rowsToCheck.filter(r=>r.duplicate).length;
+    if(!checked){setCsvStatus("Check the CSV against the live directory before adding rows.");return;}
+    const usable=csvRows.filter(r=>!r.duplicate&&(r.parentCompany||r.subsidiaryCompany||r.division||r.brand||r.product));
+    const skipped=csvRows.filter(r=>r.duplicate).length;
     const keyFor=(r:CsvImportRow)=>[r.parentCompany,r.subsidiaryCompany,r.division,r.brand,r.product].map(normaliseDirectoryText).join("|");
     const existingClaimKeys=new Set(claims.map(c=>[c.company,c.division,c.brand,c.product].map(normaliseDirectoryText).join("|")));
     const valid=usable.filter(r=>!csvAddedKeys.current.has(keyFor(r))&&!existingClaimKeys.has([r.subsidiaryCompany||r.parentCompany,r.division,r.brand,r.product].map(normaliseDirectoryText).join("|")));
     const alreadyAdded=usable.length-valid.length;
-    if(!valid.length){setCsvStatus(alreadyAdded+" row(s) were already added; nothing new was added. "+skipped+" repeated row(s) inside this CSV were skipped.");return;}
+    if(!valid.length){setCsvStatus(alreadyAdded+" row(s) were already added; nothing new was added. "+skipped+" repeated upload row(s) skipped.");return;}
     valid.forEach(r=>csvAddedKeys.current.add(keyFor(r)));
     const matched=valid.filter(r=>r.matchedProduct).length;
-    setClaims(current=>[...current,...valid.map((r,i)=>{
-      const product=findExactProduct(r.product);
-      const company=findExactCompany(r.subsidiaryCompany||r.parentCompany)|| (product?PREVIEW_COMPANIES[0]:undefined);
-      const division=findExactDivision(r.division||product?.division||"",company?.name||"");
-      return {id:"csv-claim-"+Date.now()+"-"+i,level:(r.product?"Product":r.brand?"Brand":r.division?"Division":"Company") as DistributorshipClaim["level"],company:company?.name||r.subsidiaryCompany||r.parentCompany,division:division?.name||product?.division||r.division,brand:r.brand,product:product?.product||r.product,linkedCompanyId:company?.id,linkedDivisionId:division?.id||product?.divisionId,linkedProductId:product?.id};
-    })]);
-    setCsvRows(rowsToCheck);
-    setCsvStatus(valid.length+" new distributorship claim(s) added: "+matched+" linked to existing preview products; "+(valid.length-matched)+" new or unmatched claim(s) remain for admin review. "+alreadyAdded+" previously added row(s) skipped; "+skipped+" repeated row(s) inside this CSV skipped. Existing directory records are not recreated.");
+    setClaims(current=>[...current,...valid.map((r,i)=>({
+      id:"csv-claim-"+Date.now()+"-"+i,
+      level:(r.product?"Product":r.brand?"Brand":r.division?"Division":"Company") as DistributorshipClaim["level"],
+      company:r.matchedCompanyName||r.subsidiaryCompany||r.parentCompany,
+      division:r.matchedDivisionName||r.division,
+      brand:r.matchedBrandName||r.brand,
+      product:r.directoryMatch||r.product,
+      linkedCompanyId:r.matchedCompanyId,
+      linkedDivisionId:r.matchedDivisionId,
+      linkedBrandId:r.matchedBrandId,
+      linkedProductId:r.matchedProductId
+    }))]);
+    setCsvStatus(valid.length+" new distributorship claim(s) added: "+matched+" linked to existing live products; "+(valid.length-matched)+" new or unmatched claim(s) remain for administrator review. "+alreadyAdded+" previously added row(s) skipped; "+skipped+" repeated upload row(s) skipped.");
   };
   const businessCityOptions = Object.entries(INDIA_CITIES_BY_STATE).filter(([state])=>!businessState || normalizeStateName(state)===normalizeStateName(businessState)).flatMap(([,cities])=>cities).sort((a,b)=>a.localeCompare(b));
   const lookupPin = async (pin:string, apply:(district:string,state:string)=>void, status:(message:string)=>void) => {
@@ -2461,16 +2388,17 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
         <div className="claim-inline-row">
           <label>Scope<select value={claim.level} onChange={e=>updateClaim(claim.id,"level",e.target.value)}><option value="Company">Entire company</option><option value="Division">Division</option><option value="Brand">Brand</option><option value="Product">Product</option></select></label>
           {claim.level==="Product"?<div className="product-first-entry">
-            <label>Product name *<input list="pharma-grid-products" value={claim.product} onChange={e=>{const value=e.target.value;const exact=findExactProduct(value);setClaims(items=>items.map(item=>item.id===claim.id?{...item,product:exact?exact.product:value,company:exact?exact.company:"",division:exact?exact.division:"",brand:"",linkedCompanyId:exact?.companyId,linkedDivisionId:exact?.divisionId,linkedProductId:exact?.id}:item));}} placeholder="Start typing or select a product"/><datalist id="pharma-grid-products">{PREVIEW_DIRECTORY.map(item=><option key={item.product} value={item.product}/>)}</datalist></label>
-            {claim.product.trim()&&(()=>{const exact=findExactProduct(claim.product);const matches=findDirectoryMatches(claim.product).filter(item=>normaliseDirectoryText(item.product)!==normaliseDirectoryText(claim.product));return exact?<div className="directory-match-success"><CheckCircle2 size={15}/><span><b>Already in Pharma Grid — existing record linked</b><small>{exact.company} · {exact.division} · {exact.product} · Record ID: {exact.id}</small></span></div>:<><div className="directory-match-help">No exact match found. Check the suggestions below, or add this as a new product for admin review.</div>{matches.length>0&&<div className="manual-match-list"><b>Possible matches — select manually if correct</b>{matches.map(match=><button type="button" key={match.product} onClick={()=>setClaims(items=>items.map(item=>item.id===claim.id?{...item,company:match.company,division:match.division,product:match.product,brand:"",linkedCompanyId:match.companyId,linkedDivisionId:match.divisionId,linkedProductId:match.id}:item))}><span>{match.product}</span><small>{match.company} · {match.division} · {Math.round(match.score*100)}% text similarity</small></button>)}</div>}<details className="new-product-details" open={matches.length===0}><summary>Product not listed? Enter new product details</summary><div className="new-product-fields">
-              <label>Company *<input list="pharma-grid-companies" value={claim.company} onChange={e=>{const value=e.target.value;const match=findExactCompany(value);setClaims(items=>items.map(item=>item.id===claim.id?{...item,company:value,linkedCompanyId:match?.id}:item));}} placeholder="Enter or select company"/><datalist id="pharma-grid-companies">{PREVIEW_COMPANIES.map(item=><option key={item.id} value={item.name}/>)}</datalist>{claim.company.trim()&&findExactCompany(claim.company)&&<small className="directory-match-success"><CheckCircle2 size={14}/> Already in Pharma Grid — existing company linked</small>}</label>
-              <label>Division *<input list="pharma-grid-divisions" value={claim.division} onChange={e=>{const value=e.target.value;const match=findExactDivision(value,claim.company);setClaims(items=>items.map(item=>item.id===claim.id?{...item,division:value,linkedDivisionId:match?.id}:item));}} placeholder="Enter or select division"/><datalist id="pharma-grid-divisions">{PREVIEW_DIVISIONS.map(item=><option key={item.id} value={item.name}/>)}</datalist>{claim.division.trim()&&findExactDivision(claim.division,claim.company)&&<small className="directory-match-success"><CheckCircle2 size={14}/> Already in Pharma Grid — existing division linked</small>}</label>
-              <label>Brand (if applicable)<input value={claim.brand} onChange={e=>updateClaim(claim.id,"brand",e.target.value)} placeholder="Enter brand, if applicable"/></label>
-            </div><small>New product details will be submitted as unverified and require administrator review.</small></details></>;})()}
+            <label>Product name *<input value={claim.product} onChange={e=>{const value=e.target.value;setClaims(items=>items.map(item=>item.id===claim.id?{...item,product:value,linkedCompanyId:undefined,linkedDivisionId:undefined,linkedBrandId:undefined,linkedProductId:undefined}:item));searchClaimDirectory(claim.id,"product",value);}} placeholder="Search the live Pharma Grid product catalogue"/></label>
+            {(()=>{const entry=claimDirectoryMatches[claim.id+":product"];const rows=entry?.query===claim.product?entry.rows:[];const suggestions=rows.map((match:any)=>({...match,score:directorySimilarity(claim.product,match.name)})).sort((a:any,b:any)=>b.score-a.score).slice(0,6);return <>{entry?.loading&&<small className="directory-match-help">Searching live published products…</small>}{entry?.error&&<small className="auth-error">{entry.error}</small>}{suggestions.length>0&&<div className="manual-match-list"><b>Live directory matches — select the correct product</b>{suggestions.map((match:any)=><button type="button" key={match.id} onClick={()=>applyClaimDirectoryMatch(claim.id,"product",match)}><span>{match.name}</span><small>{[match.companies?.name,match.divisions?.name,match.strength_text,match.dosage_form,match.verification_status].filter(Boolean).join(" · ")}{match.score<1?" · "+Math.round(match.score*100)+"% name similarity":""}</small></button>)}</div>}{claim.linkedProductId&&<div className="directory-match-success"><CheckCircle2 size={15}/><span><b>Existing Pharma Grid product linked</b><small>{claim.company} · {claim.division} · {claim.product} · Record ID: {claim.linkedProductId}</small></span></div>}</>;})()}
+            <details className="new-product-details" open={!claim.linkedProductId}><summary>{claim.linkedProductId?"Edit linked product details":"Product not listed? Enter new product details"}</summary><div className="new-product-fields">
+              <label>Company *<input value={claim.company} onChange={e=>{const value=e.target.value;setClaims(items=>items.map(item=>item.id===claim.id?{...item,company:value,linkedCompanyId:undefined,linkedProductId:undefined}:item));searchClaimDirectory(claim.id,"company",value);}} placeholder="Search live companies or enter a new one"/>{(()=>{const entry=claimDirectoryMatches[claim.id+":company"];const rows=entry?.query===claim.company?entry.rows:[];return <>{entry?.loading&&<small>Searching companies…</small>}{rows.slice(0,5).map((match:any)=><button type="button" className="text-button" key={match.id} onClick={()=>applyClaimDirectoryMatch(claim.id,"company",match)}>{match.name} · {match.verification_status||"Unverified"}</button>)}</>;})()}</label>
+              <label>Division *<input value={claim.division} onChange={e=>{const value=e.target.value;setClaims(items=>items.map(item=>item.id===claim.id?{...item,division:value,linkedDivisionId:undefined,linkedProductId:undefined}:item));searchClaimDirectory(claim.id,"division",value);}} placeholder="Search live divisions or enter a new one"/>{(()=>{const entry=claimDirectoryMatches[claim.id+":division"];const rows=entry?.query===claim.division?entry.rows:[];return <>{entry?.loading&&<small>Searching divisions…</small>}{rows.slice(0,5).map((match:any)=><button type="button" className="text-button" key={match.id} onClick={()=>applyClaimDirectoryMatch(claim.id,"division",match)}>{match.name} · {match.companies?.name||"Company not linked"}</button>)}</>;})()}</label>
+              <label>Brand (if applicable)<input value={claim.brand} onChange={e=>{const value=e.target.value;setClaims(items=>items.map(item=>item.id===claim.id?{...item,brand:value,linkedBrandId:undefined,linkedProductId:undefined}:item));searchClaimDirectory(claim.id,"brand",value);}} placeholder="Search live brands or enter a new one"/>{(()=>{const entry=claimDirectoryMatches[claim.id+":brand"];const rows=entry?.query===claim.brand?entry.rows:[];return <>{entry?.loading&&<small>Searching brands…</small>}{rows.slice(0,5).map((match:any)=><button type="button" className="text-button" key={match.id} onClick={()=>applyClaimDirectoryMatch(claim.id,"brand",match)}>{match.name} · {match.companies?.name||""}</button>)}</>;})()}</label>
+            </div><small>New directory entries remain unverified and require administrator review. Existing entries are linked by their real database IDs.</small></details>
           </div>:<>
-            <label>Company<input list="pharma-grid-companies" value={claim.company} onChange={e=>{const value=e.target.value;const match=findExactCompany(value);setClaims(items=>items.map(item=>item.id===claim.id?{...item,company:value,linkedCompanyId:match?.id,linkedDivisionId:undefined,linkedBrandId:undefined,linkedProductId:undefined}:item));}} placeholder="Search company"/><datalist id="pharma-grid-companies">{PREVIEW_COMPANIES.map(item=><option key={item.id} value={item.name}/>)}</datalist>{claim.company.trim()&&findExactCompany(claim.company)&&<small className="directory-match-success"><CheckCircle2 size={14}/> Already in Pharma Grid — existing company linked</small>}</label>
-            {(claim.level==="Division"||claim.level==="Brand")&&<label>Division<input list="pharma-grid-divisions" value={claim.division} onChange={e=>{const value=e.target.value;const match=findExactDivision(value,claim.company);setClaims(items=>items.map(item=>item.id===claim.id?{...item,division:value,linkedDivisionId:match?.id,linkedBrandId:undefined}:item));}} placeholder="Search division"/><datalist id="pharma-grid-divisions">{PREVIEW_DIVISIONS.map(item=><option key={item.id} value={item.name}/>)}</datalist>{claim.division.trim()&&findExactDivision(claim.division,claim.company)&&<small className="directory-match-success"><CheckCircle2 size={14}/> Already in Pharma Grid — existing division linked</small>}</label>}
-            {claim.level==="Brand"&&<label>Brand<input value={claim.brand} onChange={e=>updateClaim(claim.id,"brand",e.target.value)} placeholder="Search existing brand or enter a new one"/><small>No Vicco brand records are loaded in this preview dataset. New brand names will be flagged for admin review.</small></label>}
+            <label>Company *<input value={claim.company} onChange={e=>{const value=e.target.value;setClaims(items=>items.map(item=>item.id===claim.id?{...item,company:value,linkedCompanyId:undefined,linkedDivisionId:undefined,linkedBrandId:undefined,linkedProductId:undefined}:item));searchClaimDirectory(claim.id,"company",value);}} placeholder="Search live companies or enter a new one"/>{(()=>{const entry=claimDirectoryMatches[claim.id+":company"];const rows=entry?.query===claim.company?entry.rows:[];return <>{entry?.loading&&<small>Searching live companies…</small>}{rows.slice(0,6).map((match:any)=><button type="button" className="text-button" key={match.id} onClick={()=>applyClaimDirectoryMatch(claim.id,"company",match)}>{match.name} · {match.verification_status||"Unverified"}</button>)}{claim.linkedCompanyId&&<small className="directory-match-success">Existing company linked · {claim.linkedCompanyId}</small>}</>;})()}</label>
+            {(claim.level==="Division"||claim.level==="Brand")&&<label>Division *<input value={claim.division} onChange={e=>{const value=e.target.value;setClaims(items=>items.map(item=>item.id===claim.id?{...item,division:value,linkedDivisionId:undefined,linkedBrandId:undefined,linkedProductId:undefined}:item));searchClaimDirectory(claim.id,"division",value);}} placeholder="Search live divisions or enter a new one"/>{(()=>{const entry=claimDirectoryMatches[claim.id+":division"];const rows=entry?.query===claim.division?entry.rows:[];return <>{entry?.loading&&<small>Searching live divisions…</small>}{rows.slice(0,6).map((match:any)=><button type="button" className="text-button" key={match.id} onClick={()=>applyClaimDirectoryMatch(claim.id,"division",match)}>{match.name} · {match.companies?.name||"Company not linked"}</button>)}{claim.linkedDivisionId&&<small className="directory-match-success">Existing division linked · {claim.linkedDivisionId}</small>}</>;})()}</label>}
+            {claim.level==="Brand"&&<label>Brand *<input value={claim.brand} onChange={e=>{const value=e.target.value;setClaims(items=>items.map(item=>item.id===claim.id?{...item,brand:value,linkedBrandId:undefined,linkedProductId:undefined}:item));searchClaimDirectory(claim.id,"brand",value);}} placeholder="Search live brands or enter a new one"/>{(()=>{const entry=claimDirectoryMatches[claim.id+":brand"];const rows=entry?.query===claim.brand?entry.rows:[];return <>{entry?.loading&&<small>Searching live brands…</small>}{rows.slice(0,6).map((match:any)=><button type="button" className="text-button" key={match.id} onClick={()=>applyClaimDirectoryMatch(claim.id,"brand",match)}>{match.name} · {match.companies?.name||""}</button>)}{claim.linkedBrandId&&<small className="directory-match-success">Existing brand linked · {claim.linkedBrandId}</small>}</>;})()}</label>}
           </>}
           {claims.length>1&&<button type="button" className="remove-entry" onClick={()=>setClaims(items=>items.filter(item=>item.id!==claim.id))}>Remove</button>}
         </div>
@@ -2484,11 +2412,11 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
       <div className="csv-columns"><span>1. Parent Company</span><span>2. Subsidiary Company</span><span>3. Division</span><span>4. Brand</span><span>5. Product Name</span></div>
       <label className="csv-file-picker">Choose CSV file<input type="file" accept=".csv,text/csv" onChange={e=>handleCsvFile(e.target.files?.[0])}/></label>
       {csvFileName&&<p className="csv-file-name">Selected: <b>{csvFileName}</b></p>}
-      <div className="csv-actions"><button type="button" className="outline-button" disabled={!csvRows.length} onClick={fetchCsvRows}>Check only — no upload</button><button type="button" className="primary-button small" disabled={!csvRows.length} onClick={stageCsvRows}>Add new rows as drafts</button></div>
+      <div className="csv-actions"><button type="button" className="outline-button" disabled={!csvRows.length||csvMatchBusy} onClick={()=>void fetchCsvRows()}>{csvMatchBusy?"Checking live directory…":"Check live directory — no upload"</button><button type="button" className="primary-button small" disabled={!csvRows.length||csvMatchBusy||!csvRows.some(row=>row.matchStatus)} onClick={stageCsvRows}>Add checked rows as drafts</button></div>
       {csvStatus&&<p className="csv-status">{csvStatus}</p>}
-      {csvRows.length>0&&<div className="csv-preview"><b>All rows · {csvRows.length} total</b><div className="csv-review-summary"><span>{csvRows.filter(row=>row.duplicate).length} repeated product rows</span><span>{csvRows.length-csvRows.filter(row=>row.duplicate).length} first occurrences / unique rows</span></div><div className="csv-table-wrap csv-table-scroll"><table><thead><tr><th>Row</th><th>Parent company</th><th>Subsidiary</th><th>Division</th><th>Brand</th><th>Product</th><th>Directory match / duplicate check</th></tr></thead><tbody>{csvRows.map((row,index)=><tr key={row.id} className={row.duplicate?"csv-duplicate-row":""}><td>{index+1}</td><td>{row.parentCompany||"—"}</td><td>{row.subsidiaryCompany||"—"}</td><td>{row.division||"—"}</td><td>{row.brand||"—"}</td><td>{row.product||"—"}</td><td>{row.duplicate?"Repeated upload row — same as row "+row.duplicateOf:(row.matchStatus||"Not checked")}</td></tr>)}</tbody></table></div><small>Scroll inside the table to inspect every row. The check compares upload duplicates and exact matches against the existing Vicco preview records. Existing matches are linked; they are not recreated.</small></div>}
+      {csvRows.length>0&&<div className="csv-preview"><b>All rows · {csvRows.length} total</b><div className="csv-review-summary"><span>{csvRows.filter(row=>row.duplicate).length} repeated product rows</span><span>{csvRows.length-csvRows.filter(row=>row.duplicate).length} first occurrences / unique rows</span></div><div className="csv-table-wrap csv-table-scroll"><table><thead><tr><th>Row</th><th>Parent company</th><th>Subsidiary</th><th>Division</th><th>Brand</th><th>Product</th><th>Directory match / duplicate check</th></tr></thead><tbody>{csvRows.map((row,index)=><tr key={row.id} className={row.duplicate?"csv-duplicate-row":""}><td>{index+1}</td><td>{row.parentCompany||"—"}</td><td>{row.subsidiaryCompany||"—"}</td><td>{row.division||"—"}</td><td>{row.brand||"—"}</td><td>{row.product||"—"}</td><td>{row.duplicate?"Repeated upload row — same as row "+row.duplicateOf:(row.matchStatus||"Not checked")}</td></tr>)}</tbody></table></div><small>Scroll inside the table to inspect every row. The check compares rows with published Pharma Grid database records. Exact matches can be linked; unmatched rows remain drafts for administrator review.</small></div>}
     </details>
-    <p className="form-help">Preview confirmation: matching currently checks the 27 Vicco preview products, one Vicco Laboratories company and its five divisions. Existing matches are linked by preview record ID; unmatched records remain new requests for admin review. This is preview data, not the permanent Supabase directory.</p>
+    <p className="form-help">Directory matching now uses live published companies, divisions, brands and products from Pharma Grid. Similar names are suggestions only; select the correct record before linking it.</p>
     </>:<><h2>Review and submit</h2><p>Check your details before sending them to Pharma Grid for verification.</p><div className="how-card"><b>Distributorship claims ({claims.length})</b><p>{claims.map(c=>[c.level,c.company,c.division,c.brand,c.product].filter(Boolean).join(" · ")).join(" | ")}</p><b>What happens next?</b><p>Our administrator reviews your account registration separately from each company, division, brand and product claim. Nothing becomes public until approved.</p></div></>}
     <div className="portal-actions">{step>1&&<button className="outline-button" onClick={()=>setStep(step-1)}>Back</button>}{step<3?<button className="primary-button" onClick={()=>{
       if(step===1){
@@ -2515,7 +2443,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
           display_name:form.businessName.trim(),public_phone:form.mobile.trim(),
           public_whatsapp:whatsappSameAsMobile?form.mobile.trim():form.whatsapp.trim(),
           public_email:publicEmail.trim(),public_address:form.address.trim()
-        },claims.map(c=>({level:c.level.toLowerCase(),company:c.company,division:c.division,brand:c.brand,product:c.product})));
+        },claims.map(c=>({level:c.level.toLowerCase(),company:c.company,division:c.division,brand:c.brand,product:c.product,company_id:c.linkedCompanyId||null,division_id:c.linkedDivisionId||null,brand_id:c.linkedBrandId||null,product_id:c.linkedProductId||null})));
         setApplicationSubmitted(true);
         const registrationRow = Array.isArray(registrationResult) ? registrationResult[0] : registrationResult;
         const registrationAccountId = registrationRow?.account_id || registrationRow?.id;
