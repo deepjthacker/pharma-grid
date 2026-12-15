@@ -967,7 +967,7 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
         const rows=await apiRequest("rpc/search_public_medicines",publicReadSession,"POST",{p_query:term,p_limit:100});
         return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:"product"}));
       }
-      const rows=await apiRequest("products?select=*&verification_status=neq.rejected&order=name.asc&limit=100&offset="+Math.max(0,offset),publicReadSession);
+      const rows=await apiRequest("products?select=*&is_published=eq.true&verification_status=neq.rejected&order=name.asc&limit=100&offset="+Math.max(0,offset),publicReadSession);
       return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:"product"}));
     }
     if(kind==="Company"||kind==="Division"||kind==="Brand"){
