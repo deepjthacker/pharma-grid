@@ -626,7 +626,9 @@ export type CompositionCsvRow={product_id:string;product_name:string;company_nam
 export async function previewCompositionImport(session:AuthSession,rows:CompositionCsvRow[]){return apiRequest("rpc/admin_preview_composition_import",session,"POST",{p_rows:rows});}
 export async function importProductCompositions(session:AuthSession,rows:CompositionCsvRow[]){return apiRequest("rpc/admin_import_product_compositions",session,"POST",{p_rows:rows});}
 export async function searchPublicProducts(query:string){
-  return apiRequest("rpc/search_public_products",publicReadSession,"POST",{p_query:query.trim(),p_limit:50});
+  // Use the same live directory search data as public search cards so product
+  // detail pages receive company/division/brand, strength and composition fields.
+  return apiRequest("rpc/search_public_medicines",publicReadSession,"POST",{p_query:query.trim(),p_limit:50});
 }
 export async function fetchPublicProductSubstitutes(productId:string){
   return apiRequest("rpc/find_product_substitutes",publicReadSession,"POST",{p_product_id:productId,p_limit:20});
