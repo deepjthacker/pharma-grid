@@ -1383,3 +1383,18 @@ body{zoom:1.08}
 .public-detail-value-link:hover{text-decoration:underline}
 .public-directory-row em{font-style:normal}
 @media(max-width:600px){.public-section-heading{gap:8px}.public-company-accordion-trigger{padding:13px 12px}.public-company-accordion-body{padding:10px}.public-company-accordion-meta{gap:7px}.public-company-accordion-meta em{font-size:9px;padding:4px 6px}}
+
+
+/* Admin directory overview */
+.admin-directory-overview{margin:18px 0 22px;padding:22px 24px 20px;border-radius:18px;overflow:hidden;color:#fff;background:linear-gradient(118deg,#102b50 0%,#155d78 52%,#219b9a 100%);box-shadow:0 14px 34px rgba(15,41,74,.18);position:relative}
+.admin-directory-overview:after{content:"";position:absolute;width:260px;height:260px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:-65px;top:-150px;box-shadow:0 0 0 28px rgba(255,255,255,.035),0 0 0 58px rgba(255,255,255,.025);pointer-events:none}
+.admin-directory-overview-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative;z-index:1}
+.admin-directory-overview-heading>div>p{margin:0 0 5px;color:rgba(255,255,255,.72);font-size:9px;font-weight:800;letter-spacing:1.4px}
+.admin-directory-overview-heading h3{margin:0;color:#fff;font:800 19px Manrope,sans-serif}
+.admin-directory-overview-heading span{display:block;margin-top:4px;color:rgba(255,255,255,.76);font-size:10px}
+.admin-directory-overview-heading>svg{color:rgba(255,255,255,.82);width:28px;height:28px}
+.admin-directory-overview-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:20px;position:relative;z-index:1}
+.admin-directory-stat{min-width:0;padding:13px 15px;border:1px solid rgba(255,255,255,.19);border-radius:12px;background:rgba(255,255,255,.105);backdrop-filter:blur(5px)}
+.admin-directory-stat strong{display:block;color:#fff;font:800 25px Manrope,sans-serif;letter-spacing:-.5px}
+.admin-directory-stat span{display:block;margin-top:3px;color:rgba(255,255,255,.82);font-size:10px;font-weight:700}
+@media(max-width:760px){.admin-directory-overview{padding:18px}.admin-directory-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-directory-stat:last-child{grid-column:span 2}}
