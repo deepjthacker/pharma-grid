@@ -420,6 +420,15 @@ export async function fetchAdminDistributors(session:AuthSession){
   for(const membership of memberships||[]) if(!membershipByAccount.has(membership.account_id)) membershipByAccount.set(membership.account_id,membership.membership_status);
   return (accounts||[]).map((account:any)=>({...account,...(byAccount.get(account.id)||{}),login_status:membershipByAccount.get(account.id)||"not_invited"}));
 }
+export async function fetchAdminDistributorImportRows(session:AuthSession){
+  const rows:any[]=[];let offset=0;const pageSize=500;
+  while(true){
+    const page=await apiRequest("distributor_import_staged_rows?select=id,batch_id,source_row_number,distributor_name,source_email,source_mobile,source_city,source_district,source_state,source_pincode,raw_record,missing_required_fields,duplicate_mobile_flag,import_status,linked_account_id,created_at&order=source_row_number.asc&limit="+pageSize+"&offset="+offset,session);
+    if(!Array.isArray(page))throw new Error("Distributor import queue returned an invalid record list.");
+    rows.push(...page);if(page.length<pageSize)break;offset+=page.length;
+  }
+  return rows;
+}
 export async function fetchAdminDistributor360(session:AuthSession,accountId:string){
   if(!accountId)throw new Error("Select a distributor to open its management profile.");
   const [accounts,profiles,applications,claims,serviceAreas,analyticsEvents,auditEvents,memberships,sponsorships,documents,communications]=await Promise.all([
