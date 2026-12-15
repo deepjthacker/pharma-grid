@@ -960,7 +960,7 @@ function ProductManagementPage({session,onNotice}:{session:AuthSession;onNotice:
     const name=newIngredientName.trim();
     const strength=newStrengthName.trim();
     if(!name){setError("Enter the active ingredient name.");return;}
-    if(strength&&!/^\d+(?:\.\d+)?\s*[a-zA-Zµμ%][a-zA-Z0-9µμ%]*(?:\s+[a-zA-Zµμ%][a-zA-Z0-9µμ%]*)*(?:\s*\/\s*\d+(?:\.\d+)?\s*[a-zA-Zµμ][a-zA-Z0-9µμ]*)?$/i.test(strength)){setError("Enter a numeric strength followed by its unit or description, e.g. 500 mg, 125 mg/5ml, 50 mg/ml or 60 million Spores.");return;}
+    if(strength&&!/^\d+(?:\.\d+)?\s*[a-zA-Zµμ%][a-zA-Z0-9µμ%]*(?:\s+[a-zA-Zµμ%][a-zA-Z0-9µμ%]*)*(?:\s*\/\s*(?:\d+(?:\.\d+)?\s*)?[a-zA-Zµμ][a-zA-Z0-9µμ]*)?$/i.test(strength)){setError("Enter a numeric strength followed by its unit or description, e.g. 500 mg, 125 mg/5ml, 50 mg/ml or 60 million Spores.");return;}
     setAddingDirectory("brand");setError("");
     try{
       const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
