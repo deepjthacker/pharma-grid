@@ -6,6 +6,7 @@ on:
     paths:
       - "frontend/**"
       - "index.html"
+      - "CNAME"
       - "404.html"
       - "network/**"
       - "manifest.webmanifest"
@@ -48,6 +49,7 @@ jobs:
         run: |
           mkdir -p _site/app
           cp index.html _site/index.html
+          if [ -f CNAME ]; then cp CNAME _site/CNAME; fi
           cp 404.html _site/404.html
           mkdir -p _site/network
           cp network/index.html _site/network/index.html
