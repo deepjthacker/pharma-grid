@@ -1514,14 +1514,14 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   const [pinState,setPinState]=useState("");
   const [pinStatus,setPinStatus]=useState("");
   const [checkingPin,setCheckingPin]=useState(false);
-  const blank=()=>({business:"",contact:"",email:"",mobile:"",whatsapp:"",gstin:"",drugLicence:"",address:"",pincode:"",cityId:""});
+  const blank=()=>({business:"",contact:"",email:"",mobile:"",whatsapp:"",gstin:"",drugLicence:"",address:"",pincode:"",cityId:"",cityName:""});
   const [form,setForm]=useState(blank);
   const field=(key:keyof ReturnType<typeof blank>,value:string)=>setForm(old=>({...old,[key]:value}));
   const normalizeLocation=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/district$/,"");
   const matchingCities=cities.filter(city=>pinDistrict&&pinState&&normalizeLocation(city.district_name)===normalizeLocation(pinDistrict)&&normalizeStateName(city.state_name)===normalizeStateName(pinState));
   const lookupDistributorPin=async()=>{
     if(!/^\d{6}$/.test(form.pincode)){setPinStatus("Enter a valid 6-digit PIN code.");setPinDistrict("");setPinState("");return;}
-    setCheckingPin(true);setPinStatus("Checking PIN code…");setPinDistrict("");setPinState("");field("cityId","");
+    setCheckingPin(true);setPinStatus("Checking PIN code…");setPinDistrict("");setPinState("");field("cityId","");field("cityName","");
     try{
       const response=await fetch("https://api.postalpincode.in/pincode/"+form.pincode);
       if(!response.ok)throw new Error("Lookup unavailable");
@@ -1533,7 +1533,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
       const states:Array<string>=Array.from(new Set<string>(records.map((item:any)=>String(item.State||"").trim()).filter((value:string)=>value.length>0)));
       if(districts.length!==1||states.length!==1){setPinStatus("This PIN returned more than one district or state. Please contact Pharma Grid admin for verification.");return;}
       setPinDistrict(districts[0]||"");setPinState(states[0]||"");
-      setPinStatus("PIN verified. "+districts[0]+", "+states[0]+". Select a verified city in this district.");
+      setPinStatus("PIN verified. "+districts[0]+", "+states[0]+". Enter the business city / town below. If a verified city is available, you can select it instead.");
     }catch{setPinStatus("PIN lookup is temporarily unavailable. You can retry later.");}
     finally{setCheckingPin(false);}
   };
@@ -1554,12 +1554,12 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   };
   const openEdit=(row:any)=>{
     setEditingId(row.id);setAccountStatus(row.account_status||"approved");
-    setForm({business:row.legal_business_name||"",contact:row.contact_person||"",email:row.login_email||"",mobile:row.contact_mobile||"",whatsapp:row.public_whatsapp||"",gstin:row.gstin||"",drugLicence:row.drug_license_number||"",address:row.business_address||"",pincode:String(row.business_pincode||""),cityId:row.city_id||""});
-    setPinDistrict(row.business_district_name||"");setPinState(row.business_state_name||"");setPinStatus("Existing location loaded from the verified city master.");setError("");setShowForm(true);
+    setForm({business:row.legal_business_name||"",contact:row.contact_person||"",email:row.login_email||"",mobile:row.contact_mobile||"",whatsapp:row.public_whatsapp||"",gstin:row.gstin||"",drugLicence:row.drug_license_number||"",address:row.business_address||"",pincode:String(row.business_pincode||""),cityId:row.city_id||"",cityName:row.business_city_name||""});
+    setPinDistrict(row.business_district_name||"");setPinState(row.business_state_name||"");setPinStatus(row.city_id?"Existing verified city loaded.":"Existing city name loaded; central city verification is pending.");setError("");setShowForm(true);
   };
   const save=async()=>{
     const city=matchingCities.find(item=>item.id===form.cityId);
-    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\\D/g,"").length<10||!form.address.trim()||!/^\\d{6}$/.test(form.pincode)||!pinDistrict||!pinState||!city){
+    if(!form.business.trim()||!form.contact.trim()||!form.email.trim()||form.mobile.replace(/\\D/g,"").length<10||!form.address.trim()||!/^\\d{6}$/.test(form.pincode)||!pinDistrict||!pinState||!(city||form.cityName.trim())){
       setError("Complete the required business and contact fields, verify the 6-digit PIN, and select a verified city in the returned district.");
       return;
     }
@@ -1567,14 +1567,14 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
     const account={
       legal_business_name:form.business.trim(),contact_person:form.contact.trim(),login_email:form.email.trim().toLowerCase(),
       contact_mobile:form.mobile.trim(),gstin:form.gstin.trim()||null,drug_license_number:form.drugLicence.trim()||null,
-      business_address:form.address.trim(),business_pincode:form.pincode,city_id:city.id,district_id:city.district_id,state_id:city.state_id,
-      business_city_name:city.name,business_district_name:pinDistrict,business_state_name:pinState,
+      business_address:form.address.trim(),business_pincode:form.pincode,city_id:city?.id||null,district_id:city?.district_id||null,state_id:city?.state_id||null,
+      business_city_name:city?.name||form.cityName.trim(),business_district_name:pinDistrict,business_state_name:pinState,
       account_status:editingId?accountStatus:"approved"
     };
     const profile={
       display_name:form.business.trim(),public_phone:form.mobile.trim(),public_whatsapp:form.whatsapp.trim()||form.mobile.trim(),
       public_email:form.email.trim().toLowerCase(),public_address:form.address.trim(),
-      city_name:city.name,district_name:pinDistrict,state_name:pinState
+      city_name:city?.name||form.cityName.trim(),district_name:pinDistrict,state_name:pinState
     };
     try{
       if(editingId)await updateAdminDistributor(session,editingId,account,profile);
@@ -1632,7 +1632,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>Drug licence number<input value={form.drugLicence} onChange={e=>field("drugLicence",e.target.value)} placeholder="Drug licence (optional)"/></label>
         <label>6-digit PIN code *<input inputMode="numeric" value={form.pincode} maxLength={6} onChange={e=>{field("pincode",e.target.value.replace(/\D/g,"").slice(0,6));setPinDistrict("");setPinState("");setPinStatus("");field("cityId","");}} placeholder="Enter business PIN code"/></label>
         <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" disabled={checkingPin||form.pincode.length!==6} onClick={lookupDistributorPin}>{checkingPin?"Checking…":"Check PIN code"}</button></label>
-        <label>City / town *<select value={form.cityId} disabled={!pinDistrict||!pinState||matchingCities.length===0} onChange={e=>field("cityId",e.target.value)}><option value="">{!pinDistrict?"Verify PIN first":matchingCities.length?"Select verified city / town":"No verified city in this district"}</option>{matchingCities.map(city=><option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
+        <label>City / town *{matchingCities.length>0?<select value={form.cityId} onChange={e=>{field("cityId",e.target.value);const chosen=matchingCities.find(city=>city.id===e.target.value);if(chosen)field("cityName",chosen.name);}}><option value="">Select verified city / town (optional)</option>{matchingCities.map(city=><option key={city.id} value={city.id}>{city.name}</option>)}</select>:null}<input value={form.cityName} onChange={e=>{field("cityName",e.target.value);field("cityId","");}} placeholder={pinDistrict?"Enter city / town name":"Verify PIN first"} disabled={!pinDistrict||!pinState}/></label>
         <label>District<input value={pinDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
         <label>State<input value={pinState} readOnly placeholder="Filled after PIN lookup"/></label>
         {pinStatus&&<div className="pin-status">{pinStatus}</div>}
