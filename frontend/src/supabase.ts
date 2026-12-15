@@ -929,12 +929,22 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   const pattern="*"+encodeURIComponent(query)+"*";
   let rows:any[]=[];
   if(kind==="product"){
+    const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
     const found=await searchPublicProducts(query);
     rows=Array.isArray(found)?found:[];
-    const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-    const matched=rows.find((row:any)=>norm(row.name)===slug)||rows[0]||null;
+    let matched=rows.find((row:any)=>norm(row.name)===slug)||null;
+    // Product slugs replace punctuation such as "/" with "-", while the
+    // search RPC treats those characters literally. Retry by the leading
+    // distinctive token, then require an exact normalized slug match.
+    if(!matched){
+      const firstToken=query.split(/\s+/).filter(Boolean)[0]||"";
+      if(firstToken.length>=3){
+        const fallback=await searchPublicProducts(firstToken).catch(()=>[]);
+        if(Array.isArray(fallback))matched=fallback.find((row:any)=>norm(row.name)===slug)||null;
+      }
+    }
     if(matched?.id){const details=await apiRequest("products?select=product_description&id=eq."+encodeURIComponent(String(matched.id))+"&limit=1",publicReadSession).catch(()=>[]);return {...matched,...(details?.[0]||{})};}
-    return matched;
+    return null;
   }
   if(kind==="company"||kind==="division"||kind==="brand"){
     const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
