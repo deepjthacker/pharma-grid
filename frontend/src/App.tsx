@@ -15,7 +15,7 @@ type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "applications" 
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean; matchedProductId?:string; matchedCompanyId?:string; matchedDivisionId?:string; matchedBrandId?:string; matchedCompanyName?:string; matchedDivisionName?:string; matchedBrandName?:string; matchedParentCompanyId?:string; matchedSubsidiaryCompanyId?:string; matchedScope?:"company"|"division"|"brand"|""; };
 
-const normaliseDirectoryText = (value:string) => value.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+const normaliseDirectoryText = (value:string) => value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
 const directorySimilarity = (left:string,right:string) => {
   const a=normaliseDirectoryText(left), b=normaliseDirectoryText(right);
   if(!a||!b)return 0;
