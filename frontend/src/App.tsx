@@ -1649,7 +1649,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         public_email:email,public_address:address,city_name:city,district_name:district,state_name:state,
         public_listing_enabled:false
       });
-      await updateAdminDistributorImportRow(session,row.id,{linked_account_id:account.id,import_status:"linked"});
+      await updateAdminDistributorImportRow(session,row.id,{linked_account_id:account.id,import_status:"linked_to_account"});
       await load();
       onNotice(business+" is now a pending distributor account. Open Distributor registrations to review and approve it; login access remains separate.");
     }catch(e){setError(e instanceof Error?e.message:"Could not create a distributor account from this imported record.");}
