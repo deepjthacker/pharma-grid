@@ -2062,24 +2062,27 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
         batch("product",productTerms),batch("company",companyTerms),batch("division",divisionTerms),batch("brand",brandTerms)
       ]);
       const next=csvRows.map((row,index)=>{
-        const key=normaliseDirectoryText(row.product);
-        const priorIndex=csvRows.slice(0,index).findIndex(item=>key&&normaliseDirectoryText(item.product)===key);
+        const key=normaliseDirectoryText((row.subsidiaryCompany||row.parentCompany)+"|"+row.product);
+        const priorIndex=csvRows.slice(0,index).findIndex(item=>key&&normaliseDirectoryText((item.subsidiaryCompany||item.parentCompany)+"|"+item.product)===key);
         const duplicate=!!key&&priorIndex>=0;
         const duplicateOf=duplicate?priorIndex+1:undefined;
-        const product=exactDirectoryMatch(products,row.product);
         const companyText=row.subsidiaryCompany||row.parentCompany;
         const company=exactDirectoryMatch(companies,companyText);
         const division=exactDirectoryMatch(divisions,row.division);
         const brand=exactDirectoryMatch(brands,row.brand);
+        const exactProducts=products.filter((item:any)=>normaliseDirectoryText(item.name)===normaliseDirectoryText(row.product));
+        const productByCompany=company?exactProducts.find((item:any)=>[item.company_id,item.subsidiary_company_id].filter(Boolean).includes(company.id)):undefined;
+        const product=productByCompany||(exactProducts.length===1?exactProducts[0]:undefined);
         const productCompany=product?.companies?.name||"";
-        const hierarchyConflict=!!product&&!!companyText&&!!productCompany&&normaliseDirectoryText(productCompany)!==normaliseDirectoryText(companyText);
+        const hierarchyConflict=exactProducts.length>0&&!product;
         const matchStatus=product
-          ?(hierarchyConflict?"Product name matches, but company differs — manual review required":"Existing live product · "+product.name+(productCompany?" · "+productCompany:""))
+          ?"Existing live product · "+product.name+(productCompany?" · "+productCompany:"")
+          :hierarchyConflict?"Multiple exact product records exist or the company context differs — manual review required"
           :company?"Existing live company · "+company.name
           :division?"Existing live division · "+division.name
           :brand?"Existing live brand · "+brand.name
           :"New / not matched · administrator review required";
-        const canLinkProduct=!!product&&!hierarchyConflict;
+        const canLinkProduct=!!product;
         return {
           ...row,duplicate,duplicateOf,matchedProduct:canLinkProduct,directoryMatch:product?.name,
           matchedProductId:canLinkProduct?product.id:undefined,
@@ -2443,7 +2446,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
           display_name:form.businessName.trim(),public_phone:form.mobile.trim(),
           public_whatsapp:whatsappSameAsMobile?form.mobile.trim():form.whatsapp.trim(),
           public_email:publicEmail.trim(),public_address:form.address.trim()
-        },claims.map(c=>({level:c.level.toLowerCase(),company:c.company,division:c.division,brand:c.brand,product:c.product,company_id:c.linkedCompanyId||null,division_id:c.linkedDivisionId||null,brand_id:c.linkedBrandId||null,product_id:c.linkedProductId||null})));
+        },claims.map(c=>({level:c.level.toLowerCase(),company:c.company,division:c.division,brand:c.brand,product:c.product,company_id:c.level==="Company"?(c.linkedCompanyId||null):null,division_id:c.level==="Division"?(c.linkedDivisionId||null):null,brand_id:c.level==="Brand"?(c.linkedBrandId||null):null,product_id:c.level==="Product"?(c.linkedProductId||null):null})));
         setApplicationSubmitted(true);
         const registrationRow = Array.isArray(registrationResult) ? registrationResult[0] : registrationResult;
         const registrationAccountId = registrationRow?.account_id || registrationRow?.id;
