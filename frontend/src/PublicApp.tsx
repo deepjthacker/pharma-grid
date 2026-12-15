@@ -60,7 +60,7 @@ function PublicRecordPage({route}:{route:PublicRoute}){
       setRelatedDistributorsLoading(true);
       fetchPublicCompanyDistributors(String(record.name||record.company_name)).then(rows=>{if(active)setRelatedDistributors(rows);}).catch(()=>{}).finally(()=>{if(active)setRelatedDistributorsLoading(false);});
     }else if(route.kind==="product"&&record?.id){
-      setRelatedDistributorsLoading(true);
+      setRelatedDistributorsLoading(true);setRelatedDistributorSource("product_listing");
       fetchPublicProductDistributors([String(record.id)]).then(async rows=>{
         if(!active)return;
         if(Array.isArray(rows)&&rows.length){setRelatedDistributors(rows);setRelatedDistributorSource("product_listing");}
@@ -212,8 +212,8 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
         const companyNames=[...new Set(rows.filter((row:any)=>(row.record_type||"product")==="product"&&row.company_name).map((row:any)=>String(row.company_name)))];
         const represented=await Promise.all(companyNames.map(async companyName=>({companyName,distributors:await fetchPublicCompanyDistributors(companyName).catch(()=>[])})));
         const fallbackListings=rows.filter((row:any)=>(row.record_type||"product")==="product").flatMap((product:any)=>represented.filter(group=>group.companyName===product.company_name).flatMap(group=>group.distributors.map((d:any)=>({product_id:product.id,account_id:d.account_id,display_name:d.name,business_city_name:(d.locations||[])[0]||"",business_district_name:"",business_state_name:"",company_relationship:true}))));
-        const listedProductIds=new Set(allListings.map((d:any)=>String(d.product_id)));
-        allListings=[...allListings,...fallbackListings.filter((d:any)=>!listedProductIds.has(String(d.product_id)))];
+        const listingKeys=new Set(allListings.map((d:any)=>String(d.product_id)+"|"+String(d.account_id||d.display_name||d.legal_business_name)));
+        allListings=[...allListings,...fallbackListings.filter((d:any)=>{const key=String(d.product_id)+"|"+String(d.account_id||d.display_name||d.legal_business_name);if(listingKeys.has(key))return false;listingKeys.add(key);return true;})];
         setDistributorRows(allListings);setSubstituteCountsLoading(true);const counts=await Promise.all(productIds.map(async(id:string)=>{try{const matches=await fetchPublicProductSubstitutes(id);return [id,Array.isArray(matches)?matches.length:0] as const;}catch{return [id,0] as const;}}));setSubstituteCounts(Object.fromEntries(counts));setSubstituteCountsLoading(false);}
     }catch(e){setSearchError(e instanceof Error?e.message:"Product search is temporarily unavailable.");setResults([]);setDistributorRows([]);}
     finally{setLoading(false);}
