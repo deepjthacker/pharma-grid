@@ -1212,3 +1212,19 @@ body{zoom:1.08}
 .public-product-card-compact .compact-product-main .public-product-title-link:hover{color:#16858a}
 .public-product-card-compact .compact-product-company{display:block;margin:6px 0 0;color:#607587;font-size:14px;font-weight:500;line-height:1.45}
 @media(max-width:600px){.public-product-card-compact{grid-template-columns:116px minmax(0,1fr);gap:13px;padding:14px 12px}.public-product-card-compact .compact-product-availability{font-size:10px}.public-product-card-compact .compact-product-main .public-product-title-link{font-size:16px}.public-product-card-compact .compact-product-company{font-size:12px}}
+
+
+/* Search results: medicine identity left, verification and availability right */
+.public-product-card-compact{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,230px);align-items:center;gap:24px;padding:18px 22px;margin:10px 0;border:1px solid #e2eaf0;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(20,48,68,.035)}
+.public-product-card-compact .compact-product-main{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.public-product-card-compact .compact-product-main .public-product-title-link{display:block;color:#173b53;font-size:19px;font-weight:800;line-height:1.3;text-decoration:none;overflow-wrap:anywhere}
+.public-product-card-compact .compact-product-main .public-product-title-link:hover{color:#16858a}
+.public-product-card-compact .compact-product-composition{display:block;margin-top:5px;color:#425d70;font-size:13px;font-weight:500;line-height:1.45}
+.public-product-card-compact .compact-product-company{display:block;margin:5px 0 0;color:#687d8c;font-size:13px;font-weight:500;line-height:1.45}
+.public-product-card-compact .compact-product-status{display:flex;flex-direction:column;align-items:flex-end;justify-self:stretch;gap:9px;text-align:right;min-width:0}
+.public-product-card-compact .compact-product-status .public-verified-label,.public-product-card-compact .compact-product-status .public-unverified-label{display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;border-radius:5px;font-size:10px;letter-spacing:.035em;line-height:1.2}
+.public-product-card-compact .compact-product-status .public-verified-label{background:#eaf6f2;color:#14796e}
+.public-product-card-compact .compact-product-status .public-unverified-label{background:#fff5e7;color:#98621b;border:1px solid #f1dfbf}
+.public-product-card-compact .compact-product-availability{display:flex;flex-direction:column;align-items:flex-end;gap:5px;margin:0;color:#586d7d;font-size:12px;line-height:1.4;white-space:nowrap}
+.public-product-card-compact .compact-product-availability b{color:#183e56;font-weight:750}
+@media(max-width:600px){.public-product-card-compact{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px 12px}.public-product-card-compact .compact-product-main .public-product-title-link{font-size:16px}.public-product-card-compact .compact-product-composition,.public-product-card-compact .compact-product-company{font-size:11px}.public-product-card-compact .compact-product-availability{font-size:10px;white-space:normal}}
