@@ -1349,3 +1349,13 @@ body{zoom:1.08}
  .search-helper p{margin-top:5px}
  .public-results-heading{align-items:flex-start}
 }
+
+
+/* Primary retailer search modes */
+.primary-search-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.primary-search-modes button{display:grid;gap:5px;min-height:76px;padding:15px 17px;text-align:left;border:1px solid #dce7ed;border-radius:12px;background:#fff;color:#183b54;transition:border-color .16s,background .16s,box-shadow .16s}
+.primary-search-modes button span{font:800 15px Manrope,sans-serif}
+.primary-search-modes button small{font-size:10px;color:#71869a}
+.primary-search-modes button.active{border-color:#258f91;background:#f0f8f7;box-shadow:inset 0 0 0 1px #258f9120}
+.primary-search-modes button.active span{color:#126f72}
+@media(max-width:560px){.primary-search-modes{gap:7px}.primary-search-modes button{min-height:72px;padding:12px 10px}.primary-search-modes button span{font-size:13px}.primary-search-modes button small{font-size:9px;line-height:1.35}}
