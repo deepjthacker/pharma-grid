@@ -1035,3 +1035,7 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
   const sponsored=await fetchSponsoredAccountIds();
   return combined.map((row:any)=>row.record_type==="distributor"&&sponsored.has(String(row.account_id))?{...row,is_sponsored:true}:row).sort((a:any,b:any)=>Number(Boolean(b.record_type==="distributor"&&b.is_sponsored))-Number(Boolean(a.record_type==="distributor"&&a.is_sponsored)));
 }
+export async function fetchPublicDirectoryStats():Promise<Record<string,number>>{
+  const result=await apiRequest("rpc/get_public_directory_stats",publicReadSession,"POST",{});
+  return result&&typeof result==="object"?result as Record<string,number>:{companies:0,brands:0,divisions:0,products:0,distributors:0};
+}
