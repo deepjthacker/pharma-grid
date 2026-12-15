@@ -1255,3 +1255,10 @@ body{zoom:1.08}
 .public-product-results .public-product-card-compact .compact-availability-label{font-weight:500!important;line-height:1.2!important}
 .public-product-results .public-product-card-compact .compact-availability-value{font-weight:600!important;line-height:1.2!important;white-space:nowrap!important}
 .public-product-results .public-product-card-compact .compact-product-company{font-weight:600!important}
+
+
+/* Product detail substitutes: compact count and semi-bold product/company label. */
+.public-substitutes-card .public-substitutes-count{margin:4px 0 12px;font-size:14px;line-height:1.35;color:#263b50}
+.public-substitutes-card .public-substitutes-count b{font-weight:600}
+.public-substitutes-card .public-substitute-name{font-weight:600!important}
+.public-substitutes-card .public-directory-row{gap:5px}
