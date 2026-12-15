@@ -259,16 +259,26 @@ export async function uploadDistributorLogo(session:AuthSession,accountId:string
   await apiRequest("distributor_public_profiles?account_id=eq."+encodeURIComponent(accountId),session,"PATCH",{logo_url:url,updated_at:new Date().toISOString()});
   return url;
 }
+const DISTRIBUTOR_DIRECTORY_FIELDS:Record<"company"|"division"|"brand"|"product",string>={
+  company:"id,name,verification_status,is_published",
+  division:"id,name,company_id,subsidiary_company_id,verification_status,is_published,companies(name)",
+  brand:"id,name,company_id,division_id,subsidiary_company_id,verification_status,is_published,companies(name),divisions(name)",
+  product:"id,name,company_id,division_id,brand_id,subsidiary_company_id,verification_status,is_published,composition,strength_text,dosage_form,companies(name),divisions(name),brands(name)"
+};
+const distributorDirectoryTable=(scope:"company"|"division"|"brand"|"product")=>scope==="company"?"companies":scope==="division"?"divisions":scope==="brand"?"brands":"products";
 export async function searchDistributorDirectory(session:AuthSession,scope:"company"|"division"|"brand"|"product",term:string){
-  const pattern="*"+encodeURIComponent(term.trim())+"*";
-  const fields:Record<string,string>={
-    company:"id,name,verification_status,is_published",
-    division:"id,name,company_id,subsidiary_company_id,verification_status,is_published,companies(name)",
-    brand:"id,name,company_id,division_id,subsidiary_company_id,verification_status,is_published,companies(name),divisions(name)",
-    product:"id,name,company_id,division_id,brand_id,subsidiary_company_id,verification_status,is_published,composition,strength_text,dosage_form,companies(name),divisions(name),brands(name)"
-  };
-  const table=scope==="company"?"companies":scope==="division"?"divisions":scope==="brand"?"brands":"products";
-  return apiRequest(table+"?select="+fields[scope]+"&name=ilike."+pattern+"&order=name.asc&limit=30",session);
+  const clean=term.trim();
+  if(clean.length<2)return [];
+  const pattern="*"+encodeURIComponent(clean)+"*";
+  return apiRequest(distributorDirectoryTable(scope)+"?select="+DISTRIBUTOR_DIRECTORY_FIELDS[scope]+"&is_published=eq.true&name=ilike."+pattern+"&order=name.asc&limit=30",session);
+}
+export async function searchDistributorDirectoryBatch(session:AuthSession,scope:"company"|"division"|"brand"|"product",terms:string[]){
+  const clean=[...new Set(terms.map(value=>value.trim()).filter(value=>value.length>=2))];
+  if(!clean.length)return [];
+  const clauses=clean.map(value=>"name.ilike.*"+value.replace(/[,*()]/g," ").trim()+"*").filter(value=>!value.endsWith("**"));
+  if(!clauses.length)return [];
+  const expression=encodeURIComponent("("+clauses.join(",")+")");
+  return apiRequest(distributorDirectoryTable(scope)+"?select="+DISTRIBUTOR_DIRECTORY_FIELDS[scope]+"&is_published=eq.true&or="+expression+"&order=name.asc&limit=1000",session);
 }
 export async function submitMyDistributorClaim(session:AuthSession,accountId:string,scope:"company"|"division"|"brand"|"product",name:string,parentName:string,linked:Record<string,string|null>={}){
   const existing=await apiRequest("distributorship_claims?select=id,scope,requested_name,requested_parent_name,company_id,division_id,brand_id,product_id,status&account_id=eq."+encodeURIComponent(accountId)+"&status=neq.withdrawn",session);
