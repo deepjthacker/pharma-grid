@@ -1056,7 +1056,14 @@ export async function fetchPublicCompanyDistributors(companyName:string){
     if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
     grouped.set(key,entry);
   });
-  return [...grouped.values()].sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name)));
+  const groupedRows=[...grouped.values()];
+  const accountIds=groupedRows.map((row:any)=>row.account_id).filter(Boolean);
+  if(accountIds.length){
+    const profiles=await apiRequest("distributor_public_profiles?select=account_id,public_whatsapp,public_phone,public_email,public_address&account_id=in.("+accountIds.map((id:string)=>encodeURIComponent(id)).join(",")+")",publicReadSession).catch(()=>[]);
+    const byAccount=new Map((Array.isArray(profiles)?profiles:[]).map((row:any)=>[String(row.account_id),row]));
+    groupedRows.forEach((row:any)=>Object.assign(row,byAccount.get(String(row.account_id))||{}));
+  }
+  return groupedRows.sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name)));
 }
 export async function fetchPublicEntityProducts(kind:"company"|"division"|"brand",entity:any,query=""){
   const id=String(entity?.id||"");
