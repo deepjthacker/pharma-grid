@@ -58,7 +58,7 @@ function PublicRecordPage({route}:{route:PublicRoute}){
     let active=true;
     if((route.kind==="company"&&record?.name)||((route.kind==="brand"||route.kind==="division")&&record?.company_name)){
       setRelatedDistributorsLoading(true);
-      fetchPublicCompanyDistributors(String(record.name||record.company_name),String(record.id||record.company_id||"")).then(rows=>{if(active)setRelatedDistributors(rows);}).catch(()=>{}).finally(()=>{if(active)setRelatedDistributorsLoading(false);});
+      fetchPublicCompanyDistributors(String(record.name||record.company_name),String(route.kind==="company"?record.id:record.company_id||"")).then(rows=>{if(active)setRelatedDistributors(rows);}).catch(()=>{}).finally(()=>{if(active)setRelatedDistributorsLoading(false);});
     }else if(route.kind==="product"&&record?.id){
       setRelatedDistributorsLoading(true);setRelatedDistributorSource("product_listing");
       fetchPublicProductDistributors([String(record.id)]).then(async rows=>{
