@@ -940,8 +940,12 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
     rows=await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else if(kind==="distributor"){
-    rows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:20});
+    rows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:20}).catch(()=>[]);
     rows=(Array.isArray(rows)?rows:[]).map((row:any)=>({...row,name:row.display_name||row.legal_business_name}));
+    if(!rows.length){
+      const directoryRows=await apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status&status=eq.active&verification_status=eq.verified&distributor_name=ilike."+pattern+"&order=company_name.asc&limit=50",publicReadSession);
+      rows=(Array.isArray(directoryRows)?directoryRows:[]).map((row:any)=>({...row,name:row.distributor_name,legal_business_name:row.distributor_name,business_city_name:row.location_city,business_district_name:row.location_district,record_type:"distributorship"}));
+    }
   }else if(kind==="composition"){
     // Composition pages are strength-specific product searches, not ingredient-master records.
     return {name:query};
