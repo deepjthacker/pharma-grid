@@ -429,6 +429,12 @@ export async function fetchAdminDistributorImportRows(session:AuthSession){
   }
   return rows;
 }
+export async function updateAdminDistributorImportRow(session:AuthSession,id:string,payload:Record<string,unknown>){
+  if(!id)throw new Error("Select an imported distributor record before editing.");
+  const updated=await apiRequest("distributor_import_staged_rows?id=eq."+encodeURIComponent(id),session,"PATCH",payload,"return=representation");
+  if(!Array.isArray(updated)||!updated[0]?.id)throw new Error("Imported distributor details were not saved.");
+  return updated[0];
+}
 export async function fetchAdminDistributor360(session:AuthSession,accountId:string){
   if(!accountId)throw new Error("Select a distributor to open its management profile.");
   const [accounts,profiles,applications,claims,serviceAreas,analyticsEvents,auditEvents,memberships,sponsorships,documents,communications]=await Promise.all([
