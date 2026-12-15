@@ -942,7 +942,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   }else if(kind==="distributor"){
     const [accountRows,directoryRows]=await Promise.all([
       apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:100}).catch(()=>[]),
-      apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified&distributor_name=ilike."+pattern+"&order=company_name.asc&limit=1000",publicReadSession).catch(()=>[])
+      apiRequest("distributorship_directory?select=id,distributor_name,company_id,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified&distributor_name=ilike."+pattern+"&order=company_name.asc&limit=1000",publicReadSession).catch(()=>[])
     ]);
     const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
     const grouped=new Map<string,any>();
@@ -952,7 +952,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
       const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,business_city_name:row.location_city,business_district_name:row.location_district,companies:[]};
       const companyKey=normName(row.company_name);
       let company=entry.companies.find((item:any)=>normName(item.company_name)===companyKey);
-      if(!company){company={id:row.id,company_name:row.company_name,division_names:[],territories:[],categories:[],location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};entry.companies.push(company);}
+      if(!company){company={id:row.company_id||null,company_id:row.company_id||null,company_name:row.company_name,division_names:[],territories:[],categories:[],location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};entry.companies.push(company);}
       if(row.division_name&&!company.division_names.includes(row.division_name))company.division_names.push(row.division_name);
       if(row.territory&&!company.territories.includes(row.territory))company.territories.push(row.territory);
       if(row.category&&!company.categories.includes(row.category))company.categories.push(row.category);
@@ -1082,13 +1082,19 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
 export async function fetchPublicEntityProducts(kind:"company"|"division"|"brand",entity:any,query=""){
   const id=String(entity?.id||"");
   const field=kind+"_id";
-  const params=["select=*","is_published=eq.true","verification_status=neq.rejected","order=name.asc","limit=100"];
+  const params=["select=*","is_published=eq.true","verification_status=neq.rejected","order=name.asc","limit=1000"];
   if(id)params.push(field+"=eq."+encodeURIComponent(id));
   else if(entity?.name)params.push("company_name=ilike."+encodeURIComponent(entity.name));
   if(query.trim())params.push("name=ilike.*"+encodeURIComponent(query.trim())+"*");
   if(id){
-    const rows=await apiRequest("products?"+params.join("&"),publicReadSession).catch(()=>[]);
-    if(Array.isArray(rows)&&rows.length)return rows.map((row:any)=>({...row,record_type:"product"}));
+    const all:any[]=[];let offset=0;
+    while(true){
+      const page=await apiRequest("products?"+params.join("&")+"&offset="+offset,publicReadSession).catch(()=>[]);
+      if(!Array.isArray(page)||page.length===0)break;
+      all.push(...page);offset+=page.length;
+      if(page.length<1000)break;
+    }
+    if(all.length)return all.map((row:any)=>({...row,record_type:"product"}));
   }
   const term=query.trim()||String(entity?.name||"");
   const found=await searchPublicDirectory("Product",term);
