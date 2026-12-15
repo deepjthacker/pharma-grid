@@ -1266,3 +1266,14 @@ body{zoom:1.08}
 /* Clickable company and composition values on product detail pages. */
 .public-detail-value-link{color:#176f83;text-decoration:underline;text-decoration-color:rgba(23,111,131,.35);text-underline-offset:3px;font-weight:600}
 .public-detail-value-link:hover{color:#0f294a;text-decoration-color:currentColor}
+
+/* Public location refinement */
+.location-select-group{display:flex;flex:1 1 100%;gap:8px;min-width:0}
+.location-select-group select{flex:1 1 0;min-width:0;max-width:none;border:1px solid var(--line);border-radius:9px;padding:11px 12px;background:#fff;color:#294b60;font-size:11px;outline-color:#25969e}
+.location-select-group select:disabled{background:#f5f8fa;color:#91a0ad;cursor:not-allowed}
+.public-distributor-results{margin-bottom:35px}
+.distributor-location-group-title{font-size:13px;color:#31566c;margin:18px 0 9px}
+.public-distributor-result-row{margin-bottom:8px}
+.public-distributor-result-row>a{color:#183e55;text-decoration:none}
+.public-distributor-result-row .product-distributor-actions{margin-top:4px}
+@media(max-width:760px){.location-select-group{flex-direction:column}.location-select-group select{width:100%;max-width:none;flex:auto}.public-distributor-result-row{padding:12px}}
