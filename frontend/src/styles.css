@@ -1299,3 +1299,19 @@ body{zoom:1.08}
 .distributor-create-card .section-heading p{max-width:760px;line-height:1.55}
 @media(max-width:900px){.distributor-directory-table{min-width:920px}.distributor-row-actions{max-width:260px}}
 @media(max-width:650px){.distributor-directory-table{min-width:900px}.distributor-create-card{padding:14px}}
+
+
+/* All Distributors: compact status and action hierarchy */
+.distributor-login-state{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:112px}
+.distributor-login-state small{font-size:11px;color:var(--muted,#718096)}
+.distributor-actions-cell{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:190px}
+.distributor-360-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 12px;font-size:12px;white-space:nowrap}
+.distributor-action-secondary{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.distributor-action-secondary .outline-button,.distributor-more-menu .outline-button,.distributor-more-menu .danger-button{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 9px;font-size:11px;white-space:nowrap}
+.distributor-more-actions{position:relative}
+.distributor-more-actions>summary{list-style:none;cursor:pointer;border:1px solid var(--border,#dbe3ec);border-radius:7px;padding:6px 10px;font-size:11px;font-weight:600;color:var(--text,#24364b);background:#fff}
+.distributor-more-actions>summary::-webkit-details-marker{display:none}
+.distributor-more-menu{position:absolute;right:0;top:calc(100% + 5px);z-index:8;display:flex;flex-direction:column;gap:5px;min-width:160px;padding:8px;background:#fff;border:1px solid var(--border,#dbe3ec);border-radius:9px;box-shadow:0 8px 24px rgba(15,41,74,.14)}
+.distributor-directory-table td{vertical-align:middle}
+.distributor-directory-table .status-pill{white-space:nowrap}
+@media(max-width:900px){.distributor-actions-cell{min-width:160px}.distributor-directory-table{min-width:980px}}
