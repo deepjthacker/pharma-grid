@@ -1762,3 +1762,18 @@ body{overflow-x:hidden}
  .homepage-company-grid{grid-template-columns:1fr 1fr}
 }
 @media(max-width:390px){.homepage-company-grid{grid-template-columns:1fr}.network-stats-grid article>span{font-size:10px}}
+
+
+/* Knowledge centre */
+.homepage-guides-section{margin-top:26px;padding:24px;border:1px solid #e0e9ef;border-radius:16px;background:#fff}
+.homepage-guides-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px}
+.homepage-guides-heading h2{margin:0 0 7px;color:#0f294a;font:800 21px Manrope,sans-serif;letter-spacing:-.45px}
+.homepage-guides-heading p:not(.eyebrow){max-width:680px;margin:0;color:#6c8090;font-size:12px;line-height:1.65}
+.homepage-guides-heading>a{flex:0 0 auto;color:#168b8d;font-size:11px;font-weight:800;text-decoration:none}
+.homepage-guides-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.homepage-guides-grid>a{display:grid;align-content:start;gap:8px;min-width:0;padding:14px;border:1px solid #e5edf1;border-radius:11px;background:#fbfcfd;text-decoration:none}
+.homepage-guides-grid b{color:#294b60;font-size:11px;line-height:1.5}
+.homepage-guides-grid span{color:#7a8d9b;font-size:10px;line-height:1.55}
+.homepage-guides-grid em{margin-top:3px;color:#168b8d;font-size:9px;font-style:normal;font-weight:800}
+@media(max-width:760px){.homepage-guides-section{padding:17px;margin-top:18px}.homepage-guides-heading{align-items:flex-start;flex-direction:column}.homepage-guides-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:390px){.homepage-guides-grid{grid-template-columns:1fr}}
