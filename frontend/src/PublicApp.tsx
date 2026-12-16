@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, Phone, MapPin, MessageCircle, Mail, Globe } from "lucide-react";
+import { Search, Phone, MapPin, MessageCircle, Mail } from "lucide-react";
 import { fetchPublicDirectoryRecord, fetchPublicProductSubstitutes, fetchPublicProductDistributors, fetchPublicLocationOptions, searchPublicDirectory, fetchPublicCompanyDistributors, fetchPublicEntityProducts } from "./supabase";
 
 type Workspace = "retailer" | "distributor" | "admin";
@@ -49,7 +49,7 @@ function MarketingShareTools({title,kind,details,url}:{title:string;kind:string;
    for(const detail of details.filter(Boolean).slice(0,7)){const text=detail.length>64?detail.slice(0,61)+"…":detail;ctx.fillText("• "+text,105,dy);dy+=54;}
    ctx.fillStyle="#0f294a";ctx.font="700 24px Arial";ctx.fillText("OPEN PROFILE",100,cardY+445);
    ctx.fillStyle="#168b91";ctx.font="500 20px Arial";ctx.fillText(url,100,cardY+478);
-   try{const qr=await loadImage("https://api.qrserver.com/v1/create-qr-code/?size=220x220&format=png&data="+encodeURIComponent(url));ctx.fillStyle="#fff";ctx.fillRect(880,cardY+280,210,210);ctx.drawImage(qr,895,cardY+295,180,180);}catch{}
+   ctx.fillStyle="#eaf4f4";ctx.font="600 22px Arial";ctx.fillText("Visit the profile link above",760,cardY+365);
    const footerY=1120;ctx.fillStyle="#0f294a";ctx.fillRect(0,footerY,1200,380);
    ctx.fillStyle="#bfe7e5";ctx.font="700 22px Arial";ctx.fillText("DISTRIBUTOR LISTING & ONBOARDING",76,footerY+68);
    ctx.fillStyle="#ffffff";ctx.font="700 42px Arial";ctx.fillText("Deep Thacker",76,footerY+135);
