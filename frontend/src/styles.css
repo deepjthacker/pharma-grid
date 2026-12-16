@@ -1777,3 +1777,5 @@ body{overflow-x:hidden}
 .homepage-guides-grid em{margin-top:3px;color:#168b8d;font-size:9px;font-style:normal;font-weight:800}
 @media(max-width:760px){.homepage-guides-section{padding:17px;margin-top:18px}.homepage-guides-heading{align-items:flex-start;flex-direction:column}.homepage-guides-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:390px){.homepage-guides-grid{grid-template-columns:1fr}}
+
+@media(min-width:761px){.public-shell .primary-search-modes{grid-template-columns:repeat(3,minmax(0,1fr))}}
