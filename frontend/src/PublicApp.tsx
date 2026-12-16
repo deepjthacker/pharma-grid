@@ -180,7 +180,7 @@ function PublicRecordPage({route}:{route:PublicRoute}){
     ["Description",record?.product_description],
     ["Verification",record?.verification_status]
   ]:route.kind==="brand"||route.kind==="division"?[
-    ["Parent company",record?.company_name||record?.companies?.name]
+    ["Parent company",record?.company_name||record?.companies?.name], ["Subsidiary company",record?.subsidiary_company_name]
   ]:[
     ["Location",record?.district_name||record?.state_name],
     ["Verification",record?.verification_status]
