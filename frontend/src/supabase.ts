@@ -1125,8 +1125,8 @@ async function fetchPublicCount(path:string){
  if(!Number.isFinite(total))throw new Error("The directory count was not returned.");
  return total;
 }
-export async function fetchPublicDirectoryStats():Promise<PublicDirectoryStats>{
- const [companies,verifiedCompanies,products,verifiedProducts,relationships]=await Promise.all([
+export async function fetchPublicNetworkStats():Promise<PublicDirectoryStats>{
+ const [companies,verifiedCompanies,products,verifiedProducts,firstRelationships,secondRelationships]=await Promise.all([
   fetchPublicCount("companies?select=id&is_published=eq.true&verification_status=neq.rejected"),
   fetchPublicCount("companies?select=id&is_published=eq.true&verification_status=eq.verified"),
   fetchPublicCount("products?select=id&is_published=eq.true&verification_status=neq.rejected"),
@@ -1134,7 +1134,7 @@ export async function fetchPublicDirectoryStats():Promise<PublicDirectoryStats>{
   apiRequest("distributorship_directory?select=distributor_name,company_name,location_city,location_district&status=eq.active&verification_status=eq.verified&limit=1000&offset=0",publicReadSession),
   apiRequest("distributorship_directory?select=distributor_name,company_name,location_city,location_district&status=eq.active&verification_status=eq.verified&limit=1000&offset=1000",publicReadSession)
  ]);
- const rows=Array.isArray(relationships[0])?[...relationships[0],...(Array.isArray(relationships[1])?relationships[1]:[])]:[];
+ const rows=[...(Array.isArray(firstRelationships)?firstRelationships:[]),...(Array.isArray(secondRelationships)?secondRelationships:[])];
  const distributorNames=new Set<string>(),cityGroups=new Map<string,{name:string;district:string;distributors:Set<string>}>(),companyGroups=new Map<string,{name:string;relationships:number}>();
  for(const row of rows){
   const distributor=String(row.distributor_name||"").trim(),distributorKey=distributor.toLocaleLowerCase();if(distributorKey)distributorNames.add(distributorKey);
