@@ -925,19 +925,36 @@ export async function updateAdminCoverageRecord(session:AuthSession,id:string,pa
 
 export type PublicDirectoryKind="product"|"company"|"division"|"brand"|"distributor"|"composition"|"city";
 export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:string){
-  const query=decodeURIComponent(slug).replace(/-(\d+)-(\d+)-/g,"-$1.$2-").replace(/-/g," ").trim();
+  const decodedSlug=decodeURIComponent(slug);
+  const productIdMatch=kind==="product"?decodedSlug.match(/--([0-9a-f]{8}-[0-9a-f-]{27,})$/i):null;
+  const nameSlug=productIdMatch?decodedSlug.slice(0,productIdMatch.index):decodedSlug;
+  const query=nameSlug.replace(/-(\d+)-(\d+)-/g,"-$1.$2-").replace(/-/g," ").trim();
   const pattern="*"+encodeURIComponent(query)+"*";
   let rows:any[]=[];
   if(kind==="product"){
+    if(productIdMatch?.[1]){
+      const direct=await apiRequest("products?select=*,companies(name),divisions(name),brands(name)&id=eq."+encodeURIComponent(productIdMatch[1])+"&is_published=eq.true&limit=1",publicReadSession).catch(()=>[]);
+      const row=Array.isArray(direct)?direct[0]:null;
+      if(row){
+        const record={...row,company_name:row.companies?.name||"",division_name:row.divisions?.name||"",brand_name:row.brands?.name||""};
+        delete record.companies;delete record.divisions;delete record.brands;
+        return record;
+      }
+      return null;
+    }
     const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").replace(/^\d+-/,"");
-    const targetSlug=norm(slug);
-    const found=await searchPublicProducts(query);
-    rows=Array.isArray(found)?found:[];
-    let matched=rows.find((row:any)=>norm(row.name)===targetSlug)||null;
-    // Product names imported with a leading catalogue number (e.g. "1-Vita
-    // Gold Tablet") must still resolve from the clean public slug.
+    const targetSlug=norm(nameSlug);
+    const cleanQuery=query.replace(/^\d+\s+/,"").trim();
+    const variants=[...new Set([query,cleanQuery].filter(Boolean))];
+    let matched:any=null;
+    for(const term of variants){
+      const found=await searchPublicProducts(term).catch(()=>[]);
+      rows=Array.isArray(found)?found:[];
+      matched=rows.find((row:any)=>norm(row.name)===targetSlug)||null;
+      if(matched)break;
+    }
     if(!matched){
-      const firstToken=query.split(/\s+/).filter(Boolean)[0]||"";
+      const firstToken=cleanQuery.split(/\s+/).filter(Boolean)[0]||"";
       if(firstToken.length>=3){
         const fallback=await searchPublicProducts(firstToken).catch(()=>[]);
         if(Array.isArray(fallback))matched=fallback.find((row:any)=>norm(row.name)===targetSlug)||null;
