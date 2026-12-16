@@ -260,7 +260,7 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
   };
   useEffect(()=>{let active=true;fetchPublicNetworkStats().then(value=>{if(active)setNetworkStats(value);}).catch((error:any)=>{if(active)setNetworkStatsError(error instanceof Error?error.message:"Network statistics are unavailable.");});return()=>{active=false;};},[]);
   const runSearch=async()=>{
-    if(!search.trim()){setSearchError(searchType==="Product"?"Enter a product, brand or composition.":"Enter a distributor, company or territory.");setResults([]);return;}
+    if(!search.trim()){setSearchError(searchType==="Product"?"Enter a product, brand or composition.":searchType==="Distributor"?"Enter a distributor, company or territory.":"Enter a company, medicine, division or distributor.");setResults([]);return;}
     setLoading(true);setSearchError("");setSubmitted(true);setDistributorRows([]);setSubstituteCounts({});
     try{
       const found=await searchPublicDirectory(searchType,search.trim());
