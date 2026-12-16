@@ -1785,3 +1785,39 @@ body{overflow-x:hidden}
 .public-shell .search-entry input.product-search-input{min-height:58px;padding:15px 17px;font-size:16px;line-height:1.35;border-radius:12px}
 .public-shell .search-entry button{min-height:58px;padding:0 24px;font-size:14px;border-radius:12px}
 @media(max-width:760px){.public-shell .search-entry input.product-search-input{min-height:56px;font-size:15px}.public-shell .search-entry button{min-height:54px;font-size:13px}}
+
+
+/* Fix distributor acquisition CTA contrast against the dark gradient panel.
+   Keep this selector scoped so other primary buttons retain their existing theme. */
+.distributor-acquisition-section .distributor-acquisition-action a.primary-button,
+.distributor-acquisition-section .distributor-acquisition-action .primary-button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:48px;
+  padding:12px 18px;
+  border:1px solid #ffffff;
+  border-radius:9px;
+  background:#ffffff !important;
+  background-image:none !important;
+  color:#0f294a !important;
+  -webkit-text-fill-color:#0f294a !important;
+  font-size:13px;
+  font-weight:800;
+  line-height:1.25;
+  text-decoration:none !important;
+  opacity:1;
+  visibility:visible;
+  box-shadow:0 2px 8px #061b3026;
+}
+.distributor-acquisition-section .distributor-acquisition-action a.primary-button:hover,
+.distributor-acquisition-section .distributor-acquisition-action .primary-button:hover{
+  background:#e8f5f4 !important;
+  color:#0f294a !important;
+  -webkit-text-fill-color:#0f294a !important;
+  border-color:#e8f5f4;
+}
+.distributor-acquisition-section .distributor-acquisition-action a.primary-button:focus-visible{
+  outline:3px solid #a8dddd;
+  outline-offset:3px;
+}
