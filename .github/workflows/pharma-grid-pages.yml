@@ -1,5 +1,5 @@
 name: Build and deploy Pharma Grid
-# Publish the root search homepage, network page and public detail-route fallback.
+# Serve the real search homepage at / and retain /app/ as a compatibility entry.
 on:
   push:
     branches: [main]
@@ -44,10 +44,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y imagemagick
-      - name: Assemble website and React preview
+      - name: Assemble root homepage and compatibility routes
         run: |
-          mkdir -p _site/app
-          cp index.html _site/index.html
+          mkdir -p _site _site/app
           if [ -f CNAME ]; then cp CNAME _site/CNAME; fi
           cp 404.html _site/404.html
           mkdir -p _site/network
@@ -56,16 +55,22 @@ jobs:
           cp *.png _site/
           cp favicon.svg _site/favicon.svg
           cp manifest.webmanifest _site/manifest.webmanifest
+          # The primary site is now served directly from the domain root.
+          cp -R frontend/dist/. _site/
+          # Keep /app/ available temporarily for old bookmarks and inbound links.
           cp -R frontend/dist/. _site/app/
-          cp _site/app/sw.js _site/sw.js
+          cp _site/sw.js _site/app/sw.js
           mkdir -p _site/admin _site/distributor
           cp frontend/dist/index.html _site/admin/index.html
           cp frontend/dist/index.html _site/distributor/index.html
-          sed -i 's|="./assets/|="/app/assets/|g; s|href="./icons/|href="/app/icons/|g' _site/admin/index.html _site/distributor/index.html
           mkdir -p _site/app/icons
           convert "Pharma Grid.png" -resize 192x192 -gravity center -background white -extent 192x192 _site/app/icons/icon-192.png
           convert "Pharma Grid.png" -resize 512x512 -gravity center -background white -extent 512x512 _site/app/icons/icon-512.png
           convert "Pharma Grid.png" -resize 180x180 -gravity center -background white -extent 180x180 _site/app/icons/apple-touch-icon.png
+          mkdir -p _site/icons
+          cp _site/app/icons/icon-192.png _site/icons/icon-192.png
+          cp _site/app/icons/icon-512.png _site/icons/icon-512.png
+          cp _site/app/icons/apple-touch-icon.png _site/icons/apple-touch-icon.png
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
