@@ -1822,14 +1822,15 @@ body{overflow-x:hidden}
   outline-offset:3px;
 }
 
-/* Mobile-first public search readability */
-@media(max-width:600px){
- .public-content{padding:34px 15px 48px}
- .public-search{padding:12px;border-radius:14px}
- .search-entry{display:grid;grid-template-columns:24px minmax(0,1fr);gap:9px}
- .search-entry>svg{width:21px;height:21px;margin-left:2px}
- .search-entry input.product-search-input{grid-column:2;box-sizing:border-box;width:100%;min-height:58px;padding:15px 14px;font-size:17px;line-height:1.4;border-radius:11px}
- .search-entry button{grid-column:1/-1;width:100%;min-height:48px;font-size:15px;border-radius:10px}
+/* Large, full-width mobile search field */
+@media(max-width:760px){
+ .public-content{padding:30px 14px 46px}
+ .public-search{padding:14px;border-radius:14px}
+ .search-entry{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:11px!important;width:100%}
+ .search-entry>svg{display:none!important}
+ .search-entry input.product-search-input{display:block!important;box-sizing:border-box!important;flex:0 0 auto!important;width:100%!important;max-width:none!important;min-width:0!important;height:68px!important;min-height:68px!important;padding:17px 16px!important;font-size:19px!important;line-height:1.35!important;border:1px solid #b9cbd6!important;border-radius:12px!important;background:#fff!important;color:#173b55!important}
+ .search-entry input.product-search-input::placeholder{font-size:15px!important;color:#738796!important;opacity:1}
+ .search-entry button{display:block!important;flex:0 0 auto!important;width:100%!important;min-height:52px!important;font-size:15px!important;border-radius:11px!important}
  .primary-search-modes button{min-height:58px}
  .primary-search-modes button span{font-size:13px}
  .primary-search-modes button small{font-size:10px}
