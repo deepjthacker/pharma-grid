@@ -1117,7 +1117,7 @@ export async function fetchPublicDirectoryStats():Promise<Record<string,number>>
 }
 
 
-export type PublicDirectoryStats={companies:number;verifiedCompanies:number;products:number;verifiedProducts:number;distributors:number;cities:{name:string;district:string;distributors:number}[];companyNetworks:{name:string;relationships:number}[]};
+export type PublicDirectoryStats={companies:number;verifiedCompanies:number;products:number;verifiedProducts:number;distributors:number;relationships:number;cities:{name:string;district:string;distributors:number}[];companyNetworks:{name:string;relationships:number}[]};
 async function fetchPublicCount(path:string){
  const response=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{method:"HEAD",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${publicReadSession.access_token}`,Prefer:"count=exact",Range:"0-0"}});
  if(!response.ok)throw new Error("Public directory counts are temporarily unavailable.");
@@ -1135,14 +1135,14 @@ export async function fetchPublicNetworkStats():Promise<PublicDirectoryStats>{
   apiRequest("distributorship_directory?select=distributor_name,company_name,location_city,location_district&status=eq.active&verification_status=eq.verified&limit=1000&offset=1000",publicReadSession)
  ]);
  const rows=[...(Array.isArray(firstRelationships)?firstRelationships:[]),...(Array.isArray(secondRelationships)?secondRelationships:[])];
- const distributorNames=new Set<string>(),cityGroups=new Map<string,{name:string;district:string;distributors:Set<string>}>(),companyGroups=new Map<string,{name:string;relationships:number}>();
+ const distributorNames=new Set<string>(),companyPairs=new Set<string>(),cityGroups=new Map<string,{name:string;district:string;distributors:Set<string>}>(),companyGroups=new Map<string,{name:string;relationships:number}>();
  for(const row of rows){
   const distributor=String(row.distributor_name||"").trim(),distributorKey=distributor.toLocaleLowerCase();if(distributorKey)distributorNames.add(distributorKey);
   const city=String(row.location_city||"").trim(),district=String(row.location_district||"").trim();
   if(city){const key=city.toLocaleLowerCase(),group=cityGroups.get(key)||{name:city,district,distributors:new Set<string>()};if(distributorKey)group.distributors.add(distributorKey);cityGroups.set(key,group);}
-  const company=String(row.company_name||"").trim();if(company){const key=company.toLocaleLowerCase(),group=companyGroups.get(key)||{name:company,relationships:0};group.relationships+=1;companyGroups.set(key,group);}
+  const company=String(row.company_name||"").trim();if(company){companyPairs.add(distributorKey+"|"+company.toLocaleLowerCase());const key=company.toLocaleLowerCase(),group=companyGroups.get(key)||{name:company,relationships:0};group.relationships+=1;companyGroups.set(key,group);} 
  }
- return {companies,verifiedCompanies,products,verifiedProducts,distributors:distributorNames.size,cities:[...cityGroups.values()].map(x=>({name:x.name,district:x.district,distributors:x.distributors.size})).sort((a,b)=>b.distributors-a.distributors),companyNetworks:[...companyGroups.values()].sort((a,b)=>b.relationships-a.relationships)};
+ return {companies,verifiedCompanies,products,verifiedProducts,distributors:distributorNames.size,relationships:companyPairs.size,cities:[...cityGroups.values()].map(x=>({name:x.name,district:x.district,distributors:x.distributors.size})).sort((a,b)=>b.distributors-a.distributors),companyNetworks:[...companyGroups.values()].sort((a,b)=>b.relationships-a.relationships)};
 }
 export async function fetchPublicCityDistributors(cityName:string){
  const term=encodeURIComponent(cityName.trim());
