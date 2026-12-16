@@ -1447,3 +1447,20 @@ body{zoom:1.08}
 .footer-brand img{width:44px;height:44px;padding:4px;border-radius:50%;background:linear-gradient(145deg,#ffffff 0%,#dcefed 100%);border-color:rgba(255,255,255,.5);box-shadow:0 3px 12px rgba(0,0,0,.2)}
 .brand,.public-brand,.footer-brand{min-width:0}
 @media(max-width:760px){.public-brand img{width:42px;height:42px}.brand img{width:44px;height:44px}}
+
+
+/* Readability pass: consistent professional typography and minimum legible sizing */
+.app-shell,.public-shell,.portal-shell{font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif!important;font-size:14px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.app-shell button,.app-shell input,.app-shell select,.app-shell textarea,.public-shell button,.public-shell input,.public-shell select,.public-shell textarea,.portal-shell button,.portal-shell input,.portal-shell select,.portal-shell textarea{font-family:inherit}
+.app-shell :where(small,.side-caption,.side-caption *,label,.form-help,.helper-text,.field-hint,.status-label,.eyebrow){font-size:12px!important;line-height:1.45}
+.app-shell :where(button,input,select,textarea){font-size:13px}
+.app-shell :where(th,td){font-size:12px;line-height:1.45}
+.app-shell :where(p,li){line-height:1.55}
+.public-shell :where(small,.eyebrow,.public-meta,.public-caption,.public-footer a,.public-footer p){font-size:13px;line-height:1.5}
+.public-shell :where(button,input,select,textarea){font-size:14px}
+.portal-shell :where(small,.eyebrow,.public-meta,.public-caption){font-size:13px;line-height:1.5}
+.portal-shell :where(button,input,select,textarea){font-size:14px}
+.brand img,.public-brand img,.footer-brand img{width:52px!important;height:52px!important;min-width:52px;min-height:52px;aspect-ratio:1/1;object-fit:contain!important;object-position:center;border-radius:50%!important;padding:3px!important;background:linear-gradient(145deg,#f9fdfd 0%,#e2f1ef 100%)!important;border:1px solid rgba(37,150,158,.28)!important;box-shadow:0 3px 12px rgba(15,41,74,.14)!important;display:block;overflow:hidden}
+.brand img{width:50px!important;height:50px!important;min-width:50px;min-height:50px;background:linear-gradient(145deg,#ffffff 0%,#e7f2f1 100%)!important}
+.footer-brand img{width:50px!important;height:50px!important;min-width:50px;min-height:50px}
+@media(max-width:760px){.brand img,.public-brand img,.footer-brand img{width:46px!important;height:46px!important;min-width:46px;min-height:46px}}
