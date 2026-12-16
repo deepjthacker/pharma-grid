@@ -1,5 +1,5 @@
-const CACHE_NAME = "pharma-grid-app-v4";
-const APP_SHELL = "/app/";
+const CACHE_NAME = "pharma-grid-root-v5";
+const APP_SHELL = "/";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -14,7 +14,7 @@ self.addEventListener("activate", (event) => {
     caches.keys()
       .then((keys) => Promise.all(
         keys
-          .filter((key) => key.startsWith("pharma-grid-app-") && key !== CACHE_NAME)
+          .filter((key) => key.startsWith("pharma-grid-") && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -34,10 +34,7 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, copy);
-              if (url.pathname === "/app/") cache.put(APP_SHELL, response.clone());
-            });
+            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
         })
@@ -50,7 +47,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/app/assets/")) {
+  if (url.pathname.startsWith("/assets/")) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
