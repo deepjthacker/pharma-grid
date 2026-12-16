@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Search, Phone, MapPin, MessageCircle, Mail, Globe, Share2, Copy, Download } from "lucide-react";
-import { fetchPublicDirectoryRecord, fetchPublicProductSubstitutes, fetchPublicProductDistributors, fetchPublicLocationOptions, searchPublicDirectory, fetchPublicCompanyDistributors, fetchPublicEntityProducts, fetchPublicDirectoryStats, fetchPublicCityDistributors } from "./supabase";
+import { fetchPublicDirectoryRecord, fetchPublicProductSubstitutes, fetchPublicProductDistributors, fetchPublicLocationOptions, searchPublicDirectory, fetchPublicCompanyDistributors, fetchPublicEntityProducts, fetchPublicNetworkStats, fetchPublicCityDistributors } from "./supabase";
 
 type Workspace = "retailer" | "distributor" | "admin";
 type PublicRoute={kind:"product"|"company"|"division"|"brand"|"distributor"|"composition"|"city";slug:string};
@@ -257,7 +257,7 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
     if(selectedState)return normalizeLocation(distributor.business_state_name)===normalizeLocation(selectedState.name);
     return true;
   };
-  useEffect(()=>{let active=true;fetchPublicDirectoryStats().then(value=>{if(active)setNetworkStats(value);}).catch((error:any)=>{if(active)setNetworkStatsError(error instanceof Error?error.message:"Network statistics are unavailable.");});return()=>{active=false;};},[]);
+  useEffect(()=>{let active=true;fetchPublicNetworkStats().then(value=>{if(active)setNetworkStats(value);}).catch((error:any)=>{if(active)setNetworkStatsError(error instanceof Error?error.message:"Network statistics are unavailable.");});return()=>{active=false;};},[]);
   const runSearch=async()=>{
     if(!search.trim()){setSearchError(searchType==="Product"?"Enter a product, brand or composition.":"Enter a distributor, company or territory.");setResults([]);return;}
     setLoading(true);setSearchError("");setSubmitted(true);setDistributorRows([]);setSubstituteCounts({});
