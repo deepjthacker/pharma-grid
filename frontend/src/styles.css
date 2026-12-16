@@ -1839,3 +1839,58 @@ body{overflow-x:hidden}
 .public-company-accordion-meta> b{display:grid;place-items:center;width:30px;height:30px;border:1px solid #cfe2e2;border-radius:50%;font-size:20px;color:#167f83;background:#f2f9f8}
 .public-company-accordion-body .directory-search-bar input{min-height:46px;font-size:15px}
 .public-company-accordion-body .directory-search-bar button{min-height:46px;font-size:13px}
+
+
+/* Final homepage mobile search layout override.
+   Keep the input and action in separate full-width grid rows; this intentionally
+   overrides earlier desktop grid columns with higher selector specificity. */
+@media (max-width: 760px) {
+  .public-shell .public-search .search-entry {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
+    align-items: stretch !important;
+    justify-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .public-shell .public-search .search-entry > svg {
+    display: none !important;
+  }
+  .public-shell .public-search .search-entry input.product-search-input {
+    display: block !important;
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 64px !important;
+    min-height: 64px !important;
+    box-sizing: border-box !important;
+    padding: 16px !important;
+    font-size: 18px !important;
+    line-height: 1.35 !important;
+    border: 1px solid #b9cbd6 !important;
+    border-radius: 12px !important;
+    background: #fff !important;
+    color: #173b55 !important;
+  }
+  .public-shell .public-search .search-entry input.product-search-input::placeholder {
+    font-size: 14px !important;
+    color: #738796 !important;
+    opacity: 1 !important;
+  }
+  .public-shell .public-search .search-entry button {
+    display: flex !important;
+    grid-column: 1 / -1 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 56px !important;
+    box-sizing: border-box !important;
+    padding: 14px 18px !important;
+    font-size: 16px !important;
+    border-radius: 12px !important;
+  }
+}
