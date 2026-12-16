@@ -1779,3 +1779,9 @@ body{overflow-x:hidden}
 @media(max-width:390px){.homepage-guides-grid{grid-template-columns:1fr}}
 
 @media(min-width:761px){.public-shell .primary-search-modes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+
+/* Prominent, accessible primary search */
+.public-shell .search-entry input.product-search-input{min-height:58px;padding:15px 17px;font-size:16px;line-height:1.35;border-radius:12px}
+.public-shell .search-entry button{min-height:58px;padding:0 24px;font-size:14px;border-radius:12px}
+@media(max-width:760px){.public-shell .search-entry input.product-search-input{min-height:56px;font-size:15px}.public-shell .search-entry button{min-height:54px;font-size:13px}}
