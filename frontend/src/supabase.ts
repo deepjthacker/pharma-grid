@@ -983,8 +983,19 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     const label=kind==="company"?"Company":kind==="division"?"Division":"Brand";
     rows=await searchPublicDirectory(label,query).catch(()=>[]);
   }
-  const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-  const matched=(Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===slug)
+  const norm=(v:string)=>String(v||"").toLowerCase().replace(/\\b(limited|ltd\\.?)\\b/g,"ltd").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  // Legal suffixes are frequently abbreviated in imported company masters
+  // (e.g. "Industries Ltd" vs "Industries Limited"). Retry company lookup
+  // using the distinctive name tokens before declaring the profile missing.
+  if(kind==="company"&&(!Array.isArray(rows)||!rows.some((row:any)=>norm(row.name)===norm(query)))){
+    const tokens=query.split(/\\s+/).filter((word:string)=>word.length>2&&!/^(limited|ltd|private|pvt|company|co|inc)$/i.test(word));
+    if(tokens.length>=2){
+      const broadPattern="*"+tokens.map((word:string)=>encodeURIComponent(word)).join("*")+"*";
+      const broader=await apiRequest("companies?select=*&name=ilike."+broadPattern+"&limit=100",publicReadSession).catch(()=>[]);
+      if(Array.isArray(broader)&&broader.length)rows=[...broader,...(Array.isArray(rows)?rows:[])];
+    }
+  }
+  const matched=(Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===norm(slug))
     ||(Array.isArray(rows)?rows[0]:null)||null;
   if(matched&&(kind==="division"||kind==="brand")&&matched.company_id&&!matched.company_name){
     const parent=await apiRequest("companies?select=name&id=eq."+encodeURIComponent(String(matched.company_id))+"&limit=1",publicReadSession).catch(()=>[]);
