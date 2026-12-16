@@ -1131,9 +1131,10 @@ export async function fetchPublicDirectoryStats():Promise<PublicDirectoryStats>{
   fetchPublicCount("companies?select=id&is_published=eq.true&verification_status=eq.verified"),
   fetchPublicCount("products?select=id&is_published=eq.true&verification_status=neq.rejected"),
   fetchPublicCount("products?select=id&is_published=eq.true&verification_status=eq.verified"),
-  apiRequest("distributorship_directory?select=distributor_name,company_name,location_city,location_district&status=eq.active&verification_status=eq.verified&limit=5000",publicReadSession)
+  apiRequest("distributorship_directory?select=distributor_name,company_name,location_city,location_district&status=eq.active&verification_status=eq.verified&limit=1000&offset=0",publicReadSession),
+  apiRequest("distributorship_directory?select=distributor_name,company_name,location_city,location_district&status=eq.active&verification_status=eq.verified&limit=1000&offset=1000",publicReadSession)
  ]);
- const rows=Array.isArray(relationships)?relationships:[];
+ const rows=Array.isArray(relationships[0])?[...relationships[0],...(Array.isArray(relationships[1])?relationships[1]:[])]:[];
  const distributorNames=new Set<string>(),cityGroups=new Map<string,{name:string;district:string;distributors:Set<string>}>(),companyGroups=new Map<string,{name:string;relationships:number}>();
  for(const row of rows){
   const distributor=String(row.distributor_name||"").trim(),distributorKey=distributor.toLocaleLowerCase();if(distributorKey)distributorNames.add(distributorKey);
@@ -1145,7 +1146,9 @@ export async function fetchPublicDirectoryStats():Promise<PublicDirectoryStats>{
 }
 export async function fetchPublicCityDistributors(cityName:string){
  const term=encodeURIComponent(cityName.trim());
- const rows=await apiRequest("distributorship_directory?select=distributor_name,company_name,division_name,location_city,location_district,territory&status=eq.active&verification_status=eq.verified&location_city=ilike."+term+"&order=distributor_name.asc&limit=2000",publicReadSession);
+ const path="distributorship_directory?select=distributor_name,company_name,division_name,location_city,location_district,territory&status=eq.active&verification_status=eq.verified&location_city=ilike."+term+"&order=distributor_name.asc";
+ const [first,second]=await Promise.all([apiRequest(path+"&limit=1000&offset=0",publicReadSession),apiRequest(path+"&limit=1000&offset=1000",publicReadSession)]);
+ const rows=[...(Array.isArray(first)?first:[]),...(Array.isArray(second)?second:[])];
  const grouped=new Map<string,any>();
  for(const row of Array.isArray(rows)?rows:[]){
   const name=String(row.distributor_name||"").trim(),key=name.toLocaleLowerCase();if(!key)continue;
