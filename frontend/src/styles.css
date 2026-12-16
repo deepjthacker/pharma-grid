@@ -1651,3 +1651,63 @@ body{overflow-x:hidden}
 .public-shell .public-lead{color:#526779}
 .public-shell .primary-search-modes button small{color:#526779}
 .public-shell .search-entry button{background:#126f72;color:#fff}
+
+
+/* Focused distributor acquisition + portal usability improvements */
+.portal-shell .portal-content{max-width:940px;padding:52px 28px}
+.portal-shell .portal-content h1{font-size:clamp(34px,4.6vw,48px);line-height:1.12;letter-spacing:-1.25px}
+.portal-shell .public-lead{font-size:15px;line-height:1.7;color:#526779;max-width:760px}
+.portal-shell .portal-card{padding:28px;border-radius:18px;box-shadow:0 10px 30px #0f294a0b}
+.portal-shell .portal-card h2{font-size:22px;letter-spacing:-.35px}
+.portal-shell .portal-card>p{font-size:14px;line-height:1.65;color:#607789}
+.portal-shell .form-grid{gap:17px 18px}
+.portal-shell .form-grid label,.portal-shell .auth-card>label{font-size:13px;line-height:1.45;color:#294b60;font-weight:700}
+.portal-shell .form-grid input,.portal-shell .form-grid select,.portal-shell .auth-card input,.portal-shell .form-grid textarea{min-height:48px;padding:12px 13px;border:1px solid #d5e1e8;border-radius:10px;font-size:15px;color:#18394f;background:#fff}
+.portal-shell :where(input,select,textarea):focus-visible{outline:3px solid #25969e35;outline-offset:1px;border-color:#168b8d}
+.portal-shell .form-help,.portal-shell .claim-hint,.portal-shell .login-footnote{font-size:13px;line-height:1.65;color:#607789}
+.portal-shell .primary-button,.portal-shell .outline-button,.portal-shell .portal-mode-switch button,.portal-shell .auth-signed-in button,.portal-shell .text-button{min-height:44px;font-size:13px}
+.portal-shell .primary-button{padding:12px 18px}
+.portal-shell .registration-stepper{margin:0 0 26px;padding:17px 18px;border:1px solid #e0e9ee;border-radius:13px;background:#f8fbfc}
+.registration-stepper-label{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#24485e;font-size:13px}
+.registration-stepper-label span{color:#168486;font-weight:800;font-size:12px}
+.registration-stepper-track{height:7px;margin:12px 0 15px;overflow:hidden;border-radius:10px;background:#e4edf1}
+.registration-stepper-track i{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#0f294a,#25969e);transition:width .2s ease}
+.registration-stepper-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.registration-stepper-items span{display:flex;align-items:center;gap:7px;color:#8293a0;font-size:12px;font-weight:700}
+.registration-stepper-items span b{display:grid;place-items:center;width:25px;height:25px;border:1px solid #d6e1e7;border-radius:50%;background:#fff;color:#718696;font-size:12px}
+.registration-stepper-items span.is-current{color:#176f72}
+.registration-stepper-items span.is-current b{border-color:#168b8d;background:#e7f4f2;color:#126f72}
+.distributor-onboarding-intro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0 4px}
+.distributor-onboarding-intro>div{display:grid;align-content:start;gap:7px;padding:16px;border:1px solid #dfe9ee;border-radius:12px;background:#fff}
+.distributor-onboarding-intro b{font-size:14px;color:#173d55}
+.distributor-onboarding-intro span{font-size:13px;line-height:1.55;color:#61798a}
+.portal-shell .portal-progress{margin-bottom:22px}
+.portal-shell .claim-card{padding:17px;border-radius:12px}
+.portal-shell .claim-inline-row{gap:14px}
+.portal-shell .manual-match-list button{min-height:48px;padding:11px 13px}
+.portal-shell .portal-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.portal-shell .portal-actions button{min-width:120px}
+.portal-shell .pin-lookup-label .outline-button{min-height:48px}
+.portal-shell .form-grid label.form-check-label{font-size:13px;min-height:44px}
+.portal-shell .form-grid label.form-check-label input{width:19px;height:19px;min-height:19px}
+@media(max-width:760px){
+ .portal-shell .portal-content{padding:30px 16px}
+ .portal-shell .portal-card{padding:20px}
+ .portal-shell .portal-content h1{font-size:clamp(30px,7.5vw,40px)}
+ .distributor-onboarding-intro{grid-template-columns:1fr;gap:9px;margin-top:17px}
+ .distributor-onboarding-intro>div{padding:13px 14px;gap:4px}
+ .registration-stepper{padding:14px}
+ .registration-stepper-items{gap:5px}
+ .registration-stepper-items span{font-size:10px;gap:5px}
+ .registration-stepper-items span b{width:23px;height:23px;flex:0 0 23px}
+ .portal-shell .form-grid{grid-template-columns:1fr;gap:13px}
+ .portal-shell .portal-actions{display:grid;grid-template-columns:1fr 1fr}
+ .portal-shell .portal-actions button{width:100%;min-width:0}
+}
+@media(max-width:420px){
+ .portal-shell .portal-content{padding:24px 12px}
+ .portal-shell .portal-card{padding:15px}
+ .registration-stepper-items span{flex-direction:column;align-items:flex-start;line-height:1.3}
+ .portal-shell .portal-actions{grid-template-columns:1fr}
+ .portal-shell .auth-card .login-submit{width:100%}
+}
