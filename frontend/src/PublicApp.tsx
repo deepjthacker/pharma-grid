@@ -225,21 +225,23 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
   const [locationStates,setLocationStates]=useState<any[]>([]);
   const [locationDistricts,setLocationDistricts]=useState<any[]>([]);
   const [locationCities,setLocationCities]=useState<any[]>([]);
-  const [locationLoading,setLocationLoading]=useState(true);
+  const [locationLoading,setLocationLoading]=useState(false);
+  const [locationLoaded,setLocationLoaded]=useState(false);
   const [locationLoadError,setLocationLoadError]=useState("");
   const [selectedStateId,setSelectedStateId]=useState("");
   const [selectedDistrictId,setSelectedDistrictId]=useState("");
   const [selectedCityId,setSelectedCityId]=useState("");
-  useEffect(()=>{
-    let active=true;
-    fetchPublicLocationOptions().then((options)=>{
-      if(!active)return;
+  const loadLocationOptions=async()=>{
+    if(locationLoaded||locationLoading)return;
+    setLocationLoading(true);setLocationLoadError("");
+    try{
+      const options=await fetchPublicLocationOptions();
       setLocationStates(options.states);setLocationDistricts(options.districts);setLocationCities(options.cities);
-    }).catch((error:any)=>{
-      if(active)setLocationLoadError(error instanceof Error?error.message:"Location options could not be loaded.");
-    }).finally(()=>{if(active)setLocationLoading(false);});
-    return ()=>{active=false;};
-  },[]);
+      setLocationLoaded(true);
+    }catch(error:any){
+      setLocationLoadError(error instanceof Error?error.message:"Location options could not be loaded.");
+    }finally{setLocationLoading(false);}
+  };
   const selectedState=locationStates.find((item:any)=>item.id===selectedStateId);
   const selectedDistrict=locationDistricts.find((item:any)=>item.id===selectedDistrictId);
   const selectedCity=locationCities.find((item:any)=>item.id===selectedCityId);
@@ -271,8 +273,8 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
   };
   useEffect(()=>{if(search.trim())void runSearch();},[]);
   return <div className="public-shell"><header className="public-header"><a className="public-brand" href="../"><img src="/favicon.png" alt="" aria-hidden="true"/><b>Pharma Grid</b></a><div className="public-links">{DIRECTORY_ITEMS.map(item=><a className={window.location.pathname===item[2]?"is-current":""} key={item[0]} href={item[2]}>{item[1]}</a>)}<button className={window.location.pathname.startsWith("/distributor")?"is-current":""} onClick={()=>onSwitch("distributor")}>Distributor portal</button><button className={"nav-admin-link "+(window.location.pathname.startsWith("/admin")?"is-current":"")} onClick={()=>onSwitch("admin")}>Admin</button></div></header><main className="public-content"><p className="eyebrow">PHARMACEUTICAL DISTRIBUTION DIRECTORY</p><h1>Find products and distributors.<br/><em>Make better sourcing connections.</em></h1><p className="public-lead">Search pharmaceutical products by name, brand, company or composition. Discover distributors handling those companies, explore product catalogues and contact listed businesses directly.</p><div className="public-search"><div className="primary-search-modes" role="group" aria-label="Choose directory search"><button type="button" className={searchType==="Product"?"active":""} onClick={()=>{setSearchType("Product");setSearch("");}}> <span>Find Products</span><small>Medicines, brands and compositions</small></button><button type="button" className={searchType==="Distributor"?"active":""} onClick={()=>{setSearchType("Distributor");setSearch("");}}> <span>Find Distributors</span><small>Suppliers, companies and locations</small></button></div><div className="search-entry"><Search/><input className="product-search-input" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")runSearch();}} placeholder={searchType==="Product"?"Search product, brand, composition or company":"Search distributor, company or territory"}/><button onClick={runSearch} disabled={loading}>{loading?"Searching…":"Search"}</button></div><div className="location-select-group" aria-label="Filter distributors by business location">
-  <select className="location-search-input" aria-label="Select state" value={selectedStateId} disabled={locationLoading} onChange={e=>{setSelectedStateId(e.target.value);setSelectedDistrictId("");setSelectedCityId("");}}>
-    <option value="">{locationLoading?"Loading states…":"All states"}</option>
+  <select className="location-search-input" aria-label="Select state" value={selectedStateId} onFocus={()=>void loadLocationOptions()} disabled={locationLoading} onChange={e=>{setSelectedStateId(e.target.value);setSelectedDistrictId("");setSelectedCityId("");}}>
+    <option value="">{locationLoading?"Loading states…":locationLoaded?"All states":"Choose state (load locations)"}</option>
     {locationStates.map((item:any)=><option key={item.id} value={item.id}>{item.name}</option>)}
   </select>
   <select className="location-search-input" aria-label="Select district" value={selectedDistrictId} disabled={!selectedStateId||locationLoading} onChange={e=>{setSelectedDistrictId(e.target.value);setSelectedCityId("");}}>
