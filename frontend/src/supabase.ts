@@ -852,7 +852,7 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
     districtId=Array.isArray(created)?created[0]?.id:created?.id;
   }
   if(!districtId)throw new Error("Could not create or find the district record.");
-  const normalizedCity=cityName.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+  const normalizedCity=cityName.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   if(!normalizedCity)throw new Error("Enter a city or town name.");
   const cityRows=await apiRequest("location_cities?select=id&district_id=eq."+encodeURIComponent(districtId)+"&normalized_name=eq."+encodeURIComponent(normalizedCity),session);
   let cityId=cityRows?.[0]?.id;
@@ -983,7 +983,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     const label=kind==="company"?"Company":kind==="division"?"Division":"Brand";
     rows=await searchPublicDirectory(label,query).catch(()=>[]);
   }
-  const norm=(v:string)=>String(v||"").toLowerCase().replace(/\\b(limited|ltd\\.?)\\b/g,"ltd").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const norm=(v:string)=>String(v||"").toLowerCase().replace(/\b(limited|ltd\.?)\b/g,"ltd").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
   // Legal suffixes are frequently abbreviated in imported company masters
   // (e.g. "Industries Ltd" vs "Industries Limited"). Retry company lookup
   // using the distinctive name tokens before declaring the profile missing.
