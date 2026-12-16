@@ -1542,3 +1542,106 @@ h1,h2,h3,h4,h5,h6,.brand,.public-brand,.portfolio-hero-copy h2,.portfolio-sectio
  .portal-shell .portal-card{padding:19px}
  .admin-theme .sidebar{width:248px}
 }
+
+/* Mobile usability refinement — public directory, retailer search and portals */
+html{overflow-x:hidden}
+body{overflow-x:hidden}
+.public-shell,.portal-shell,.admin-theme{width:100%;min-width:0;overflow-x:clip}
+.public-shell :where(img,svg,video,canvas){max-width:100%}
+.public-shell :where(h1,h2,h3,p,a,b,small,span){overflow-wrap:anywhere}
+.public-shell :where(button,a,input,select,textarea){-webkit-tap-highlight-color:transparent}
+.public-shell :where(button,a),.portal-shell :where(button,a){touch-action:manipulation}
+.public-shell :where(button,a):focus-visible,.portal-shell :where(button,a):focus-visible{outline:3px solid rgba(37,150,158,.38);outline-offset:2px}
+
+@media(max-width:760px){
+  .public-shell .public-header,.portal-shell .public-header{
+    display:flex;flex-direction:column;align-items:stretch;gap:8px;
+    min-height:0;padding:10px 14px;background:#fff
+  }
+  .public-shell .public-brand,.portal-shell .public-brand{
+    min-height:48px;align-self:flex-start;gap:9px;font-size:18px
+  }
+  .public-shell .public-brand img,.portal-shell .public-brand img{width:42px!important;height:42px!important;min-width:42px;min-height:42px}
+  .public-shell .public-links,.portal-shell .public-links{
+    display:flex;align-items:center;gap:6px;width:calc(100% + 28px);margin:0 -14px;
+    padding:2px 14px 7px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;
+    overscroll-behavior-x:contain;scrollbar-width:thin;-webkit-overflow-scrolling:touch
+  }
+  .public-shell .public-links a,.public-shell .public-links button,.portal-shell .public-links a,.portal-shell .public-links button{
+    display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+    min-height:42px;padding:0 12px;border:1px solid #e3ebf0;border-radius:9px;
+    background:#fff;color:#38566b;font-size:12px;font-weight:700;white-space:nowrap
+  }
+  .public-shell .public-links a.is-current,.public-shell .public-links button.is-current,
+  .portal-shell .public-links a.is-current,.portal-shell .public-links button.is-current{
+    border-color:#b9d9d9;background:#edf7f6;color:#126f72
+  }
+  .public-shell .public-content{width:100%;max-width:100%;padding:34px 16px 38px}
+  .public-shell .public-content h1{font-size:clamp(29px,7.6vw,39px);line-height:1.13;letter-spacing:-.9px}
+  .public-shell .public-lead{font-size:14px;line-height:1.65}
+  .public-shell .public-search{width:100%;margin-top:22px;padding:12px!important;border-radius:15px}
+  .public-shell .primary-search-modes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .public-shell .primary-search-modes button{min-width:0;min-height:76px;padding:12px 10px}
+  .public-shell .primary-search-modes button span{font-size:13px;line-height:1.3}
+  .public-shell .primary-search-modes button small{font-size:11px;line-height:1.35}
+  .public-shell .search-entry{display:grid!important;grid-template-columns:minmax(0,1fr);gap:9px}
+  .public-shell .search-entry input,.public-shell .search-entry .product-search-input{
+    width:100%!important;min-width:0;min-height:48px!important;padding:12px 13px;
+    border-radius:10px;font-size:16px!important
+  }
+  .public-shell .search-entry button{width:100%;min-height:48px!important;border-radius:10px;font-size:14px}
+  .public-shell .location-select-group{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+  .public-shell .location-select-group select{width:100%;min-width:0;min-height:46px;padding:10px 12px;font-size:14px}
+  .public-shell .public-product-results{margin-top:18px;min-width:0}
+  .public-shell .public-product-card{min-width:0;gap:10px;padding:13px}
+  .public-shell .public-product-card-compact{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  .public-shell .compact-product-main,.public-shell .compact-product-status{min-width:0;width:100%}
+  .public-shell .compact-product-heading{align-items:flex-start}
+  .public-shell .compact-product-availability{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .public-shell .public-detail-wrap{width:100%;max-width:100%;padding:18px 14px 36px}
+  .public-shell .public-breadcrumb{display:flex;flex-wrap:wrap;gap:6px;font-size:11px;line-height:1.5}
+  .public-shell .public-detail-hero,.public-shell .public-detail-card{min-width:0;margin:12px 0;padding:17px;border-radius:14px}
+  .public-shell .public-detail-hero h1{font-size:clamp(27px,7vw,36px);line-height:1.15;overflow-wrap:anywhere}
+  .public-shell .public-detail-grid{grid-template-columns:minmax(0,1fr);gap:0}
+  .public-shell .public-detail-field{min-width:0;padding:12px 0}
+  .public-shell .public-directory-row{min-width:0;padding:14px}
+  .public-shell .directory-search-bar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .public-shell .directory-search-bar input,.public-shell .directory-search-bar button{width:100%;min-width:0;min-height:46px;font-size:14px}
+  .public-shell .public-section-heading{align-items:flex-start;flex-wrap:wrap}
+  .public-shell .marketing-share-tools{padding:15px!important}
+  .public-shell .marketing-share-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+  .public-shell .marketing-share-actions button{width:100%;min-width:0;min-height:44px;padding:8px}
+  .public-shell .marketing-share-actions .share-primary{grid-column:1/-1}
+  .portal-shell .portal-content{width:100%;max-width:100%;padding:30px 15px}
+  .portal-shell .portal-card{min-width:0;padding:17px;border-radius:14px}
+  .portal-shell :where(input,select,textarea){width:100%;max-width:100%;min-width:0;min-height:46px;font-size:16px}
+  .portal-shell :where(button,.primary-button,.outline-button){min-height:44px}
+  .admin-theme .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-theme .content{min-width:0;width:100%;padding:16px 12px 32px}
+  .admin-theme .topbar{min-width:0}
+}
+
+@media(max-width:480px){
+  .public-shell .public-content{padding:28px 13px 32px}
+  .public-shell .public-content h1{font-size:30px}
+  .public-shell .public-search{padding:10px!important}
+  .public-shell .primary-search-modes{grid-template-columns:1fr}
+  .public-shell .primary-search-modes button{min-height:64px}
+  .public-shell .compact-product-availability{grid-template-columns:1fr 1fr}
+  .public-shell .public-detail-wrap{padding-inline:11px}
+  .public-shell .public-detail-hero,.public-shell .public-detail-card{padding:14px}
+  .public-shell .marketing-share-actions{grid-template-columns:1fr}
+  .public-shell .marketing-share-actions .share-primary{grid-column:auto}
+  .portal-shell .portal-content{padding:24px 12px}
+  .portal-shell .portal-card{padding:14px}
+  .admin-theme .metric-grid{gap:7px}
+  .admin-theme .metric-card{min-width:0;padding:10px}
+  .admin-theme .metric-card>strong{font-size:21px}
+  .admin-theme .task-grid{grid-template-columns:1fr}
+}
+
+@media(max-width:360px){
+  .public-shell .public-brand{font-size:16px}
+  .public-shell .public-content h1{font-size:27px}
+  .public-shell .compact-product-availability{grid-template-columns:1fr}
+}
