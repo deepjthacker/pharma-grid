@@ -1464,3 +1464,81 @@ body{zoom:1.08}
 .brand img{width:50px!important;height:50px!important;min-width:50px;min-height:50px;background:linear-gradient(145deg,#ffffff 0%,#e7f2f1 100%)!important}
 .footer-brand img{width:50px!important;height:50px!important;min-width:50px;min-height:50px}
 @media(max-width:760px){.brand img,.public-brand img,.footer-brand img{width:46px!important;height:46px!important;min-width:46px;min-height:46px}}
+
+
+/* Typography and visual-quality pass — fonts are bundled into the Vite build */
+:root{font-family:"Inter",Arial,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body,button,input,select,textarea{font-family:"Inter",Arial,sans-serif}
+h1,h2,h3,h4,h5,h6,.brand,.public-brand,.portfolio-hero-copy h2,.portfolio-section-head-v2 h3{font-family:"Manrope","Inter",Arial,sans-serif}
+.public-shell,.portal-shell,.admin-theme{font-family:"Inter",Arial,sans-serif;font-size:15px;line-height:1.55}
+.public-shell p,.portal-shell p,.admin-theme p{line-height:1.6}
+.public-shell .public-header,.portal-shell .public-header{min-height:76px;padding:14px clamp(18px,4vw,40px)}
+.public-shell .public-brand,.portal-shell .public-brand{font-size:20px;gap:12px}
+.public-shell .public-links a,.public-shell .public-links button,.portal-shell .public-links a,.portal-shell .public-links button{font-size:13px;font-weight:650;padding:9px 11px}
+.public-shell .public-content{max-width:1060px;padding:82px 28px 72px}
+.public-shell .public-content h1,.portal-shell .portal-content h1{font-size:clamp(36px,5vw,56px);line-height:1.12;letter-spacing:-1.6px}
+.public-shell .public-lead,.portal-shell .public-lead{font-size:16px;line-height:1.75;max-width:760px}
+.public-shell .public-search{margin-top:34px;padding:18px;border-radius:20px;box-shadow:0 16px 42px rgba(15,41,74,.075)}
+.public-shell .search-tabs button,.public-shell .primary-search-modes button{font-size:13px}
+.public-shell .search-tabs button{padding:10px 13px}
+.public-shell .primary-search-modes button{min-height:68px}
+.public-shell .primary-search-modes button span{font-size:15px}
+.public-shell .primary-search-modes button small{font-size:12px}
+.public-shell .search-entry input,.public-shell .search-entry button,.public-shell .location-select-group select{font-size:14px;min-height:48px}
+.public-shell .search-entry input{padding:13px 15px}
+.public-shell .search-entry button{padding:12px 24px;font-weight:750}
+.public-shell .search-helper,.public-shell .search-helper p,.public-shell .sample-note{font-size:13px;line-height:1.6}
+.public-shell .public-benefits h2,.public-shell .public-detail-card h2{font-size:21px}
+.public-shell .public-detail-card,.public-shell .public-search{border-radius:18px}
+.public-shell .public-detail-wrap{max-width:1080px}
+.public-shell .public-detail-hero h1{font-size:clamp(32px,4.4vw,48px)}
+.public-shell .public-detail-hero>p:not(.eyebrow),.public-shell .public-detail-field p{font-size:15px;line-height:1.65}
+.public-shell .public-detail-field small,.public-shell .public-directory-row small,.public-shell .public-directory-row span{font-size:13px;line-height:1.55}
+.public-shell .public-directory-row{padding:17px 18px}
+.public-shell .public-directory-row>b,.public-shell .public-related-links b{font-size:15px}
+.public-shell .public-directory-row em,.public-shell .eyebrow,.public-shell .public-breadcrumb{font-size:12px}
+.public-shell :where(button,input,select,textarea){font-size:14px}
+.portal-shell .portal-content{max-width:900px;padding:64px 26px}
+.portal-shell .portal-card{border-radius:18px;padding:26px}
+.portal-shell .auth-card label,.portal-shell label{font-size:14px;font-weight:650;line-height:1.55}
+.portal-shell input,.portal-shell select,.portal-shell textarea{min-height:46px;font-size:15px;padding:11px 13px}
+.portal-shell button,.portal-shell .primary-button,.portal-shell .outline-button{font-size:14px;min-height:42px}
+.portal-shell .login-footnote,.portal-shell .public-profile-note{font-size:13px;line-height:1.6}
+.admin-theme{font-size:14px}
+.admin-theme .sidebar{width:276px}
+.admin-theme .brand{font-size:20px}
+.admin-theme .brand small{font-size:10px}
+.admin-theme .side-caption,.admin-theme .nav-caption{font-size:11px;letter-spacing:1.2px}
+.admin-theme .workspace-switch button{font-size:12px;min-height:36px}
+.admin-theme .side-nav button{font-size:13px;min-height:44px;padding-inline:12px}
+.admin-theme .side-nav button svg{width:17px;height:17px}
+.admin-theme .admin-page-content,.admin-theme .workspace-main,.admin-theme .workspace-side{font-size:14px}
+.admin-theme :where(label,.form-label,.field-label){font-size:13px;line-height:1.5;font-weight:650}
+.admin-theme :where(input,select,textarea){font-size:14px;min-height:42px}
+.admin-theme :where(button){font-size:13px}
+.admin-theme :where(p,.muted,.helper-text,.form-help,.field-hint){font-size:13px;line-height:1.6}
+.admin-theme :where(small){font-size:12px;line-height:1.5}
+.admin-theme :where(th){font-size:12px;line-height:1.45}
+.admin-theme :where(td){font-size:13px;line-height:1.5}
+.admin-theme :where(.section-heading h2,.page-heading h1,.admin-page-title){font-family:"Manrope","Inter",Arial,sans-serif}
+.admin-theme :where(.section-heading h2){font-size:22px}
+.admin-theme :where(.section-heading p){font-size:13px}
+.admin-theme .portfolio-hero-copy .eyebrow,.admin-theme .portfolio-section-head-v2 .eyebrow{font-size:11px}
+.admin-theme .portfolio-hero-copy>p:not(.eyebrow),.admin-theme .portfolio-section-head-v2 p:not(.eyebrow){font-size:13px}
+.admin-theme .portfolio-add-cta{font-size:13px;min-height:44px}
+.admin-theme .portfolio-kpi-grid-v2 article small{font-size:12px}
+.admin-theme .portfolio-kpi-grid-v2 article em{font-size:11px}
+.admin-theme .portfolio-section-head-v2 h3{font-size:20px}
+.admin-theme .portfolio-active-card-v2 h4{font-size:16px}
+.admin-theme .portfolio-active-card-v2>p{font-size:13px}
+.admin-theme .portfolio-scope-v2,.admin-theme .portfolio-active-card-bottom>span,.admin-theme .portfolio-active-card-bottom details>summary{font-size:11px}
+@media(max-width:760px){
+ .public-shell .public-content{padding:48px 18px 44px}
+ .public-shell .public-content h1,.portal-shell .portal-content h1{font-size:clamp(32px,8vw,42px);letter-spacing:-1px}
+ .public-shell .public-lead,.portal-shell .public-lead{font-size:15px}
+ .public-shell .public-header,.portal-shell .public-header{min-height:66px;padding:10px 15px}
+ .public-shell .public-links a,.public-shell .public-links button,.portal-shell .public-links a,.portal-shell .public-links button{font-size:12px;padding:8px}
+ .portal-shell .portal-content{padding:40px 17px}
+ .portal-shell .portal-card{padding:19px}
+ .admin-theme .sidebar{width:248px}
+}
