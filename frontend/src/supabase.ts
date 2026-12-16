@@ -988,7 +988,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   // (e.g. "Industries Ltd" vs "Industries Limited"). Retry company lookup
   // using the distinctive name tokens before declaring the profile missing.
   if(kind==="company"&&(!Array.isArray(rows)||!rows.some((row:any)=>norm(row.name)===norm(query)))){
-    const tokens=query.split(/\\s+/).filter((word:string)=>word.length>2&&!/^(limited|ltd|private|pvt|company|co|inc)$/i.test(word));
+    const tokens=query.split(/\s+/).filter((word:string)=>word.length>2&&!/^(limited|ltd|private|pvt|company|co|inc)$/i.test(word));
     if(tokens.length>=2){
       const broadPattern="*"+tokens.map((word:string)=>encodeURIComponent(word)).join("*")+"*";
       const broader=await apiRequest("companies?select=*&name=ilike."+broadPattern+"&limit=100",publicReadSession).catch(()=>[]);
