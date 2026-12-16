@@ -54,6 +54,8 @@ jobs:
           cp .nojekyll _site/.nojekyll
           cp *.png _site/
           cp favicon.svg _site/favicon.svg
+          # Keep the visual mark but serve a tiny raster favicon instead of the 174 KiB embedded SVG.
+          convert favicon.svg -background none -resize 48x48 -strip PNG32:_site/favicon.png
           cp manifest.webmanifest _site/manifest.webmanifest
           # The primary site is now served directly from the domain root.
           cp -R frontend/dist/. _site/
