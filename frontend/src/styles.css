@@ -1711,3 +1711,54 @@ body{overflow-x:hidden}
  .portal-shell .portal-actions{grid-template-columns:1fr}
  .portal-shell .auth-card .login-submit{width:100%}
 }
+
+
+/* Homepage acquisition, live network metrics and SEO discovery */
+.network-stats-section,.distributor-acquisition-section,.homepage-company-links{margin-top:26px;padding:24px;border:1px solid #e0e9ef;border-radius:16px;background:#fff}
+.network-stats-heading h2,.homepage-company-links h2{margin:0 0 7px;color:#0f294a;font:800 21px Manrope,sans-serif;letter-spacing:-.45px}
+.network-stats-heading p:not(.eyebrow),.homepage-company-links>div:first-child>p:not(.eyebrow){max-width:700px;margin:0;color:#6c8090;font-size:12px;line-height:1.65}
+.network-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-top:20px}
+.network-stats-grid article{min-width:0;padding:15px;border:1px solid #e7eef2;border-radius:12px;background:#f9fbfc}
+.network-stats-grid article>b,.network-stats-grid article>span,.network-stats-grid article>small{display:block}
+.network-stats-grid article>b{color:#0f294a;font:800 25px Manrope,sans-serif;letter-spacing:-.5px}
+.network-stats-grid article>span{margin-top:4px;color:#36566c;font-size:11px;font-weight:800}
+.network-stats-grid article>small{margin-top:6px;color:#8293a1;font-size:9px;line-height:1.5}
+.network-discovery-links{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:17px;padding-top:16px;border-top:1px solid #edf1f4}
+.network-discovery-links>div{min-width:0}
+.network-discovery-links>div>b{display:block;margin-bottom:9px;color:#294b60;font-size:11px}
+.network-discovery-links>div>div{display:flex;flex-wrap:wrap;gap:7px}
+.network-discovery-links a{padding:7px 10px;border:1px solid #dce8ed;border-radius:20px;color:#187f83;text-decoration:none;font-size:10px;font-weight:700}
+.network-discovery-links a:hover{background:#edf8f6}
+.network-stats-status{margin:16px 0 0;color:#8093a1;font-size:11px}
+.distributor-acquisition-section{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,.8fr);align-items:center;gap:25px;background:linear-gradient(115deg,#0f294a 0%,#15576a 65%,#168b89 100%);border:0;color:#fff}
+.distributor-acquisition-copy .eyebrow{color:#a8dddd}
+.distributor-acquisition-copy h2{margin:0 0 9px;color:#fff;font:800 24px/1.2 Manrope,sans-serif;letter-spacing:-.6px}
+.distributor-acquisition-copy>p:not(.eyebrow){max-width:680px;margin:0;color:#d8e9ed;font-size:13px;line-height:1.7}
+.distributor-acquisition-copy ul{display:grid;gap:7px;margin:15px 0;padding-left:19px;color:#e3f0f1;font-size:11px;line-height:1.55}
+.distributor-acquisition-copy>small{display:block;max-width:700px;color:#b6d3d9;font-size:9px;line-height:1.6}
+.distributor-acquisition-action{display:grid;justify-items:start;gap:11px;padding:19px;border:1px solid #ffffff2b;border-radius:13px;background:#ffffff12}
+.distributor-acquisition-action>span{color:#c7e6e6;font-size:10px;font-weight:800;letter-spacing:.5px}
+.distributor-acquisition-action .primary-button{min-height:46px;padding:12px 17px;background:#fff;color:#0f5260;text-decoration:none;font-size:12px}
+.distributor-acquisition-action>small{color:#c1dce0;font-size:9px;line-height:1.5}
+.homepage-company-links{display:grid;grid-template-columns:.8fr 1.2fr;gap:20px;align-items:start}
+.homepage-company-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.homepage-company-grid a{display:grid;gap:8px;min-width:0;padding:13px;border:1px solid #e4edf1;border-radius:11px;text-decoration:none;background:#fbfcfd}
+.homepage-company-grid b{color:#294b60;font-size:11px;line-height:1.45}
+.homepage-company-grid span{color:#168b8d;font-size:9px;font-weight:800}
+.city-seo-panel>p:not(.eyebrow){color:#647b8b;font-size:12px;line-height:1.7}
+.city-seo-summary{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:14px 0;color:#668091;font-size:10px}
+.city-seo-summary b{color:#187e82;font-size:12px}
+.city-seo-links .public-related-links{margin-top:14px}
+@media(max-width:760px){
+ .network-stats-section,.distributor-acquisition-section,.homepage-company-links{padding:17px;margin-top:18px}
+ .network-stats-grid{grid-template-columns:1fr 1fr;gap:8px}
+ .network-stats-grid article{padding:12px}
+ .network-stats-grid article>b{font-size:22px}
+ .network-discovery-links{grid-template-columns:1fr;gap:14px}
+ .distributor-acquisition-section{grid-template-columns:1fr;gap:18px}
+ .distributor-acquisition-copy h2{font-size:21px}
+ .distributor-acquisition-action{padding:15px}
+ .homepage-company-links{grid-template-columns:1fr;gap:15px}
+ .homepage-company-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:390px){.homepage-company-grid{grid-template-columns:1fr}.network-stats-grid article>span{font-size:10px}}
