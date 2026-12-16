@@ -4,18 +4,48 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f294a" />
-    <meta name="description" content="Pharma Grid — India's pharmaceutical distribution discovery network." />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
-    <link rel="apple-touch-icon" href="../Pharma%20Grid.png" />
-    <link rel="manifest" href="../manifest.webmanifest" />
+    <meta name="description" content="Find pharmaceutical products, brands, compositions and distributors across India. Explore company profiles and connect with listed suppliers on Pharma Grid." />
+    <link rel="canonical" href="https://pharmagrid.online/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Pharma Grid" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>Pharma Grid</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Pharma Grid | Find Pharmaceutical Products &amp; Distributors" />
+    <meta property="og:description" content="Search pharmaceutical products, compositions, companies and distributors across India." />
+    <meta property="og:url" content="https://pharmagrid.online/" />
+    <title>Pharma Grid | Find Pharmaceutical Products &amp; Distributors</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="initial-homepage" style="max-width:1120px;margin:0 auto;padding:56px 24px;font-family:Inter,Arial,sans-serif;color:#17324d">
+        <header style="display:flex;align-items:center;gap:14px;margin-bottom:48px">
+          <img src="/favicon.svg" alt="Pharma Grid logo" width="52" height="52" />
+          <strong style="font-size:24px">Pharma Grid</strong>
+        </header>
+        <section aria-labelledby="homepage-title">
+          <p style="font-size:13px;font-weight:700;letter-spacing:.12em;color:#168b91">PHARMACEUTICAL DIRECTORY &amp; DISTRIBUTION NETWORK</p>
+          <h1 id="homepage-title" style="font-size:clamp(32px,5vw,54px);line-height:1.12;margin:12px 0">Find pharmaceutical products and distributors.</h1>
+          <p style="max-width:760px;font-size:18px;line-height:1.65;color:#526779">Search medicines by product name, brand, company or composition. Discover pharmaceutical distributors, explore company catalogues and contact listed businesses directly. Stock and pricing must be confirmed with the distributor.</p>
+          <form role="search" action="/" method="get" style="display:flex;gap:10px;max-width:760px;margin:28px 0">
+            <label for="initial-search" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">Search products, brands, compositions or distributors</label>
+            <input id="initial-search" name="q" type="search" placeholder="Search product, brand, composition or company" style="flex:1;min-width:0;padding:16px;border:1px solid #cbd8e2;border-radius:12px;font:inherit" />
+            <button type="submit" style="padding:0 24px;border:0;border-radius:12px;background:#0f294a;color:white;font:600 16px Inter,Arial,sans-serif">Search</button>
+          </form>
+        </section>
+        <nav aria-label="Explore Pharma Grid" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:36px">
+          <a href="/products/" style="padding:13px 18px;border:1px solid #d7e2e9;border-radius:12px;color:#0f294a;text-decoration:none;font-weight:600">Products</a>
+          <a href="/distributors/" style="padding:13px 18px;border:1px solid #d7e2e9;border-radius:12px;color:#0f294a;text-decoration:none;font-weight:600">Distributors</a>
+          <a href="/companies/" style="padding:13px 18px;border:1px solid #d7e2e9;border-radius:12px;color:#0f294a;text-decoration:none;font-weight:600">Companies</a>
+          <a href="/brands/" style="padding:13px 18px;border:1px solid #d7e2e9;border-radius:12px;color:#0f294a;text-decoration:none;font-weight:600">Brands</a>
+          <a href="/divisions/" style="padding:13px 18px;border:1px solid #d7e2e9;border-radius:12px;color:#0f294a;text-decoration:none;font-weight:600">Divisions</a>
+        </nav>
+        <noscript><p style="margin-top:32px;color:#526779">JavaScript is required for interactive directory searches. You can still browse the directory categories above.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
