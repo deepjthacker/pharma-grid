@@ -929,18 +929,18 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   const pattern="*"+encodeURIComponent(query)+"*";
   let rows:any[]=[];
   if(kind==="product"){
-    const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+    const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").replace(/^\d+-/,"");
+    const targetSlug=norm(slug);
     const found=await searchPublicProducts(query);
     rows=Array.isArray(found)?found:[];
-    let matched=rows.find((row:any)=>norm(row.name)===slug)||null;
-    // Product slugs replace punctuation such as "/" with "-", while the
-    // search RPC treats those characters literally. Retry by the leading
-    // distinctive token, then require an exact normalized slug match.
+    let matched=rows.find((row:any)=>norm(row.name)===targetSlug)||null;
+    // Product names imported with a leading catalogue number (e.g. "1-Vita
+    // Gold Tablet") must still resolve from the clean public slug.
     if(!matched){
       const firstToken=query.split(/\s+/).filter(Boolean)[0]||"";
       if(firstToken.length>=3){
         const fallback=await searchPublicProducts(firstToken).catch(()=>[]);
-        if(Array.isArray(fallback))matched=fallback.find((row:any)=>norm(row.name)===slug)||null;
+        if(Array.isArray(fallback))matched=fallback.find((row:any)=>norm(row.name)===targetSlug)||null;
       }
     }
     if(matched?.id){const details=await apiRequest("products?select=product_description&id=eq."+encodeURIComponent(String(matched.id))+"&limit=1",publicReadSession).catch(()=>[]);return {...matched,...(details?.[0]||{})};}
@@ -997,9 +997,14 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   }
   const matched=(Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===norm(slug))
     ||(Array.isArray(rows)?rows[0]:null)||null;
-  if(matched&&(kind==="division"||kind==="brand")&&matched.company_id&&!matched.company_name){
-    const parent=await apiRequest("companies?select=name&id=eq."+encodeURIComponent(String(matched.company_id))+"&limit=1",publicReadSession).catch(()=>[]);
-    if(parent?.[0]?.name)matched.company_name=parent[0].name;
+  if(matched&&(kind==="division"||kind==="brand")){
+    const parentIds=[matched.company_id,matched.subsidiary_company_id].filter(Boolean).map(String);
+    if(parentIds.length){
+      const parents=await apiRequest("companies?select=id,name&id=in.("+parentIds.map(encodeURIComponent).join(",")+")",publicReadSession).catch(()=>[]);
+      const names=new Map((Array.isArray(parents)?parents:[]).map((row:any)=>[String(row.id),row.name]));
+      matched.company_name=names.get(String(matched.company_id))||matched.company_name||"";
+      matched.subsidiary_company_name=names.get(String(matched.subsidiary_company_id))||"";
+    }
   }
   return matched;
 }
@@ -1033,7 +1038,12 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
       const table=kind==="Company"?"companies":kind==="Division"?"divisions":"brands";
       const filter=term?"&name=ilike."+pattern:"";
       const rows=await apiRequest(table+"?select=*&verification_status=neq.rejected"+filter+"&order=name.asc&limit=100&offset="+Math.max(0,offset),publicReadSession);
-      return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:kind.toLowerCase()}));
+      const items=Array.isArray(rows)?rows:[];
+      if(kind==="Company")return items.map((row:any)=>({...row,record_type:"company"}));
+      const companyIds=[...new Set(items.flatMap((row:any)=>[row.company_id,row.subsidiary_company_id]).filter(Boolean).map(String))];
+      const companyRows=companyIds.length?await apiRequest("companies?select=id,name&id=in.("+companyIds.map(encodeURIComponent).join(",")+")",publicReadSession).catch(()=>[]):[];
+      const companyNames=new Map((Array.isArray(companyRows)?companyRows:[]).map((row:any)=>[String(row.id),row.name]));
+      return items.map((row:any)=>({...row,company_name:companyNames.get(String(row.company_id))||row.company_name||"",subsidiary_company_name:companyNames.get(String(row.subsidiary_company_id))||"",record_type:kind.toLowerCase()}));
     }
     if(kind==="Distributor"){
       const [accountRows,directoryRows]=await Promise.all([
