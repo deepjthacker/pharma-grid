@@ -2290,14 +2290,27 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
         const company=exactDirectoryMatch(companies,companyText);
         const division=exactDirectoryMatch(divisions,row.division);
         const brand=exactDirectoryMatch(brands,row.brand);
-        const exactProducts=products.filter((item:any)=>normaliseDirectoryText(item.name)===normaliseDirectoryText(row.product));
-        const productByCompany=company?exactProducts.find((item:any)=>[item.company_id,item.subsidiary_company_id].filter(Boolean).includes(company.id)):undefined;
-        const product=productByCompany||(!companyText&&exactProducts.length===1?exactProducts[0]:undefined);
+        const productCandidates=products.map((item:any)=>({...item,matchScore:directorySimilarity(row.product,item.name||"")})).filter((item:any)=>item.matchScore>=0.7).sort((a:any,b:any)=>b.matchScore-a.matchScore);
+        const exactProducts=productCandidates.filter((item:any)=>normaliseDirectoryText(item.name)===normaliseDirectoryText(row.product));
+        const candidatePool=exactProducts.length?exactProducts:productCandidates;
+        const identityConflicts=(candidate:any)=>{
+          const submitted=parseProductIdentity(row.product);
+          const existing=parseProductIdentity(candidate.name||"",{dosageForm:candidate.dosage_form||null,releaseType:candidate.release_type||null,composition:candidate.composition||null,productVariant:candidate.product_variant||null});
+          return (submitted.strengths.length&&existing.strengths.length&&submitted.strengths.join("|")!==existing.strengths.join("|"))
+            ||(submitted.dosageForm&&existing.dosageForm&&submitted.dosageForm!==existing.dosageForm)
+            ||(submitted.releaseType!==existing.releaseType&&(submitted.releaseType||existing.releaseType))
+            ||(submitted.composition&&existing.composition&&submitted.composition!==existing.composition)
+            ||(submitted.pack&&existing.pack&&JSON.stringify(submitted.pack)!==JSON.stringify(existing.pack));
+        };
+        const safeCandidates=candidatePool.filter((item:any)=>!identityConflicts(item));
+        const product=safeCandidates.length===1?safeCandidates[0]:undefined;
         const productCompany=product?.companies?.name||"";
-        const hierarchyConflict=exactProducts.length>0&&!product;
+        const companyMismatch=!!(product&&companyText&&productCompany&&normaliseDirectoryText(companyText)!==normaliseDirectoryText(productCompany));
+        const hierarchyConflict=safeCandidates.length>1;
         const matchStatus=product
-          ?"Existing live product · "+product.name+(productCompany?" · "+productCompany:"")
-          :hierarchyConflict?"Multiple exact product records exist or the company context differs — manual review required"
+          ?"Master product matched across companies · "+product.name+(productCompany?" · canonical company: "+productCompany:"")+(companyMismatch?" · CSV company differs; master company retained":"")
+          :hierarchyConflict?"Multiple matching products across companies — select the correct product manually before submission"
+          :row.product?"No suitable master product match"+(company?" · company found: "+company.name:"")+" — new product review required"
           :company?"Existing live company · "+company.name
           :division?"Existing live division · "+division.name
           :brand?"Existing live brand · "+brand.name
@@ -2306,10 +2319,10 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
         return {
           ...row,duplicate,duplicateOf,matchedProduct:canLinkProduct,directoryMatch:product?.name,
           matchedProductId:canLinkProduct?product.id:undefined,
-          matchedCompanyId:company?.id||(canLinkProduct?(product.company_id||product.subsidiary_company_id):undefined),
+          matchedCompanyId:canLinkProduct?(product.company_id||product.subsidiary_company_id):company?.id,
           matchedDivisionId:division?.id||(canLinkProduct?product.division_id:undefined),
           matchedBrandId:brand?.id||(canLinkProduct?product.brand_id:undefined),
-          matchedCompanyName:company?.name||productCompany||row.subsidiaryCompany||row.parentCompany,
+          matchedCompanyName:productCompany||company?.name||row.subsidiaryCompany||row.parentCompany,
           matchedDivisionName:product?.divisions?.name||division?.name||row.division,
           matchedBrandName:product?.brands?.name||brand?.name||row.brand,
           matchStatus:duplicate?"Repeated upload row — same product as row "+duplicateOf:matchStatus
