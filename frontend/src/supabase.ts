@@ -949,7 +949,8 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   const decodedSlug=decodeURIComponent(slug);
   const productIdMatch=kind==="product"?decodedSlug.match(/--([0-9a-f]{8}-[0-9a-f-]{27,})$/i):null;
   const directoryIdMatch=(kind==="company"||kind==="division"||kind==="brand")?decodedSlug.match(/--([0-9a-f]{8}-[0-9a-f-]{27,})$/i):null;
-  const nameSlug=productIdMatch||directoryIdMatch?decodedSlug.slice(0,(productIdMatch||directoryIdMatch)!.index):decodedSlug;
+  const distributorIdMatch=kind==="distributor"?decodedSlug.match(/--([0-9a-f]{8}-[0-9a-f-]{27,})$/i):null;
+  const nameSlug=productIdMatch||directoryIdMatch||distributorIdMatch?decodedSlug.slice(0,(productIdMatch||directoryIdMatch||distributorIdMatch)!.index):decodedSlug;
   const query=nameSlug.replace(/-(\d+)-(\d+)-/g,"-$1.$2-").replace(/-/g," ").trim();
   const pattern="*"+encodeURIComponent(query)+"*";
   let rows:any[]=[];
@@ -988,18 +989,20 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   if(kind==="company"||kind==="division"||kind==="brand"){
     const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
     rows=directoryIdMatch?.[1]
-      ? await apiRequest(table+"?select=*&id=eq."+encodeURIComponent(directoryIdMatch[1])+"&limit=1",publicReadSession).catch(()=>[])
-      : await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
+      ? await apiRequest(table+"?select=*&id=eq."+encodeURIComponent(directoryIdMatch[1])+"&is_published=eq.true&limit=1",publicReadSession).catch(()=>[])
+      : await apiRequest(table+"?select=*&name=ilike."+pattern+"&is_published=eq.true&limit=20",publicReadSession);
   }else if(kind==="distributor"){
-    const [accountRows,directoryRows]=await Promise.all([
-      apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:100}).catch(()=>[]),
-      apiRequest("distributorship_directory?select=id,distributor_name,company_id,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified&distributor_name=ilike."+pattern+"&order=company_name.asc&limit=1000",publicReadSession).catch(()=>[])
-    ]);
+    const accountRows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:distributorIdMatch?.[1]?"":query,p_limit:200}).catch(()=>[]);
+    const matchedAccount=Array.isArray(accountRows)?accountRows.find((row:any)=>distributorIdMatch?.[1]?String(row.account_id)===String(distributorIdMatch[1]):normDistributor(row.display_name||row.legal_business_name)===normDistributor(query)):null;
+    const accountId=distributorIdMatch?.[1]||matchedAccount?.account_id||"";
+    const directoryFilter=accountId?"&distributor_account_id=eq."+encodeURIComponent(accountId):"&distributor_name=ilike."+pattern;
+    const directoryRows=await apiRequest("distributorship_directory?select=id,distributor_name,company_id,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+directoryFilter+"&order=company_name.asc&limit=1000",publicReadSession).catch(()=>[]);
     const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
+    const normDistributor=normName;
     const grouped=new Map<string,any>();
-    (Array.isArray(accountRows)?accountRows:[]).forEach((row:any)=>{const name=row.display_name||row.legal_business_name||"";const key=normName(name);if(key)grouped.set(key,{...row,name,legal_business_name:name,record_type:"distributor",companies:[]});});
+    if(matchedAccount){const name=matchedAccount.display_name||matchedAccount.legal_business_name||"";grouped.set(String(matchedAccount.account_id),{...matchedAccount,name,legal_business_name:name,record_type:"distributor",companies:[]});}
     (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
-      const name=row.distributor_name||"";const key=normName(name);if(!key)return;
+      const name=row.distributor_name||"";const key=String(row.distributor_account_id||normName(name));if(!key)return;
       const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,business_city_name:row.location_city,business_district_name:row.location_district,companies:[]};
       const companyKey=normName(row.company_name);
       let company=entry.companies.find((item:any)=>normName(item.company_name)===companyKey);
