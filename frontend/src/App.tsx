@@ -724,7 +724,7 @@ function ProductMatchingPage({session,onNotice}:{session:AuthSession;onNotice:(s
     return c?"New / no safe match":"Company not in directory · cross-company search";
   };
   return <>
-    <div className="page-intro"><p className="eyebrow">PRODUCT IDENTITY CONTROL</p><h2>Product matching & duplicate prevention</h2><p className="muted">Search product identity across all manufacturers before checking the submitted company. A company mismatch is a review warning, not a search blocker. Linking preserves the canonical company and hierarchy from the master product; it does not approve the distributorship claim itself.</p></div>
+    <div className="page-intro"><p className="eyebrow">PRODUCT IDENTITY CONTROL</p><h2>Product matching & duplicate prevention</h2><p className="muted">Search pending product claims across distributor accounts, including accounts awaiting approval. Match product identity across all manufacturers before checking the submitted company. A company mismatch is a review warning, not a search blocker. Linking preserves the canonical company and hierarchy from the master product; it does not approve the distributor account or the distributorship claim.</p></div>
     <div className="metric-grid match-metric-grid">
       <Metric title="Pending product claims" value={String((data.claims||[]).length)} note="Individual product claims" icon={<ClipboardList/>}/>
       <Metric title="Published candidates" value={String((data.candidates||[]).length)} note="Unverified records remain visibly labelled" icon={<PackageSearch/>}/>
