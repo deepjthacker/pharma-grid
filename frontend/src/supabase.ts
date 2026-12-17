@@ -390,31 +390,12 @@ export type PublicLocationState={id:string;name:string};
 export type PublicLocationDistrict={id:string;name:string;state_id:string};
 export type PublicLocationCity={id:string;name:string;district_id:string};
 export async function fetchPublicLocationOptions():Promise<{states:PublicLocationState[];districts:PublicLocationDistrict[];cities:PublicLocationCity[]}>{
-  const [states,districts,masterCities,directoryPageOne,directoryPageTwo]=await Promise.all([
-    apiRequest("location_states?select=id,name&is_active=eq.true&order=name.asc&limit=100",publicReadSession),
-    apiRequest("location_districts?select=id,name,state_id&order=name.asc&limit=5000",publicReadSession),
-    apiRequest("location_cities?select=id,name,district_id&is_verified=eq.true&order=name.asc&limit=20000",publicReadSession),
-    apiRequest("distributorship_directory?select=location_city,location_district&status=eq.active&verification_status=eq.verified&order=location_city.asc&limit=1000&offset=0",publicReadSession),
-    apiRequest("distributorship_directory?select=location_city,location_district&status=eq.active&verification_status=eq.verified&order=location_city.asc&limit=1000&offset=1000",publicReadSession)
-  ]);
-  const directoryRows=[...(Array.isArray(directoryPageOne)?directoryPageOne:[]),...(Array.isArray(directoryPageTwo)?directoryPageTwo:[])];
-  const stateRows=Array.isArray(states)?states:[];
-  const districtRows=Array.isArray(districts)?districts:[];
-  const cityMap=new Map<string,PublicLocationCity>();
-  for(const city of Array.isArray(masterCities)?masterCities:[]){
-    cityMap.set(String(city.id),{id:String(city.id),name:String(city.name),district_id:String(city.district_id)});
-  }
-  const normalize=(value:unknown)=>{const v=String(value||"").toLocaleLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/district$/,"");if(v==="kutch"||v==="kachchh")return "kachchh";if(v==="ahmadabad"||v==="ahmedabad")return "ahmedabad";return v;};
-  for(const row of Array.isArray(directoryRows)?directoryRows:[]){
-    const cityName=String(row.location_city||"").trim(),districtName=String(row.location_district||"").trim();
-    if(!cityName||!districtName)continue;
-    const district=districtRows.find((item:any)=>normalize(item.name)===normalize(districtName));
-    if(!district)continue;
-    const key=String(district.id)+"|"+normalize(cityName);
-    const alreadyPresent=[...cityMap.values()].some((item:any)=>String(item.district_id)===String(district.id)&&normalize(item.name)===normalize(cityName));
-    if(!alreadyPresent)cityMap.set("directory:"+key,{id:"directory:"+key,name:cityName,district_id:String(district.id)});
-  }
-  return {states:stateRows,districts:districtRows,cities:[...cityMap.values()].sort((a,b)=>a.name.localeCompare(b.name))};
+  const options=await apiRequest("rpc/get_public_location_options",publicReadSession,"POST",{});
+  return {
+    states:Array.isArray(options?.states)?options.states:[],
+    districts:Array.isArray(options?.districts)?options.districts:[],
+    cities:Array.isArray(options?.cities)?options.cities:[]
+  };
 }
 export type AdminDistributorLocation={id:string;name:string;district_id:string;district_name:string;state_id:string;state_name:string};
 export async function fetchAdminDistributorLocations(session:AuthSession):Promise<AdminDistributorLocation[]>{
