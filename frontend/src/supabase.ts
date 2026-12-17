@@ -1209,8 +1209,13 @@ export async function fetchAdminDistributorCatalogue(session:AuthSession,account
   const rows=await apiRequest("rpc/admin_list_distributor_catalogue",session,"POST",{p_account_id:accountId});
   return Array.isArray(rows)?rows:[];
 }
+export async function matchAdminDistributorCatalogueRows(session:AuthSession,rows:Array<Record<string,unknown>>){
+  if(!rows.length)throw new Error("Select a CSV containing product rows.");
+  const result=await apiRequest("rpc/admin_match_distributor_catalogue_rows",session,"POST",{p_rows:rows,p_limit_per_row:15});
+  return Array.isArray(result)?result:[];
+}
 export async function importAdminDistributorCatalogue(session:AuthSession,accountId:string,rows:Array<Record<string,unknown>>){
   if(!accountId)throw new Error("Select a distributor first.");
-  if(!rows.length)throw new Error("Select a CSV containing product rows.");
-  return apiRequest("rpc/admin_import_distributor_catalogue",session,"POST",{p_account_id:accountId,p_rows:rows});
+  if(!rows.length)throw new Error("Select confirmed product matches before importing.");
+  return apiRequest("rpc/admin_import_distributor_catalogue_selected",session,"POST",{p_account_id:accountId,p_rows:rows});
 }
