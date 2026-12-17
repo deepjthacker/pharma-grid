@@ -1109,13 +1109,13 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   let rows:any[]=[];
   if(companyId){
     rows=await apiRequest("distributorship_directory?"+select+"&company_id=eq."+encodeURIComponent(companyId),publicReadSession).catch(()=>[]);
-    if(!Array.isArray(rows)||rows.length===0){
-      // Legacy verified relationships may not yet have a canonical company_id.
-      // Include only exact-name legacy rows with a NULL company_id; never rows
-      // already assigned to a different company.
-      const legacy=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);
-      rows=(Array.isArray(legacy)?legacy:[]).filter((row:any)=>!row.company_id&&norm(row.company_name)===norm(companyName));
-    }
+    // Include exact-name legacy rows with a NULL company_id even when this
+    // company already has canonical links. Never borrow rows assigned to
+    // another company.
+    const legacy=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);
+    const unlinked=(Array.isArray(legacy)?legacy:[]).filter((row:any)=>!row.company_id&&norm(row.company_name)===norm(companyName));
+    const existingIds=new Set((Array.isArray(rows)?rows:[]).map((row:any)=>String(row.id)));
+    rows=[...(Array.isArray(rows)?rows:[]),...unlinked.filter((row:any)=>!existingIds.has(String(row.id)))];
   }else{
     rows=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);
   }
@@ -1164,16 +1164,17 @@ export async function fetchPublicEntityProducts(kind:"company"|"division"|"brand
       all.push(...page);offset+=page.length;
       if(page.length<1000)break;
     }
-    // Keep canonical-ID matches authoritative. If no linked rows exist,
-    // permit only legacy products with a NULL foreign key and an exact
-    // normalized entity-name match; never pull records linked elsewhere.
-    if(all.length)return all.map((row:any)=>({...row,record_type:"product"}));
+    // Canonical-ID matches are authoritative. Also include legacy rows with
+    // a NULL foreign key only when their corresponding entity name matches
+    // exactly after normalization; never pull records linked elsewhere.
     const term=query.trim()||String(entity?.name||"");
     const found=await searchPublicDirectory("Product",term);
     const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g," ").trim();
-    return (Array.isArray(found)?found:[])
-      .filter((row:any)=>!row[field]&&norm(row[field.replace("_id","_name")]||"")===norm(entity?.name))
-      .map((row:any)=>({...row,record_type:"product"}));
+    const legacy=(Array.isArray(found)?found:[])
+      .filter((row:any)=>!row[field]&&norm(row[field.replace("_id","_name")]||"")===norm(entity?.name));
+    const byId=new Map<string,any>();
+    [...all,...legacy].forEach((row:any)=>{if(row?.id)byId.set(String(row.id),row);});
+    return [...byId.values()].map((row:any)=>({...row,record_type:"product"}));
   }
   const term=query.trim()||String(entity?.name||"");
   const found=await searchPublicDirectory("Product",term);
