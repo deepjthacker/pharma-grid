@@ -1,5 +1,6 @@
 name: Build and deploy Pharma Grid
 # Serve the real search homepage at / and retain /app/ as a compatibility entry.
+# Retailer directory relationship and public-data changes are validated by this build.
 on:
   push:
     branches: [main]
