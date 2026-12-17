@@ -873,7 +873,7 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
   if(!districtId)throw new Error("Could not create or find the district record.");
   const normalizedCity=cityName.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   if(!normalizedCity)throw new Error("Enter a city or town name.");
-  const cityRows=await apiRequest("location_cities?select=id&district_id=eq."+encodeURIComponent(districtId)+"&normalized_name=eq."+encodeURIComponent(normalizedCity),session);
+  const cityRows=await apiRequest("location_cities?select=id&district_id=eq."+encodeURIComponent(String(districtId))+"&normalized_name=eq."+encodeURIComponent(normalizedCity),session);
   let cityId=cityRows?.[0]?.id;
   if(cityId){
     await apiRequest("location_cities?id=eq."+encodeURIComponent(cityId),session,"PATCH",{name:cityName.trim(),is_verified:true});
@@ -896,7 +896,7 @@ export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:stri
     stateId=Array.isArray(created)?created[0]?.id:created?.id;
   }
   if(!stateId)throw new Error("Could not save the verified state.");
-  const districtRows=await apiRequest("location_districts?select=id&state_id=eq."+encodeURIComponent(stateId)+"&name=eq."+encodeURIComponent(districtName),session);
+  const districtRows=await apiRequest("location_districts?select=id&state_id=eq."+encodeURIComponent(String(stateId))+"&name=eq."+encodeURIComponent(districtName),session);
   let districtId=districtRows?.[0]?.id;
   if(!districtId){
     const created=await apiRequest("location_districts",session,"POST",{state_id:stateId,name:districtName},"return=representation");
