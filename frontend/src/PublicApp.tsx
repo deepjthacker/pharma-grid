@@ -108,8 +108,8 @@ function PublicRecordPage({route}:{route:PublicRoute}){
       setRelatedDistributorsLoading(true);
       fetchPublicProductDistributors([String(record.id)]).then(async rows=>{
         if(!active)return;
-        if(Array.isArray(rows)&&rows.length){setRelatedDistributors(rows);setRelatedDistributorSource("product_listing");}
-        else if(record.company_name){const companyRows=await fetchPublicCompanyDistributors(String(record.company_name),String(record.company_id||""));if(active){setRelatedDistributors(companyRows);if(companyRows.length)}}
+        if(Array.isArray(rows)&&rows.length){setRelatedDistributors(rows);}
+        else if(record.company_name){const companyRows=await fetchPublicCompanyDistributors(String(record.company_name),String(record.company_id||""));if(active){setRelatedDistributors(companyRows);}}
         else setRelatedDistributors([]);
       }).catch(()=>{}).finally(()=>{if(active)setRelatedDistributorsLoading(false);});
     }
