@@ -134,7 +134,8 @@ export async function removeAdminRole(session:AuthSession,userId:string){
   return apiRequest("rpc/admin_remove_user_role",session,"POST",{p_user_id:userId});
 }
 export async function submitDirectoryDispute(session:AuthSession|null,payload:{entity_type:string;reason:string;explanation?:string;product_id?:string;account_id?:string;company_id?:string;brand_id?:string}){
-  return apiRequest("rpc/submit_directory_dispute",session||publicReadSession,"POST",{p_entity_type:payload.entity_type,p_reason:payload.reason,p_explanation:payload.explanation||null,p_product_id:payload.product_id||null,p_account_id:payload.account_id||null,p_company_id:payload.company_id||null,p_brand_id:payload.brand_id||null});
+  if(!session)throw new Error("Sign in to submit a directory report.");
+  return apiRequest("rpc/submit_directory_dispute",session,"POST",{p_entity_type:payload.entity_type,p_reason:payload.reason,p_explanation:payload.explanation||null,p_product_id:payload.product_id||null,p_account_id:payload.account_id||null,p_company_id:payload.company_id||null,p_brand_id:payload.brand_id||null});
 }
 export async function fetchDirectoryDisputes(session:AuthSession,status:string|null="pending"){
   return apiRequest("rpc/admin_list_directory_disputes",session,"POST",{p_status:status});
