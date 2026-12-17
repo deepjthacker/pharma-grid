@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, Phone, MapPin, MessageCircle, Mail, Globe, Share2, Copy, Download } from "lucide-react";
+import { Phone, MapPin, MessageCircle, Mail, Globe, Share2, Copy, Download } from "lucide-react";
 import { fetchPublicDirectoryRecord, fetchPublicProductSubstitutes, fetchPublicProductDistributors, fetchPublicLocationOptions, searchPublicDirectory, fetchPublicCompanyDistributors, fetchPublicEntityProducts, fetchPublicNetworkStats, fetchPublicCityDistributors } from "./supabase";
 
 type Workspace = "retailer" | "distributor" | "admin";
