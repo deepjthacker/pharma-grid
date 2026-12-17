@@ -472,18 +472,8 @@ export async function fetchAdminDistributor360(session:AuthSession,accountId:str
     apiRequest("rpc/admin_list_distributor_communications",session,"POST",{p_account_id:accountId})
   ]);
   const claimRows=Array.isArray(claims)?claims:[];
-  const ids=(key:string)=>Array.from(new Set(claimRows.map((row:any)=>row[key]).filter((value:any)=>typeof value==="string"&&value.length>0)));
-  const filter=(values:string[])=>values.length?"("+values.map(value=>encodeURIComponent(value)).join(",")+")":"";
-  const [companies,divisions,brands,products]=await Promise.all([
-    ids("company_id").length?apiRequest("companies?select=id,name&id=in."+filter(ids("company_id")),session):Promise.resolve([]),
-    ids("division_id").length?apiRequest("divisions?select=id,name&id=in."+filter(ids("division_id")),session):Promise.resolve([]),
-    ids("brand_id").length?apiRequest("brands?select=id,name&id=in."+filter(ids("brand_id")),session):Promise.resolve([]),
-    ids("product_id").length?apiRequest("products?select=id,name&id=in."+filter(ids("product_id")),session):Promise.resolve([])
-  ]);
+  const enrichedClaims=await enrichAdminClaimRows(session,claimRows);
   const activeSponsorships=(Array.isArray(sponsorships)?sponsorships:[]).filter((row:any)=>row.account_id===accountId);
-  const byId=(rows:any[])=>new Map((Array.isArray(rows)?rows:[]).map((row:any)=>[row.id,row.name]));
-  const companyNames=byId(companies),divisionNames=byId(divisions),brandNames=byId(brands),productNames=byId(products);
-  const enrichedClaims=claimRows.map((row:any)=>({...row,company_name:companyNames.get(row.company_id)||"",division_name:divisionNames.get(row.division_id)||"",brand_name:brandNames.get(row.brand_id)||"",product_name:productNames.get(row.product_id)||""}));
   return {
     account:Array.isArray(accounts)?accounts[0]||null:null,
     profile:Array.isArray(profiles)?profiles[0]||null:null,
@@ -577,11 +567,54 @@ export async function deleteAdminDistributor(session:AuthSession,id:string){
   return deleted[0];
 }
 
+async function enrichAdminClaimRows(session:AuthSession,claimRows:any[]){
+  if(!claimRows.length)return claimRows;
+  const ids=(key:string,rows:any[]=claimRows)=>Array.from(new Set(rows.map((row:any)=>row[key]).filter((value:any)=>typeof value==="string"&&value.length>0)));
+  const filter=(values:string[])=>values.length?"("+values.map(value=>encodeURIComponent(value)).join(",")+")":"";
+  const productIds=ids("product_id");
+  const products=productIds.length?await apiRequest("products?select=id,name,company_id,subsidiary_company_id,division_id,brand_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,verification_status,is_published&id=in."+filter(productIds),session):[];
+  const divisionIds=Array.from(new Set([...ids("division_id"),...ids("division_id",products||[])]));
+  const brandIds=Array.from(new Set([...ids("brand_id"),...ids("brand_id",products||[])]));
+  const divisions=divisionIds.length?await apiRequest("divisions?select=id,name,company_id,subsidiary_company_id&id=in."+filter(divisionIds),session):[];
+  const brands=brandIds.length?await apiRequest("brands?select=id,name,company_id,division_id&id=in."+filter(brandIds),session):[];
+  const subsidiaryIds=Array.from(new Set([...ids("subsidiary_company_id",products||[]),...ids("subsidiary_company_id",divisions||[])]));
+  const companyIds=Array.from(new Set([...ids("company_id"),...ids("company_id",products||[]),...ids("company_id",divisions||[]),...ids("company_id",brands||[])]));
+  const [companies,subsidiaries]=await Promise.all([
+    companyIds.length?apiRequest("companies?select=id,name&id=in."+filter(companyIds),session):Promise.resolve([]),
+    subsidiaryIds.length?apiRequest("subsidiary_companies?select=id,name,parent_company_id&id=in."+filter(subsidiaryIds),session):Promise.resolve([])
+  ]);
+  const byId=(rows:any[])=>new Map((Array.isArray(rows)?rows:[]).map((row:any)=>[row.id,row]));
+  const productMap=byId(products||[]),divisionMap=byId(divisions||[]),brandMap=byId(brands||[]),companyMap=byId(companies||[]),subsidiaryMap=byId(subsidiaries||[]);
+  return claimRows.map((row:any)=>{
+    const product=productMap.get(row.product_id);
+    const division=divisionMap.get(row.division_id||product?.division_id);
+    const brand=brandMap.get(row.brand_id||product?.brand_id);
+    const subsidiaryId=product?.subsidiary_company_id||division?.subsidiary_company_id||null;
+    const subsidiary=subsidiaryMap.get(subsidiaryId);
+    const companyId=row.scope==="product"?(product?.company_id||subsidiary?.parent_company_id||null):
+      row.scope==="division"?(division?.company_id||subsidiary?.parent_company_id||row.company_id||null):
+      row.scope==="brand"?(brand?.company_id||division?.company_id||row.company_id||null):row.company_id;
+    const company=companyMap.get(companyId);
+    const canonicalName=row.scope==="product"?product?.name:row.scope==="division"?division?.name:row.scope==="brand"?brand?.name:company?.name;
+    return {
+      ...row,canonical_name:canonicalName||"",canonical_company_id:companyId||null,
+      canonical_company_name:company?.name||"",canonical_subsidiary_company_name:subsidiary?.name||"",
+      canonical_division_name:division?.name||"",canonical_brand_name:brand?.name||"",
+      canonical_strength_text:product?.strength_text||((product?.strength_value!==null&&product?.strength_value!==undefined)?String(product.strength_value)+" "+(product.strength_unit||""):""),
+      canonical_dosage_form:product?.dosage_form||"",canonical_release_type:product?.release_type||"",
+      canonical_composition:product?.composition||"",canonical_product_variant:product?.product_variant||"",
+      canonical_verification_status:(row.scope==="product"?product?.verification_status:row.scope==="division"?division?.verification_status:row.scope==="brand"?brand?.verification_status:company?.verification_status)||"",
+      company_name:company?.name||"",division_name:division?.name||"",brand_name:brand?.name||"",product_name:product?.name||""
+    };
+  });
+}
+
 export async function fetchAdminQueue(session:AuthSession,kind:"applications"|"claims"){
   const path=kind==="applications"
     ?"distributor_applications?select=id,account_id,status,submitted_at,distributor_accounts(legal_business_name,gstin,drug_license_number,contact_person,contact_mobile,login_email,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status)&status=in.(pending,correction_requested)&order=submitted_at.desc"
     :"distributorship_claims?select=id,account_id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status),location_cities(name)&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.desc";
-  return apiRequest(path,session);
+  const rows=await apiRequest(path,session);
+  return kind==="claims"?enrichAdminClaimRows(session,Array.isArray(rows)?rows:[]):rows;
 }
 
 export async function fetchProductMatchingData(session:AuthSession){
