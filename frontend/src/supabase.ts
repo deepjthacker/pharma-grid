@@ -365,7 +365,7 @@ export async function addMyDistributorServiceArea(session:AuthSession,accountId:
   const location=Array.isArray(known)?known[0]||{}:{};
   return apiRequest("distributor_service_areas",session,"POST",{
     account_id:accountId,pincode:resolved.pincode,district_id:location.district_id||null,state_id:location.state_id||null,
-    district_name:resolved.districtName,state_name:resolved.stateName,verification_status:"self_declared"
+    district_name:resolved.districtName,state_name:resolved.stateName,coverage_scope:"pincode",verification_status:"self_declared"
   });
 }
 export async function removeMyDistributorServiceArea(session:AuthSession,id:string){
