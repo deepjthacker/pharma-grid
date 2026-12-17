@@ -208,9 +208,8 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
   const [loading,setLoading]=useState(false);
   const [searchError,setSearchError]=useState("");
   const [searchWarning,setSearchWarning]=useState("");
-  const [searchWarning,setSearchWarning]=useState("");
   const [distributorRows,setDistributorRows]=useState<any[]>([]);
-  const [substituteCounts,setSubstituteCounts]=useState<Record<string,number>>({});
+  const [substituteCounts,setSubstituteCounts]=useState<Record<string,number|null>>({});
   const [substituteCountsLoading,setSubstituteCountsLoading]=useState(false);
   const [locationStates,setLocationStates]=useState<any[]>([]);
   const [locationDistricts,setLocationDistricts]=useState<any[]>([]);
