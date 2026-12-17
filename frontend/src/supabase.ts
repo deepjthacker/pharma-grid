@@ -409,7 +409,8 @@ export async function fetchPublicLocationOptions():Promise<{states:PublicLocatio
     const district=districtRows.find((item:any)=>normalize(item.name)===normalize(districtName));
     if(!district)continue;
     const key=String(district.id)+"|"+normalize(cityName);
-    if(!cityMap.has(key))cityMap.set(key,{id:"directory:"+key,name:cityName,district_id:String(district.id)});
+    const alreadyPresent=[...cityMap.values()].some((item:any)=>String(item.district_id)===String(district.id)&&normalize(item.name)===normalize(cityName));
+    if(!alreadyPresent)cityMap.set("directory:"+key,{id:"directory:"+key,name:cityName,district_id:String(district.id)});
   }
   return {states:stateRows,districts:districtRows,cities:[...cityMap.values()].sort((a,b)=>a.name.localeCompare(b.name))};
 }
