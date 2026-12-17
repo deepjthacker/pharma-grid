@@ -573,10 +573,10 @@ async function enrichAdminClaimRows(session:AuthSession,claimRows:any[]){
   const filter=(values:string[])=>values.length?"("+values.map(value=>encodeURIComponent(value)).join(",")+")":"";
   const productIds=ids("product_id");
   const products=productIds.length?await apiRequest("products?select=id,name,company_id,subsidiary_company_id,division_id,brand_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,verification_status,is_published&id=in."+filter(productIds),session):[];
-  const divisionIds=Array.from(new Set([...ids("division_id"),...ids("division_id",products||[])]));
   const brandIds=Array.from(new Set([...ids("brand_id"),...ids("brand_id",products||[])]));
-  const divisions=divisionIds.length?await apiRequest("divisions?select=id,name,company_id,subsidiary_company_id,verification_status,is_published&id=in."+filter(divisionIds),session):[];
   const brands=brandIds.length?await apiRequest("brands?select=id,name,company_id,division_id,verification_status,is_published&id=in."+filter(brandIds),session):[];
+  const divisionIds=Array.from(new Set([...ids("division_id"),...ids("division_id",products||[]),...ids("division_id",brands||[])]));
+  const divisions=divisionIds.length?await apiRequest("divisions?select=id,name,company_id,subsidiary_company_id,verification_status,is_published&id=in."+filter(divisionIds),session):[];
   const subsidiaryIds=Array.from(new Set([...ids("subsidiary_company_id",products||[]),...ids("subsidiary_company_id",divisions||[])]));
   const companyIds=Array.from(new Set([...ids("company_id"),...ids("company_id",products||[]),...ids("company_id",divisions||[]),...ids("company_id",brands||[])]));
   const [companies,subsidiaries]=await Promise.all([
@@ -587,23 +587,24 @@ async function enrichAdminClaimRows(session:AuthSession,claimRows:any[]){
   const productMap=byId(products||[]),divisionMap=byId(divisions||[]),brandMap=byId(brands||[]),companyMap=byId(companies||[]),subsidiaryMap=byId(subsidiaries||[]);
   return claimRows.map((row:any)=>{
     const product=productMap.get(row.product_id);
-    const division=divisionMap.get(row.division_id||product?.division_id);
     const brand=brandMap.get(row.brand_id||product?.brand_id);
+    const division=divisionMap.get(row.division_id||product?.division_id||brand?.division_id);
     const subsidiaryId=product?.subsidiary_company_id||division?.subsidiary_company_id||null;
     const subsidiary=subsidiaryMap.get(subsidiaryId);
     const companyId=row.scope==="product"?(product?.company_id||subsidiary?.parent_company_id||null):
-      row.scope==="division"?(division?.company_id||subsidiary?.parent_company_id||row.company_id||null):
-      row.scope==="brand"?(brand?.company_id||division?.company_id||row.company_id||null):row.company_id;
+      row.scope==="division"?(division?.company_id||subsidiary?.parent_company_id||null):
+      row.scope==="brand"?(brand?.company_id||division?.company_id||subsidiary?.parent_company_id||null):row.company_id;
     const company=companyMap.get(companyId);
-    const canonicalName=row.scope==="product"?product?.name:row.scope==="division"?division?.name:row.scope==="brand"?brand?.name:company?.name;
+    const master=row.scope==="product"?product:row.scope==="division"?division:row.scope==="brand"?brand:company;
     return {
-      ...row,canonical_name:canonicalName||"",canonical_company_id:companyId||null,
+      ...row,canonical_name:master?.name||"",canonical_company_id:companyId||null,
       canonical_company_name:company?.name||"",canonical_subsidiary_company_name:subsidiary?.name||"",
       canonical_division_name:division?.name||"",canonical_brand_name:brand?.name||"",
       canonical_strength_text:product?.strength_text||((product?.strength_value!==null&&product?.strength_value!==undefined)?String(product.strength_value)+" "+(product.strength_unit||""):""),
       canonical_dosage_form:product?.dosage_form||"",canonical_release_type:product?.release_type||"",
       canonical_composition:product?.composition||"",canonical_product_variant:product?.product_variant||"",
-      canonical_verification_status:(row.scope==="product"?product?.verification_status:row.scope==="division"?division?.verification_status:row.scope==="brand"?brand?.verification_status:company?.verification_status)||"",
+      canonical_verification_status:master?.verification_status||"",
+      canonical_is_published:master?.is_published===true,
       company_name:company?.name||"",division_name:division?.name||"",brand_name:brand?.name||"",product_name:product?.name||""
     };
   });
