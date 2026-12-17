@@ -90,8 +90,16 @@ export function compareProducts(submitted,candidate,verifiedAliases=[],options={
   return{level:"no_match",confidence:0,reason:"Company context differs; records are not linked.",candidateId:candidate.id};
  }
  const companyWarning=companyMismatch?"Company differs from the submitted claim; keep the master product's canonical company.":companyContextMissing?"Submitted company context is missing or not linked; verify the master company's identity.":"";
- const a=parseProductIdentity(submitted.name,submitted.attributes||{}),b=parseProductIdentity(candidate.name,candidate.attributes||{}),conflicts=identityConflicts(a,b);
- const alias=verifiedAliases.some(x=>x.productId===candidate.id&&normalizeProductText(x.name)===a.normalized&&(!x.companyId||x.companyId===company));
+ const a=parseProductIdentity(submitted.name,submitted.attributes||{}),b=parseProductIdentity(candidate.name,candidate.attributes||{});
+ const missingIdentityData=[];
+ if(Boolean(a.strengths.length)!==Boolean(b.strengths.length))missingIdentityData.push("strength");
+ if(Boolean(a.dosageForm)!==Boolean(b.dosageForm))missingIdentityData.push("dosage form");
+ if(Boolean(a.releaseType)!==Boolean(b.releaseType))missingIdentityData.push("release type");
+ if(Boolean(a.composition)!==Boolean(b.composition))missingIdentityData.push("composition");
+ if(Boolean(a.productVariant)!==Boolean(b.productVariant))missingIdentityData.push("product variant");
+ if(missingIdentityData.length)return{level:"insufficient_data",confidence:0,reason:"Insufficient identity data: "+missingIdentityData.join(", ")+" is missing on one side. Request the exact details before linking.",candidateId:candidate.id};
+ const conflicts=identityConflicts(a,b);
+ const alias=verifiedAliases.some(x=>x.productId===candidate.id&&normalizeProductText(x.name)===a.normalized&&candidateCompanyIds.includes(x.companyId));
  if(alias&&!conflicts.length&&!companyMismatch&&!companyContextMissing)return{level:"verified_alias",confidence:100,reason:"Submitted name matches an administrator-verified alias for this product.",candidateId:candidate.id};
  const similarity=tokenSimilarity(a.baseName,b.baseName);
  if(conflicts.length)return{level:"distinct_product",confidence:Math.max(85,Math.round(similarity*100)),reason:[companyWarning,...conflicts,"Keep as a separate product."].filter(Boolean).join(" "),candidateId:candidate.id};
@@ -105,7 +113,7 @@ export function compareProducts(submitted,candidate,verifiedAliases=[],options={
  return{level:"no_match",confidence:Math.round(similarity*100),reason:"Insufficient identity similarity to suggest a match.",candidateId:candidate.id};
 }
 export function findProductMatches(submitted,candidates,aliases=[],limit=5,options={}){
- const priority={exact_identity:0,verified_alias:1,distinct_product:2,possible_match:3};
+ const priority={exact_identity:0,verified_alias:1,distinct_product:2,possible_match:3,insufficient_data:4};
  return candidates.map(candidate=>({candidate,result:compareProducts(submitted,candidate,aliases,options)}))
  .filter(x=>["exact_identity","verified_alias","possible_match","distinct_product"].includes(x.result.level))
  .sort((a,b)=>(priority[a.result.level]-priority[b.result.level])||(b.result.confidence-a.result.confidence)).slice(0,limit);
