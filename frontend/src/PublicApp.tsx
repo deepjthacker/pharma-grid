@@ -208,6 +208,7 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
   const [loading,setLoading]=useState(false);
   const [searchError,setSearchError]=useState("");
   const [searchWarning,setSearchWarning]=useState("");
+  const [searchWarning,setSearchWarning]=useState("");
   const [distributorRows,setDistributorRows]=useState<any[]>([]);
   const [substituteCounts,setSubstituteCounts]=useState<Record<string,number>>({});
   const [substituteCountsLoading,setSubstituteCountsLoading]=useState(false);
@@ -253,7 +254,7 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
     setLoading(true);setSearchError("");setSearchWarning("");setSubmitted(true);setDistributorRows([]);setSubstituteCounts({});
     try{
       const found=await searchPublicDirectory(searchType,search.trim());
-      const rows=Array.isArray(found)?found:[];setResults(rows);if(Array.isArray((found as any)?.partialErrors)&&(found as any).partialErrors.length)setSearchWarning("Some directory sections could not be loaded: "+(found as any).partialErrors.join(", ")+". The results shown are partial; retry to load the missing sections.");
+      const rows=Array.isArray(found)?found:[];setResults(rows);if(Array.isArray((found as any)?.partialErrors)&&(found as any).partialErrors.length)setSearchWarning("Some directory sections could not be loaded: "+(found as any).partialErrors.join(", ")+". The results shown are partial; retry to load the missing sections.");if(Array.isArray((found as any)?.partialErrors)&&(found as any).partialErrors.length)setSearchWarning("Some directory sections could not be loaded: "+(found as any).partialErrors.join(", ")+". The results shown are partial; retry to load the missing sections.");
       const productIds=rows.filter((row:any)=>(row.record_type||"product")==="product").map((row:any)=>String(row.id)).filter(Boolean);
       if(productIds.length){const [listings]=await Promise.all([fetchPublicProductDistributors(productIds)]);
         let allListings=Array.isArray(listings)?listings:[];
