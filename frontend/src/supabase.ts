@@ -321,7 +321,7 @@ export async function withdrawMyDistributorClaim(session:AuthSession,claimId:str
 }
 async function resolvePostalPincode(session:AuthSession,pincode:string){
   const pin=pincode.trim();
-  if(!/^\\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
+  if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
   const cached=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(pin)+"&limit=1",session).catch(()=>[]);
   const saved=Array.isArray(cached)?cached[0]:null;
   if(saved?.district_id&&saved?.state_id){
