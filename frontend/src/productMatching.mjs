@@ -79,25 +79,33 @@ function identityConflicts(a,b){
  if(a.productVariant&&b.productVariant&&a.productVariant!==b.productVariant)out.push("Different product variants");
  return out;
 }
-export function compareProducts(submitted,candidate,verifiedAliases=[]){
+export function compareProducts(submitted,candidate,verifiedAliases=[],options={}){
  const company=submitted.companyId||null,candidateCompany=candidate.companyId||null;
- if(!company||!candidateCompany)return{level:"insufficient_context",confidence:0,reason:"Company/manufacturer context is missing; do not link on name alone.",candidateId:candidate.id};
- if(company!==candidateCompany)return{level:"no_match",confidence:0,reason:"Company context differs; records are not linked.",candidateId:candidate.id};
+ const companyContextMissing=!company||!candidateCompany;
+ const companyMismatch=!!company&&!!candidateCompany&&company!==candidateCompany;
+ const crossCompanyAllowed=options.allowCompanyMismatch===true;
+ if((companyContextMissing||companyMismatch)&&!crossCompanyAllowed){
+  if(companyContextMissing)return{level:"insufficient_context",confidence:0,reason:"Company/manufacturer context is missing; do not link on name alone.",candidateId:candidate.id};
+  return{level:"no_match",confidence:0,reason:"Company context differs; records are not linked.",candidateId:candidate.id};
+ }
+ const companyWarning=companyMismatch?"Company differs from the submitted claim; keep the master product's canonical company.":companyContextMissing?"Submitted company context is missing or not linked; verify the master company's identity.":"";
  const a=parseProductIdentity(submitted.name,submitted.attributes||{}),b=parseProductIdentity(candidate.name,candidate.attributes||{}),conflicts=identityConflicts(a,b);
  const alias=verifiedAliases.some(x=>x.productId===candidate.id&&normalizeProductText(x.name)===a.normalized&&(!x.companyId||x.companyId===company));
- if(alias&&!conflicts.length)return{level:"verified_alias",confidence:100,reason:"Submitted name matches an administrator-verified alias for this product.",candidateId:candidate.id};
+ if(alias&&!conflicts.length&&!companyMismatch&&!companyContextMissing)return{level:"verified_alias",confidence:100,reason:"Submitted name matches an administrator-verified alias for this product.",candidateId:candidate.id};
  const similarity=tokenSimilarity(a.baseName,b.baseName);
- if(conflicts.length)return{level:"distinct_product",confidence:Math.max(85,Math.round(similarity*100)),reason:conflicts.join("; ")+". Keep as a separate product.",candidateId:candidate.id};
+ if(conflicts.length)return{level:"distinct_product",confidence:Math.max(85,Math.round(similarity*100)),reason:[companyWarning,...conflicts,"Keep as a separate product."].filter(Boolean).join(" "),candidateId:candidate.id};
  if(a.normalized===b.normalized||(a.baseName&&a.baseName===b.baseName&&a.strengths.join("|")===b.strengths.join("|")&&a.dosageForm===b.dosageForm&&a.releaseType===b.releaseType&&JSON.stringify(a.pack)===JSON.stringify(b.pack)))
- return{level:"exact_identity",confidence:100,reason:"Same normalized product identity and company; strength, dosage form and release details do not conflict.",candidateId:candidate.id};
+ return companyWarning
+  ?{level:"possible_match",confidence:96,reason:"Product identity matches, but "+companyWarning+" Confirm the cross-company relationship manually; do not alter the master company.",candidateId:candidate.id}
+  :{level:"exact_identity",confidence:100,reason:"Same normalized product identity and company; strength, dosage form and release details do not conflict.",candidateId:candidate.id};
  if(a.baseName&&a.baseName===b.baseName&&(a.pack||b.pack)&&JSON.stringify(a.pack)!==JSON.stringify(b.pack))
- return{level:"possible_match",confidence:96,reason:"Base product identity appears the same; pack configuration differs and must be stored separately.",candidateId:candidate.id,packDifference:true};
- if(similarity>=0.55)return{level:"possible_match",confidence:Math.round(similarity*100),reason:"Names are similar within the same company, but identity is not proven. Administrator confirmation is required.",candidateId:candidate.id};
+ return{level:"possible_match",confidence:96,reason:["Base product identity appears the same; pack configuration differs and must be stored separately.",companyWarning].filter(Boolean).join(" "),candidateId:candidate.id,packDifference:true};
+ if(similarity>=0.55)return{level:"possible_match",confidence:Math.round(similarity*100),reason:["Names are similar, but product identity is not proven. Administrator confirmation is required.",companyWarning].filter(Boolean).join(" "),candidateId:candidate.id};
  return{level:"no_match",confidence:Math.round(similarity*100),reason:"Insufficient identity similarity to suggest a match.",candidateId:candidate.id};
 }
-export function findProductMatches(submitted,candidates,aliases=[],limit=5){
+export function findProductMatches(submitted,candidates,aliases=[],limit=5,options={}){
  const priority={exact_identity:0,verified_alias:1,distinct_product:2,possible_match:3};
- return candidates.map(candidate=>({candidate,result:compareProducts(submitted,candidate,aliases)}))
+ return candidates.map(candidate=>({candidate,result:compareProducts(submitted,candidate,aliases,options)}))
  .filter(x=>["exact_identity","verified_alias","possible_match","distinct_product"].includes(x.result.level))
  .sort((a,b)=>(priority[a.result.level]-priority[b.result.level])||(b.result.confidence-a.result.confidence)).slice(0,limit);
 }
