@@ -1984,3 +1984,5 @@ body{overflow-x:hidden}
     white-space:normal!important;
   }
 }
+
+.legal-disclaimer-note{margin:28px 0 0;padding:14px 16px;border-left:3px solid #25969e;background:#f4f8fa;color:#526879;font-size:13px;line-height:1.65;border-radius:0 8px 8px 0}
