@@ -176,7 +176,7 @@ export async function fetchMyDistributorWorkspace(session:AuthSession){
     apiRequest("distributor_applications?select=id,account_id,status,review_note,submitted_at,reviewed_at&account_id=in."+inFilter+"&order=submitted_at.desc",session),
     apiRequest("distributorship_claims?select=id,account_id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,review_note,submitted_at,reviewed_at&account_id=in."+inFilter+"&order=submitted_at.desc",session),
     apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name,website_url,logo_url,business_description,public_listing_enabled&account_id=in."+inFilter,session),
-    apiRequest("distributor_service_areas?select=id,pincode,district_id,state_id,district_name,state_name,verification_status,created_at&account_id=in."+inFilter+"&order=pincode.asc",session),
+    apiRequest("distributor_service_areas?select=id,pincode,district_id,state_id,district_name,state_name,coverage_scope,verification_status,created_at&account_id=in."+inFilter+"&order=pincode.asc",session),
     apiRequest("distributor_analytics_events?select=event_type,created_at,product_id&account_id=in."+inFilter+"&created_at=gte."+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+"&order=created_at.desc&limit=2000",session)
   ]);
   const account=(accounts||[])[0]||null;
@@ -452,7 +452,7 @@ export async function fetchAdminDistributor360(session:AuthSession,accountId:str
     apiRequest("distributor_public_profiles?select=account_id,display_name,public_phone,public_whatsapp,public_email,public_address,city_name,district_name,state_name,website_url,logo_url,business_description,public_listing_enabled,updated_at&account_id=eq."+encodeURIComponent(accountId),session),
     apiRequest("distributor_applications?select=id,status,submitted_at,reviewed_at,review_note&account_id=eq."+encodeURIComponent(accountId)+"&order=submitted_at.desc",session),
     apiRequest("distributorship_claims?select=id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,reviewed_at,review_note,city_id&account_id=eq."+encodeURIComponent(accountId)+"&order=submitted_at.desc",session),
-    apiRequest("distributor_service_areas?select=id,pincode,district_name,state_name,verification_status,review_note,reviewed_at,created_at,updated_at&account_id=eq."+encodeURIComponent(accountId)+"&order=pincode.asc",session),
+    apiRequest("distributor_service_areas?select=id,pincode,district_name,state_name,coverage_scope,verification_status,review_note,reviewed_at,created_at,updated_at&account_id=eq."+encodeURIComponent(accountId)+"&order=pincode.asc",session),
     apiRequest("distributor_analytics_events?select=event_type,created_at,product_id&account_id=eq."+encodeURIComponent(accountId)+"&created_at=gte."+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+"&order=created_at.desc&limit=1000",session),
     apiRequest("audit_events?select=id,actor_user_id,entity_type,entity_id,action,details,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.desc&limit=200",session),
     apiRequest("distributor_memberships?select=user_id,member_role,membership_status,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.asc",session),
@@ -902,7 +902,7 @@ export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:stri
 
 export async function fetchAdminServiceAreas(session:AuthSession){
   const [areas,pins]=await Promise.all([
-    apiRequest("distributor_service_areas?select=id,account_id,pincode,district_name,state_name,verification_status,review_note,reviewed_at,reviewed_by,created_at,distributor_accounts(legal_business_name,account_status)&order=created_at.desc&limit=10000",session),
+    apiRequest("distributor_service_areas?select=id,account_id,pincode,district_name,state_name,coverage_scope,verification_status,review_note,reviewed_at,reviewed_by,created_at,distributor_accounts(legal_business_name,account_status)&order=created_at.desc&limit=10000",session),
     apiRequest("location_pincodes?select=pincode,source,last_checked_at&limit=10000",session)
   ]);
   const verified=new Set((Array.isArray(pins)?pins:[]).filter((pin:any)=>pin.source==="postal_csv_directory").map((pin:any)=>String(pin.pincode).trim()));
