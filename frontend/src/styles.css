@@ -1110,7 +1110,13 @@ body{zoom:1.08}
 .public-profile-actions{display:flex;flex-wrap:wrap;gap:9px}
 .public-profile-actions a{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #cfe2e2;border-radius:9px;background:#f8fcfc;color:#167d7d;text-decoration:none;font-size:11px;font-weight:800}
 .public-profile-note{margin:12px 0 0;color:#8495a0;font-size:10px}
-@media(max-width:760px){.directory-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.directory-shortcuts a:last-child{grid-column:1/-1}.directory-search-bar{flex-direction:column}.directory-search-bar button{min-height:40px}}
+@media(max-width:760px){
+ .directory-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .directory-shortcuts a:last-child{grid-column:1/-1}
+ .directory-search-bar{flex-direction:column}
+ .directory-search-bar input{min-height:48px;padding:12px 14px;font-size:16px;box-sizing:border-box}
+ .directory-search-bar button{min-height:48px;font-size:14px}
+}
 
 .directory-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0 2px}
 .directory-pagination span{font-size:10px;color:#718796;font-weight:700}
