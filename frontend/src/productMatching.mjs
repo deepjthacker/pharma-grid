@@ -115,6 +115,6 @@ export function compareProducts(submitted,candidate,verifiedAliases=[],options={
 export function findProductMatches(submitted,candidates,aliases=[],limit=5,options={}){
  const priority={exact_identity:0,verified_alias:1,distinct_product:2,possible_match:3,insufficient_data:4};
  return candidates.map(candidate=>({candidate,result:compareProducts(submitted,candidate,aliases,options)}))
- .filter(x=>["exact_identity","verified_alias","possible_match","distinct_product"].includes(x.result.level))
+ .filter(x=>["exact_identity","verified_alias","possible_match","distinct_product","insufficient_data"].includes(x.result.level))
  .sort((a,b)=>(priority[a.result.level]-priority[b.result.level])||(b.result.confidence-a.result.confidence)).slice(0,limit);
 }
