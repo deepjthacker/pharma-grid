@@ -1051,7 +1051,7 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
   const tasks=kinds.map(async(kind)=>{
     if(kind==="Product"){
       if(term){
-        const rows=await apiRequest("rpc/search_public_medicines",publicReadSession,"POST",{p_query:term,p_limit:100});
+        const rows=await apiRequest("rpc/search_public_medicines",publicReadSession,"POST",{p_query:term,p_limit:100,p_offset:Math.max(0,offset)});
         return (Array.isArray(rows)?rows:[]).map((row:any)=>({...row,record_type:"product"}));
       }
       const rows=await apiRequest("products?select=*,companies(name),divisions(name),brands(name)&is_published=eq.true&verification_status=neq.rejected&order=name.asc&limit=100&offset="+Math.max(0,offset),publicReadSession);
