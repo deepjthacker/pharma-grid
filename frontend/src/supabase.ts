@@ -579,8 +579,8 @@ export async function deleteAdminDistributor(session:AuthSession,id:string){
 
 export async function fetchAdminQueue(session:AuthSession,kind:"applications"|"claims"){
   const path=kind==="applications"
-    ?"distributor_applications?select=id,account_id,status,submitted_at,distributor_accounts(legal_business_name,contact_person,contact_mobile,login_email,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status)&status=in.(pending,correction_requested)&order=submitted_at.desc"
-    :"distributorship_claims?select=id,account_id,scope,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status),location_cities(name)&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.desc";
+    ?"distributor_applications?select=id,account_id,status,submitted_at,distributor_accounts(legal_business_name,gstin,drug_license_number,contact_person,contact_mobile,login_email,business_address,business_pincode,business_city_name,business_district_name,business_state_name,account_status)&status=in.(pending,correction_requested)&order=submitted_at.desc"
+    :"distributorship_claims?select=id,account_id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status),location_cities(name)&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.desc";
   return apiRequest(path,session);
 }
 
@@ -609,6 +609,10 @@ export async function reviewAdminItem(session:AuthSession,kind:"applications"|"c
   const fn=kind==="applications"?"admin_review_distributor_account":"admin_review_distributorship_claim";
   const idKey=kind==="applications"?"p_account_id":"p_claim_id";
   return apiRequest(`rpc/${fn}`,session,"POST",{[idKey]:id,p_decision:decision,p_note:note||null});
+}
+export async function linkAdminDistributorshipClaim(session:AuthSession,claimId:string,targetId:string){
+  if(!claimId||!targetId)throw new Error("Select a claim and a master directory record.");
+  return apiRequest("rpc/admin_link_distributorship_claim",session,"POST",{p_claim_id:claimId,p_target_id:targetId});
 }
 
 export async function createAdminDirectoryOption(session:AuthSession,table:"subsidiary_companies"|"divisions"|"brands",payload:Record<string,unknown>){
