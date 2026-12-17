@@ -100,7 +100,7 @@ function parseVardhmanStockWorkbook(buffer:ArrayBuffer):any[]{
   const excelRow=Number(row.getAttribute("r")||0);const values=new Map<number,string>();
   for(const cell of Array.from(row.getElementsByTagName("c")))values.set(colIndex(cell.getAttribute("r")||"A1"),cellValue(cell).trim());
   const name=values.get(0)||"",stock=values.get(1)||"";if(!name)continue;
-  if(!stock){const heading=name.trim();if(/^(name|stock|total|grand total|page\s+\d+)$/i.test(heading))continue;sourceCompany=heading.replace(/\s*\([A-Z0-9-]+\)\s*$/i,"").trim();continue;}
+  if(!stock){const heading=name.trim();if(/^(name|stock|total|grand total|page\s+\d+)$/i.test(heading))continue;sourceCompanyHeading=heading;sourceCompany=heading.replace(/\s*\([A-Z0-9-]+\)\s*$/i,"").trim();continue;}
   if(/^(name|stock)$/i.test(name))continue;const quantity=Number(stock.replace(/,/g,""));if(!Number.isFinite(quantity)||!sourceCompany)continue;
   parsed.push({row_number:excelRow,product_name:name,company_name:sourceCompany,source_company_heading:sourceCompanyHeading,stock_quantity:quantity,stock_status:quantity>0?"in_stock":"out_of_stock",selected:false,search_all_companies:false,candidates:[],selected_product_id:"",selected_product_name:"",selected_company_name:"",match_state:"not_searched"});
  }
