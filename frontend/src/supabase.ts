@@ -1220,7 +1220,7 @@ export async function submitAdminDistributorCatalogueProposals(session:AuthSessi
   if(!proposals.length)throw new Error("No new company or product proposals to submit.");
   return apiRequest("rpc/admin_submit_distributor_catalogue_proposals",session,"POST",{p_account_id:accountId,p_proposals:proposals});
 }
-export async function matchAdminDistributorCatalogueRows(session:AuthSession,rows:Array<Record<string,unknown>>,searchAllCompanies=false){
+export async function matchAdminDistributorCatalogueRows(session:AuthSession,rows:Array<Record<string,unknown>>,searchAllCompanies=true){
   if(!rows.length)throw new Error("Select rows containing product names.");
   const result=await apiRequest("rpc/admin_match_distributor_catalogue_rows",session,"POST",{p_rows:rows,p_limit_per_row:15,p_search_all_companies:searchAllCompanies});
   return Array.isArray(result)?result:[];
