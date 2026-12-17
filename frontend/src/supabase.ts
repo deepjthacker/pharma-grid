@@ -267,15 +267,34 @@ const DISTRIBUTOR_DIRECTORY_FIELDS:Record<"company"|"division"|"brand"|"product"
   product:"id,name,company_id,division_id,brand_id,subsidiary_company_id,verification_status,is_published,composition,strength_text,dosage_form,companies(name),divisions(name),brands(name)"
 };
 const distributorDirectoryTable=(scope:"company"|"division"|"brand"|"product")=>scope==="company"?"companies":scope==="division"?"divisions":scope==="brand"?"brands":"products";
+async function searchDistributorProductsAcrossCompanies(session:AuthSession,term:string){
+  const hits=await searchPublicProducts(term);
+  const ids=[...new Set((Array.isArray(hits)?hits:[]).map((row:any)=>String(row.id||"")).filter(Boolean))];
+  if(!ids.length)return [];
+  const filter="("+ids.map(id=>encodeURIComponent(id)).join(",")+")";
+  const rows=await apiRequest("products?select="+DISTRIBUTOR_DIRECTORY_FIELDS.product+"&id=in."+filter+"&is_published=eq.true&order=name.asc&limit=1000",session);
+  const byId=new Map((Array.isArray(rows)?rows:[]).map((row:any)=>[String(row.id),row]));
+  return ids.map(id=>byId.get(id)).filter(Boolean);
+}
 export async function searchDistributorDirectory(session:AuthSession,scope:"company"|"division"|"brand"|"product",term:string){
   const clean=term.trim();
   if(clean.length<2)return [];
+  if(scope==="product")return searchDistributorProductsAcrossCompanies(session,clean);
   const pattern="*"+encodeURIComponent(clean)+"*";
   return apiRequest(distributorDirectoryTable(scope)+"?select="+DISTRIBUTOR_DIRECTORY_FIELDS[scope]+"&is_published=eq.true&name=ilike."+pattern+"&order=name.asc&limit=30",session);
 }
 export async function searchDistributorDirectoryBatch(session:AuthSession,scope:"company"|"division"|"brand"|"product",terms:string[]){
   const clean=[...new Set(terms.map(value=>value.trim()).filter(value=>value.length>=2))];
   if(!clean.length)return [];
+  if(scope==="product"){
+    const output:any[]=[];
+    for(let i=0;i<clean.length;i+=8){
+      const chunk=clean.slice(i,i+8);
+      const results=await Promise.all(chunk.map(term=>searchDistributorProductsAcrossCompanies(session,term).catch(()=>[])));
+      results.forEach(rows=>{if(Array.isArray(rows))output.push(...rows);});
+    }
+    return [...new Map(output.map((row:any)=>[String(row.id),row])).values()];
+  }
   const clauses=clean.map(value=>"name.ilike.*"+value.replace(/[,*()]/g," ").trim()+"*").filter(value=>!value.endsWith("**"));
   if(!clauses.length)return [];
   const expression=encodeURIComponent("("+clauses.join(",")+")");
