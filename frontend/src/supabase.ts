@@ -321,33 +321,35 @@ export async function withdrawMyDistributorClaim(session:AuthSession,claimId:str
 }
 async function resolvePostalPincode(session:AuthSession,pincode:string){
   const pin=pincode.trim();
-  if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
+  if(!/^\\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
   const cached=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(pin)+"&limit=1",session).catch(()=>[]);
   const saved=Array.isArray(cached)?cached[0]:null;
   if(saved?.district_id&&saved?.state_id){
     const [districtRows,stateRows]=await Promise.all([
-      apiRequest("location_districts?select=name&id=eq."+encodeURIComponent(saved.district_id)+"&limit=1",session).catch(()=>[]),
-      apiRequest("location_states?select=name&id=eq."+encodeURIComponent(saved.state_id)+"&limit=1",session).catch(()=>[])
+      apiRequest("location_districts?select=name&id=eq."+encodeURIComponent(String(saved.district_id))+"&limit=1",session).catch(()=>[]),
+      apiRequest("location_states?select=name&id=eq."+encodeURIComponent(String(saved.state_id))+"&limit=1",session).catch(()=>[])
     ]);
     const districtName=String(districtRows?.[0]?.name||"").trim();
     const stateName=String(stateRows?.[0]?.name||"").trim();
     if(districtName&&stateName)return {pincode:pin,districtName,stateName,cached:true};
   }
   let response:Response;
-  try{response=await fetch("https://api.postalpincode.in/pincode/"+encodeURIComponent(pin),{signal:AbortSignal.timeout(10000)});}
-  catch{throw new Error("Postal PIN service is temporarily unreachable and this PIN is not in the saved directory. Please retry shortly.");}
-  if(!response.ok)throw new Error("Postal PIN service returned an error ("+response.status+"). Please retry shortly.");
-  let payload:any;
-  try{payload=await response.json();}catch{throw new Error("Postal PIN service returned an unreadable response. Please retry shortly.");}
-  const result=Array.isArray(payload)?payload[0]:null;
-  const records=result?.Status==="Success"&&Array.isArray(result.PostOffice)?result.PostOffice:[];
-  if(!records.length)throw new Error("India Post could not find this PIN code. Check the number and try again.");
-  const districts=Array.from(new Set(records.map((item:any)=>String(item.District||"").trim()).filter(Boolean)));
-  const states=Array.from(new Set(records.map((item:any)=>String(item.State||"").trim()).filter(Boolean)));
-  if(districts.length!==1||states.length!==1)throw new Error("This PIN maps to multiple districts or states. Manual review is required.");
-  return {pincode:pin,districtName:districts[0],stateName:states[0],cached:false};
+  try{
+    response=await fetch(SUPABASE_URL+"/functions/v1/postal-pincode-lookup?pincode="+encodeURIComponent(pin),{
+      method:"GET",
+      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+session.access_token,Accept:"application/json"},
+      signal:AbortSignal.timeout(15000)
+    });
+  }catch{
+    throw new Error("PIN lookup service is temporarily unreachable. Please retry.");
+  }
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error(String(payload?.error||"India Post PIN lookup failed. Please retry."));
+  const districtName=String(payload?.districtName||"").trim();
+  const stateName=String(payload?.stateName||"").trim();
+  if(!districtName||!stateName)throw new Error("India Post returned incomplete PIN details. Please retry.");
+  return {pincode:pin,districtName,stateName,cached:false};
 }
-
 export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
   const resolved=await resolvePostalPincode(session,pincode);
   const known=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(resolved.pincode),session).catch(()=>[]);
@@ -857,14 +859,14 @@ export async function saveAdminDirectoryEntity(session:AuthSession,table:Directo
 
 export async function saveAdminLocationFromPin(session:AuthSession,pincode:string,districtName:string,stateName:string,cityName:string){
   if(!/^\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
-  const stateRows=await apiRequest("location_states?select=id&name=eq."+encodeURIComponent(stateName),session);
+  const stateRows=await apiRequest("location_states?select=id&name=eq."+encodeURIComponent(String(stateName)),session);
   let stateId=stateRows?.[0]?.id;
   if(!stateId){
     const created=await apiRequest("location_states",session,"POST",{name:stateName,is_active:true});
     stateId=Array.isArray(created)?created[0]?.id:created?.id;
   }
   if(!stateId)throw new Error("Could not create or find the state record.");
-  const districtRows=await apiRequest("location_districts?select=id&state_id=eq."+encodeURIComponent(String(stateId))+"&name=eq."+encodeURIComponent(districtName),session);
+  const districtRows=await apiRequest("location_districts?select=id&state_id=eq."+encodeURIComponent(String(stateId))+"&name=eq."+encodeURIComponent(String(districtName)),session);
   let districtId=districtRows?.[0]?.id;
   if(!districtId){
     const created=await apiRequest("location_districts",session,"POST",{state_id:stateId,name:districtName});
