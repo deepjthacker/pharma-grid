@@ -575,12 +575,12 @@ async function enrichAdminClaimRows(session:AuthSession,claimRows:any[]){
   const products=productIds.length?await apiRequest("products?select=id,name,company_id,subsidiary_company_id,division_id,brand_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,verification_status,is_published&id=in."+filter(productIds),session):[];
   const divisionIds=Array.from(new Set([...ids("division_id"),...ids("division_id",products||[])]));
   const brandIds=Array.from(new Set([...ids("brand_id"),...ids("brand_id",products||[])]));
-  const divisions=divisionIds.length?await apiRequest("divisions?select=id,name,company_id,subsidiary_company_id&id=in."+filter(divisionIds),session):[];
-  const brands=brandIds.length?await apiRequest("brands?select=id,name,company_id,division_id&id=in."+filter(brandIds),session):[];
+  const divisions=divisionIds.length?await apiRequest("divisions?select=id,name,company_id,subsidiary_company_id,verification_status,is_published&id=in."+filter(divisionIds),session):[];
+  const brands=brandIds.length?await apiRequest("brands?select=id,name,company_id,division_id,verification_status,is_published&id=in."+filter(brandIds),session):[];
   const subsidiaryIds=Array.from(new Set([...ids("subsidiary_company_id",products||[]),...ids("subsidiary_company_id",divisions||[])]));
   const companyIds=Array.from(new Set([...ids("company_id"),...ids("company_id",products||[]),...ids("company_id",divisions||[]),...ids("company_id",brands||[])]));
   const [companies,subsidiaries]=await Promise.all([
-    companyIds.length?apiRequest("companies?select=id,name&id=in."+filter(companyIds),session):Promise.resolve([]),
+    companyIds.length?apiRequest("companies?select=id,name,verification_status,is_published&id=in."+filter(companyIds),session):Promise.resolve([]),
     subsidiaryIds.length?apiRequest("subsidiary_companies?select=id,name,parent_company_id&id=in."+filter(subsidiaryIds),session):Promise.resolve([])
   ]);
   const byId=(rows:any[])=>new Map((Array.isArray(rows)?rows:[]).map((row:any)=>[row.id,row]));
