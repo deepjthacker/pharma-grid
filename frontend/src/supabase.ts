@@ -357,12 +357,7 @@ async function fetchSponsoredAccountIds():Promise<Set<string>>{
 }
 export async function fetchPublicProductDistributors(productIds:string[]){
   if(!productIds.length)return [];
-  const filter="("+productIds.map(id=>encodeURIComponent(id)).join(",")+")";
-  const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/rest/v1/product_distributor_listings?select=*&product_id=in."+filter,{
-    headers:{apikey:SUPABASE_PUBLISHABLE_KEY}
-  });
-  const data=await response.json().catch(()=>[]);
-  if(!response.ok)throw new Error(data?.message||"Could not load distributors for these products.");
+  const data=await apiRequest("rpc/get_public_product_distributors",publicReadSession,"POST",{p_product_ids:productIds.slice(0,100)});
   const sponsored=await fetchSponsoredAccountIds();
   return Array.isArray(data)?data.map((row:any)=>({...row,is_sponsored:sponsored.has(String(row.account_id))})).sort((a:any,b:any)=>Number(Boolean(b.is_sponsored))-Number(Boolean(a.is_sponsored))):[];
 }
