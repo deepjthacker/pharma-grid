@@ -80,9 +80,10 @@ function identityConflicts(a,b){
  return out;
 }
 export function compareProducts(submitted,candidate,verifiedAliases=[],options={}){
- const company=submitted.companyId||null,candidateCompany=candidate.companyId||null;
- const companyContextMissing=!company||!candidateCompany;
- const companyMismatch=!!company&&!!candidateCompany&&company!==candidateCompany;
+ const company=submitted.companyId||null;
+ const candidateCompanyIds=[candidate.companyId,candidate.subsidiaryCompanyId].filter(Boolean);
+ const companyContextMissing=!company||candidateCompanyIds.length===0;
+ const companyMismatch=!!company&&candidateCompanyIds.length>0&&!candidateCompanyIds.includes(company);
  const crossCompanyAllowed=options.allowCompanyMismatch===true;
  if((companyContextMissing||companyMismatch)&&!crossCompanyAllowed){
   if(companyContextMissing)return{level:"insufficient_context",confidence:0,reason:"Company/manufacturer context is missing; do not link on name alone.",candidateId:candidate.id};
