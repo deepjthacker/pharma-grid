@@ -1916,3 +1916,39 @@ body{overflow-x:hidden}
   .public-shell .public-search{width:100%;max-width:none}
   .public-shell .public-search .search-entry input.product-search-input{width:100%!important;height:68px!important;min-height:68px!important;font-size:18px!important}
 }
+
+
+/* Homepage search: keep the text field wide and the Search action compact. */
+.public-shell .public-search .homepage-search-entry {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 180px !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+.public-shell .public-search .homepage-search-entry input.homepage-search-input {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  flex: none !important;
+  box-sizing: border-box !important;
+}
+.public-shell .public-search .homepage-search-entry > button {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  flex: none !important;
+  grid-column: auto !important;
+  min-height: 68px !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 760px) {
+  .public-shell .public-search .homepage-search-entry {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .public-shell .public-search .homepage-search-entry > button {
+    min-height: 56px !important;
+  }
+}
