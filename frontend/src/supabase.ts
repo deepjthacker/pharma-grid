@@ -1212,8 +1212,8 @@ export async function fetchAdminDistributorCatalogue(session:AuthSession,account
 export async function searchAdminCatalogueCompanies(session:AuthSession,query:string){
   const term=query.trim(); if(term.length<2) return [];
   const pattern=encodeURIComponent(term.replace(/[(),]/g," "));
-  const rows=await apiRequest("companies?select=id,name&name=ilike.*"+pattern+"*&order=name.asc&limit=20",session);
-  return Array.isArray(rows)?rows:[];
+  const [companies,subsidiaries]=await Promise.all([apiRequest("companies?select=id,name&name=ilike.*"+pattern+"*&order=name.asc&limit=20",session).catch(()=>[]),apiRequest("subsidiary_companies?select=id,name&name=ilike.*"+pattern+"*&order=name.asc&limit=20",session).catch(()=>[])]);
+  const seen=new Set<string>(); return [...(Array.isArray(companies)?companies:[]).map((x:any)=>({...x,entity_type:"company"})),...(Array.isArray(subsidiaries)?subsidiaries:[]).map((x:any)=>({...x,entity_type:"subsidiary"}))].filter((x:any)=>{const key=String(x.id);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,30);
 }
 export async function submitAdminDistributorCatalogueProposals(session:AuthSession,accountId:string,proposals:Array<Record<string,unknown>>){
   if(!accountId)throw new Error("Select a distributor first.");
