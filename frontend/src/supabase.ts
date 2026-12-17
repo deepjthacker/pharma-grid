@@ -998,7 +998,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     const matchedAccount=Array.isArray(accountRows)?accountRows.find((row:any)=>distributorIdMatch?.[1]?String(row.account_id)===String(distributorIdMatch[1]):normDistributor(row.display_name||row.legal_business_name)===normDistributor(query)):null;
     const accountId=distributorIdMatch?.[1]||matchedAccount?.account_id||"";
     const directoryFilter=accountId?"&distributor_account_id=eq."+encodeURIComponent(accountId):"&distributor_name=ilike."+pattern;
-    const directoryRows=await apiRequest("distributorship_directory?select=id,distributor_name,company_id,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+directoryFilter+"&order=company_name.asc&limit=1000",publicReadSession).catch(()=>[]);
+    const directoryRows=await apiRequest("distributorship_directory?select=id,distributor_name,company_id,company_name,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+directoryFilter+"&order=company_name.asc&limit=1000",publicReadSession).catch(()=>[]);
     const grouped=new Map<string,any>();
     if(matchedAccount){const name=matchedAccount.display_name||matchedAccount.legal_business_name||"";grouped.set(String(matchedAccount.account_id),{...matchedAccount,name,legal_business_name:name,record_type:"distributor",companies:[]});}
     (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
@@ -1006,7 +1006,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
       const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,business_city_name:row.location_city,business_district_name:row.location_district,companies:[]};
       const companyKey=normName(row.company_name);
       let company=entry.companies.find((item:any)=>normName(item.company_name)===companyKey);
-      if(!company){company={id:row.company_id||null,company_id:row.company_id||null,company_name:row.company_name,division_names:[],territories:[],categories:[],location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};entry.companies.push(company);}
+      if(!company){company={id:row.company_id||null,company_id:row.company_id||null,company_name:row.company_name,division_names:[],territories:[],categories:[],location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status};entry.companies.push(company);}
       if(row.division_name&&!company.division_names.includes(row.division_name))company.division_names.push(row.division_name);
       if(row.territory&&!company.territories.includes(row.territory))company.territories.push(row.territory);
       if(row.category&&!company.categories.includes(row.category))company.categories.push(row.category);
@@ -1092,7 +1092,7 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
     if(kind==="Distributor"){
       const [accountRows,directoryRows]=await Promise.all([
         apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:term,p_limit:100}).catch(()=>[]),
-        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&or=(distributor_name.ilike.*"+encodeURIComponent(term)+"*,company_name.ilike.*"+encodeURIComponent(term)+"*,location_city.ilike.*"+encodeURIComponent(term)+"*,location_district.ilike.*"+encodeURIComponent(term)+"*,territory.ilike.*"+encodeURIComponent(term)+"*)":"")+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[])
+        apiRequest("distributorship_directory?select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+(term?"&or=(distributor_name.ilike.*"+encodeURIComponent(term)+"*,company_name.ilike.*"+encodeURIComponent(term)+"*,location_city.ilike.*"+encodeURIComponent(term)+"*,location_district.ilike.*"+encodeURIComponent(term)+"*,territory.ilike.*"+encodeURIComponent(term)+"*)":"")+"&order=distributor_name.asc&limit=1000",publicReadSession).catch(()=>[])
       ]);
       const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
       const grouped=new Map<string,any>();
@@ -1103,7 +1103,7 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
         const entry=grouped.get(key)||{name,legal_business_name:name,record_type:"distributor",account_id:row.distributor_account_id||null,business_city_name:row.location_city,business_district_name:row.location_district,verification_status:row.verification_status,companies:[]};
         const companyKey=normName(row.company_name);
         let company=entry.companies.find((item:any)=>normName(item.company_name)===companyKey);
-        if(!company){company={id:row.id,company_name:row.company_name,division_names:[],territories:[],categories:[],location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status,company_match_status:row.company_match_status};entry.companies.push(company);}
+        if(!company){company={id:row.id,company_name:row.company_name,division_names:[],territories:[],categories:[],location_city:row.location_city,location_district:row.location_district,verification_status:row.verification_status};entry.companies.push(company);}
         if(row.division_name&&!company.division_names.includes(row.division_name))company.division_names.push(row.division_name);
         if(row.territory&&!company.territories.includes(row.territory))company.territories.push(row.territory);
         if(row.category&&!company.categories.includes(row.category))company.categories.push(row.category);
