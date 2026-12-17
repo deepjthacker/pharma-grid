@@ -1209,6 +1209,17 @@ export async function fetchAdminDistributorCatalogue(session:AuthSession,account
   const rows=await apiRequest("rpc/admin_list_distributor_catalogue",session,"POST",{p_account_id:accountId});
   return Array.isArray(rows)?rows:[];
 }
+export async function searchAdminCatalogueCompanies(session:AuthSession,query:string){
+  const term=query.trim(); if(term.length<2) return [];
+  const pattern=encodeURIComponent(term.replace(/[(),]/g," "));
+  const rows=await apiRequest("companies?select=id,name&name=ilike.*"+pattern+"*&order=name.asc&limit=20",session);
+  return Array.isArray(rows)?rows:[];
+}
+export async function submitAdminDistributorCatalogueProposals(session:AuthSession,accountId:string,proposals:Array<Record<string,unknown>>){
+  if(!accountId)throw new Error("Select a distributor first.");
+  if(!proposals.length)throw new Error("No new company or product proposals to submit.");
+  return apiRequest("rpc/admin_submit_distributor_catalogue_proposals",session,"POST",{p_account_id:accountId,p_proposals:proposals});
+}
 export async function matchAdminDistributorCatalogueRows(session:AuthSession,rows:Array<Record<string,unknown>>){
   if(!rows.length)throw new Error("Select a CSV containing product rows.");
   const result=await apiRequest("rpc/admin_match_distributor_catalogue_rows",session,"POST",{p_rows:rows,p_limit_per_row:15});
