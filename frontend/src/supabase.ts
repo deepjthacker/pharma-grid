@@ -319,6 +319,26 @@ export async function reviewAdminDirectoryProposal(session:AuthSession,id:string
 export async function withdrawMyDistributorClaim(session:AuthSession,claimId:string){
   return apiRequest("distributorship_claims?id=eq."+encodeURIComponent(claimId),session,"PATCH",{status:"withdrawn"});
 }
+export async function lookupPostalPincode(pincode:string){
+  const pin=pincode.trim();
+  if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
+  let response:Response;
+  try{
+    response=await fetch(SUPABASE_URL+"/functions/v1/postal-pincode-lookup?pincode="+encodeURIComponent(pin),{
+      method:"GET",
+      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"},
+      signal:AbortSignal.timeout(15000)
+    });
+  }catch{
+    throw new Error("PIN lookup service is temporarily unreachable. Please check your connection and retry.");
+  }
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error(String(payload?.error||("PIN lookup failed (HTTP "+response.status+").")));
+  const districtName=String(payload?.districtName||"").trim();
+  const stateName=String(payload?.stateName||"").trim();
+  if(!districtName||!stateName)throw new Error("The postal service returned incomplete PIN details.");
+  return {pincode:pin,districtName,stateName};
+}
 async function resolvePostalPincode(session:AuthSession,pincode:string){
   const pin=pincode.trim();
   if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
@@ -333,22 +353,8 @@ async function resolvePostalPincode(session:AuthSession,pincode:string){
     const stateName=String(stateRows?.[0]?.name||"").trim();
     if(districtName&&stateName)return {pincode:pin,districtName,stateName,cached:true};
   }
-  let response:Response;
-  try{
-    response=await fetch(SUPABASE_URL+"/functions/v1/postal-pincode-lookup?pincode="+encodeURIComponent(pin),{
-      method:"GET",
-      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+session.access_token,Accept:"application/json"},
-      signal:AbortSignal.timeout(15000)
-    });
-  }catch{
-    throw new Error("PIN lookup service is temporarily unreachable. Please retry.");
-  }
-  const payload=await response.json().catch(()=>null);
-  if(!response.ok)throw new Error(String(payload?.error||"India Post PIN lookup failed. Please retry."));
-  const districtName=String(payload?.districtName||"").trim();
-  const stateName=String(payload?.stateName||"").trim();
-  if(!districtName||!stateName)throw new Error("India Post returned incomplete PIN details. Please retry.");
-  return {pincode:pin,districtName,stateName,cached:false};
+  const result=await lookupPostalPincode(pin);
+  return {...result,cached:false};
 }
 export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
   const resolved=await resolvePostalPincode(session,pincode);
