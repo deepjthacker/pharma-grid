@@ -390,12 +390,14 @@ export type PublicLocationState={id:string;name:string};
 export type PublicLocationDistrict={id:string;name:string;state_id:string};
 export type PublicLocationCity={id:string;name:string;district_id:string};
 export async function fetchPublicLocationOptions():Promise<{states:PublicLocationState[];districts:PublicLocationDistrict[];cities:PublicLocationCity[]}>{
-  const [states,districts,masterCities,directoryRows]=await Promise.all([
+  const [states,districts,masterCities,directoryPageOne,directoryPageTwo]=await Promise.all([
     apiRequest("location_states?select=id,name&is_active=eq.true&order=name.asc&limit=100",publicReadSession),
     apiRequest("location_districts?select=id,name,state_id&order=name.asc&limit=5000",publicReadSession),
     apiRequest("location_cities?select=id,name,district_id&is_verified=eq.true&order=name.asc&limit=20000",publicReadSession),
-    apiRequest("distributorship_directory?select=location_city,location_district&status=eq.active&verification_status=eq.verified&order=location_city.asc&limit=5000",publicReadSession)
+    apiRequest("distributorship_directory?select=location_city,location_district&status=eq.active&verification_status=eq.verified&order=location_city.asc&limit=1000&offset=0",publicReadSession),
+    apiRequest("distributorship_directory?select=location_city,location_district&status=eq.active&verification_status=eq.verified&order=location_city.asc&limit=1000&offset=1000",publicReadSession)
   ]);
+  const directoryRows=[...(Array.isArray(directoryPageOne)?directoryPageOne:[]),...(Array.isArray(directoryPageTwo)?directoryPageTwo:[])];
   const stateRows=Array.isArray(states)?states:[];
   const districtRows=Array.isArray(districts)?districts:[];
   const cityMap=new Map<string,PublicLocationCity>();
