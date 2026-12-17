@@ -1000,6 +1000,9 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
     rows=await apiRequest("location_cities?select=*&name=ilike."+pattern+"&is_verified=eq.true&limit=20",publicReadSession);
   }
   if((!Array.isArray(rows)||rows.length===0)&&(kind==="company"||kind==="division"||kind==="brand")){
+    // Stable-ID routes must resolve only to that exact record. A stale or
+    // invalid ID must not silently open a different similarly named entity.
+    if(directoryIdMatch?.[1])return null;
     const label=kind==="company"?"Company":kind==="division"?"Division":"Brand";
     rows=await searchPublicDirectory(label,query).catch(()=>[]);
   }
