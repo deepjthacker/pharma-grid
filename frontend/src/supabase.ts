@@ -1119,8 +1119,12 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
   });
   const settled=await Promise.allSettled(tasks);
   const combined=settled.flatMap((result)=>result.status==="fulfilled"?result.value:[]);
-  const sponsored=await fetchSponsoredAccountIds();
-  return combined.map((row:any)=>row.record_type==="distributor"&&sponsored.has(String(row.account_id))?{...row,is_sponsored:true}:row).sort((a:any,b:any)=>Number(Boolean(b.record_type==="distributor"&&b.is_sponsored))-Number(Boolean(a.record_type==="distributor"&&a.is_sponsored)));
+  const partialErrors=settled.flatMap((result,index)=>result.status==="rejected"?[kinds[index]+": "+(result.reason instanceof Error?result.reason.message:"request failed")]:[]);
+  let sponsored=new Set<string>();
+  try{sponsored=await fetchSponsoredAccountIds();}catch(error){partialErrors.push("Sponsored listing labels");}
+  const ordered=combined.map((row:any)=>row.record_type==="distributor"&&sponsored.has(String(row.account_id))?{...row,is_sponsored:true}:row).sort((a:any,b:any)=>Number(Boolean(b.record_type==="distributor"&&b.is_sponsored))-Number(Boolean(a.record_type==="distributor"&&a.is_sponsored)));
+  Object.defineProperty(ordered,"partialErrors",{value:partialErrors,enumerable:false});
+  return ordered;
 }
 export async function fetchPublicCompanyDistributors(companyName:string,companyId?:string){
   const pattern=encodeURIComponent(companyName.trim());
