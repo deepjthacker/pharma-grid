@@ -769,8 +769,9 @@ function ProductMatchingPage({session,onNotice}:{session:AuthSession;onNotice:(s
               {detail&&<p className="match-identity-detail">{detail}</p>}
               <p className="match-reason">{review.match_reason}</p>
               {review.status!=="pending_review"?<div className="match-reviewed-status">Review saved: {review.status.replace(/_/g," ")}{review.admin_note?" · "+review.admin_note:""}</div>:<div className="match-result-actions">
-                {!isDistinct&&<button className="primary-button small" disabled={!!busy} onClick={()=>decide(review,"approved_match")}>{busy===review.id?"Saving…":"Confirm & link product"}</button>}
-                <button className="outline-button" disabled={!!busy} onClick={()=>decide(review,"marked_separate")}>Keep separate</button>
+                {!isNotLinkable&&<button className="primary-button small" disabled={!!busy} onClick={()=>decide(review,"approved_match")}>{busy===review.id?"Saving…":"Confirm & link product"}</button>}
+                {isDistinct&&<button className="outline-button" disabled={!!busy} onClick={()=>decide(review,"marked_separate")}>Keep separate</button>}
+                {isInsufficient&&<span className="muted">Linking disabled until missing identity details are supplied.</span>}
                 <button className="outline-button" disabled={!!busy} onClick={()=>decide(review,"correction_requested")}>Request correction</button>
               </div>}
             </article>;
