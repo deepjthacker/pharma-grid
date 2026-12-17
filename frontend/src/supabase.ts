@@ -1131,7 +1131,8 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   }
   const grouped=new Map<string,any>();
   (Array.isArray(rows)?rows:[]).forEach((row:any)=>{
-    const key=norm(row.distributor_name);if(!key)return;
+    const nameKey=norm(row.distributor_name);if(!nameKey)return;
+    const key=String(row.distributor_account_id||nameKey);
     const entry=grouped.get(key)||{name:row.distributor_name,record_type:"distributor",account_id:row.distributor_account_id||null,locations:[],location_cities:[],location_districts:[],relationships:[]};
     const location=[row.location_city,row.location_district,row.territory].filter(Boolean).join(", ");
     if(location&&!entry.locations.includes(location))entry.locations.push(location);
