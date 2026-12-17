@@ -65,8 +65,8 @@ function parseDistributorCsv(source:string):CsvImportRow[] {
 
 
 function parseDistributorCatalogueCsv(source:string):any[]{
- const input=source.replace(/^\\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
- for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
+ const input=source.replace(/^\uFEFF/,"");const matrix:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+ for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);row=[];cell="";}else cell+=ch;}
  row.push(cell.trim());if(row.some(v=>v!==""))matrix.push(row);if(matrix.length<2)throw new Error("CSV must include a header row and at least one product.");
  const headers=matrix[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));const col=(...names:string[])=>headers.findIndex(h=>names.includes(h));
  const productIndex=col("productname","product");const companyIndex=col("companyname","company");const mrpIndex=col("mrp");const priceIndex=col("distributorprice","ptr","price");const stockIndex=col("stockstatus","stock");const schemeIndex=col("scheme","offerscheme");
