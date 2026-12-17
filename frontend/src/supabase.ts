@@ -586,17 +586,51 @@ export async function fetchAdminQueue(session:AuthSession,kind:"applications"|"c
 
 export async function fetchProductMatchingData(session:AuthSession){
   const claims=await apiRequest("distributorship_claims?select=id,account_id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&scope=eq.product&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.asc&limit=500",session);
-  const allCompanies=await apiRequest("companies?select=id,name,normalized_name&limit=3000",session);
-  const norm=(v:string)=>String(v||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-  const requestedNames:string[]=[...new Set<string>((claims||[]).map((c:any)=>String(c.requested_parent_name||"").split("·")[0].trim()).filter((v:string)=>Boolean(v)))];
-  const companies=(allCompanies||[]).filter((c:any)=>requestedNames.some((n:string)=>norm(n)===norm(c.name)||norm(n)===norm(c.normalized_name)));
-  const companyIds=companies.map((c:any)=>c.id);
-  const products=companyIds.length?await apiRequest("products?select=id,name,company_id,subsidiary_company_id,division_id,brand_id,composition,strength_value,strength_unit,dosage_form,release_type,product_variant,verification_status&company_id=in.("+companyIds.join(",")+")&verification_status=eq.verified&limit=5000",session):[];
-  const productIds=(products||[]).map((p:any)=>p.id);
+  const [allCompanies,subsidiaries]=await Promise.all([
+    apiRequest("companies?select=id,name,normalized_name&limit=3000",session),
+    apiRequest("subsidiary_companies?select=id,name,parent_company_id&limit=3000",session)
+  ]);
+  const companyNames=new Map((allCompanies||[]).map((c:any)=>[c.id,c.name]));
+  const companies=[
+    ...(allCompanies||[]).map((c:any)=>({...c,entity_type:"company"})),
+    ...(subsidiaries||[]).map((s:any)=>({...s,normalized_name:s.name,entity_type:"subsidiary",parent_company_name:companyNames.get(s.parent_company_id)||""}))
+  ];
+  const unlinkedClaims=(claims||[]).filter((c:any)=>!c.product_id);
+  const matchInput=unlinkedClaims.map((claim:any,index:number)=>({
+    row_number:index+1,
+    product_name:claim.requested_name,
+    company_name:String(claim.requested_parent_name||"").split("·")[0].trim()
+  }));
+  const matchRows=matchInput.length?await apiRequest("rpc/admin_match_distributor_catalogue_rows",session,"POST",{
+    p_rows:matchInput,p_limit_per_row:30,p_search_all_companies:true
+  }):[];
+  const candidateIdsByClaim:Record<string,string[]>={};
+  const productMap=new Map<string,any>();
+  for(const matchRow of matchRows||[]){
+    const claim=unlinkedClaims[Number(matchRow.row_number)-1];
+    if(!claim)continue;
+    const candidateRows=Array.isArray(matchRow.candidates)?matchRow.candidates:[];
+    candidateIdsByClaim[claim.id]=candidateRows.map((c:any)=>String(c.product_id||c.id)).filter(Boolean);
+    for(const candidate of candidateRows){
+      const id=String(candidate.product_id||candidate.id||"");
+      if(!id)continue;
+      productMap.set(id,{
+        id,name:candidate.product_name,company_id:candidate.company_id,
+        subsidiary_company_id:candidate.subsidiary_company_id,division_id:candidate.division_id,brand_id:candidate.brand_id,
+        company_name:candidate.company_name||"",subsidiary_company_name:candidate.subsidiary_company_name||"",
+        strength_text:candidate.strength_text||"",strength_value:candidate.strength_value,strength_unit:candidate.strength_unit||"",
+        dosage_form:candidate.dosage_form||"",release_type:candidate.release_type||"",composition:candidate.composition||"",
+        product_variant:candidate.product_variant||"",verification_status:candidate.verification_status||"unverified",
+        pack_variants:Array.isArray(candidate.pack_variants)?candidate.pack_variants:[]
+      });
+    }
+  }
+  const products=[...productMap.values()];
+  const productIds=products.map((p:any)=>p.id);
   const aliases=productIds.length?await apiRequest("product_aliases?select=id,product_id,company_id,alias_name,normalized_alias&verification_status=eq.verified&product_id=in.("+productIds.join(",")+")&limit=10000",session):[];
   const claimIds=(claims||[]).map((c:any)=>c.id);
   const reviews=claimIds.length?await apiRequest("product_match_reviews?select=id,claim_id,candidate_product_id,submitted_product_name,match_level,confidence,match_reason,status,admin_note,created_at,reviewed_at&claim_id=in.("+claimIds.join(",")+")&limit=10000",session):[];
-  return {claims:claims||[],companies,products:products||[],aliases:aliases||[],reviews:reviews||[]};
+  return {claims:claims||[],companies,products,aliases:aliases||[],reviews:reviews||[],candidateIdsByClaim};
 }
 export async function saveProductMatchReviews(session:AuthSession,rows:Array<Record<string,unknown>>){
   if(!rows.length)return [];
