@@ -335,12 +335,12 @@ export async function lookupPostalPincode(pincode:string){
   if(!districtName||!stateName)throw new Error("The PIN directory contains incomplete location details.");
   return {pincode:pin,districtName,stateName};
 }
-async function resolvePostalPincode(session:AuthSession,pincode:string){
+async function resolvePostalPincode(pincode:string){
   const result=await lookupPostalPincode(pincode);
   return {...result,cached:true};
 }
 export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
-  const resolved=await resolvePostalPincode(session,pincode);
+  const resolved=await resolvePostalPincode(pincode);
   const known=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(resolved.pincode),session).catch(()=>[]);
   const location=Array.isArray(known)?known[0]||{}:{};
   return apiRequest("distributor_service_areas",session,"POST",{
