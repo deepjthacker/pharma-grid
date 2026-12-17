@@ -945,7 +945,8 @@ export type PublicDirectoryKind="product"|"company"|"division"|"brand"|"distribu
 export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:string){
   const decodedSlug=decodeURIComponent(slug);
   const productIdMatch=kind==="product"?decodedSlug.match(/--([0-9a-f]{8}-[0-9a-f-]{27,})$/i):null;
-  const nameSlug=productIdMatch?decodedSlug.slice(0,productIdMatch.index):decodedSlug;
+  const directoryIdMatch=(kind==="company"||kind==="division"||kind==="brand")?decodedSlug.match(/--([0-9a-f]{8}-[0-9a-f-]{27,})$/i):null;
+  const nameSlug=productIdMatch||directoryIdMatch?decodedSlug.slice(0,(productIdMatch||directoryIdMatch)!.index):decodedSlug;
   const query=nameSlug.replace(/-(\d+)-(\d+)-/g,"-$1.$2-").replace(/-/g," ").trim();
   const pattern="*"+encodeURIComponent(query)+"*";
   let rows:any[]=[];
@@ -983,7 +984,9 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
   }
   if(kind==="company"||kind==="division"||kind==="brand"){
     const table=kind==="company"?"companies":kind==="division"?"divisions":"brands";
-    rows=await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
+    rows=directoryIdMatch?.[1]
+      ? await apiRequest(table+"?select=*&id=eq."+encodeURIComponent(directoryIdMatch[1])+"&limit=1",publicReadSession).catch(()=>[])
+      : await apiRequest(table+"?select=*&name=ilike."+pattern+"&limit=20",publicReadSession);
   }else if(kind==="distributor"){
     const [accountRows,directoryRows]=await Promise.all([
       apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:query,p_limit:100}).catch(()=>[]),
@@ -1030,7 +1033,7 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
       if(Array.isArray(broader)&&broader.length)rows=[...broader,...(Array.isArray(rows)?rows:[])];
     }
   }
-  const matched=(Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===norm(slug))
+  const matched=(Array.isArray(rows)?rows:[]).find((row:any)=>norm(row.name||row.legal_business_name||row.distributor_accounts?.legal_business_name)===norm(nameSlug))
     ||(Array.isArray(rows)?rows[0]:null)||null;
   if(matched&&(kind==="division"||kind==="brand")){
     const parentIds=[matched.company_id,matched.subsidiary_company_id].filter(Boolean).map(String);
