@@ -1,0 +1,17 @@
+revoke all on function public.admin_find_catalogue_product_matches(jsonb) from public;
+revoke all on function public.admin_find_catalogue_product_matches(jsonb) from anon;
+revoke all on function public.flag_distributor_legal_profile_changes() from public;
+revoke all on function public.flag_distributor_legal_profile_changes() from anon;
+revoke all on function public.flag_distributor_legal_profile_changes() from authenticated;
+revoke all on function public.keep_directory_records_public_until_rejected() from public;
+revoke all on function public.keep_directory_records_public_until_rejected() from anon;
+revoke all on function public.keep_directory_records_public_until_rejected() from authenticated;
+revoke all on function private.audit_distributor_account_profile_changes() from public;
+revoke all on function private.audit_distributor_account_profile_changes() from anon;
+revoke all on function private.audit_distributor_account_profile_changes() from authenticated;
+revoke all on function private.log_distributor_document_audit() from public;
+revoke all on function private.log_distributor_document_audit() from anon;
+revoke all on function private.log_distributor_document_audit() from authenticated;
+revoke all on function private.audit_distributor_public_profile_changes() from public;
+revoke all on function private.audit_distributor_public_profile_changes() from anon;
+revoke all on function private.audit_distributor_public_profile_changes() from authenticated;
