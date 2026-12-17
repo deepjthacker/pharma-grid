@@ -1894,3 +1894,25 @@ body{overflow-x:hidden}
     border-radius: 12px !important;
   }
 }
+
+
+/* Restore a wider, more prominent main search area on the public homepage. */
+.public-shell .public-content{max-width:1200px}
+.public-shell .public-search{width:100%;max-width:none;box-sizing:border-box}
+@media(min-width:761px){
+  .public-shell .public-search .search-entry{display:flex!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:10px!important;width:100%!important}
+  .public-shell .public-search .search-entry>svg{flex:0 0 22px!important;align-self:center!important}
+  .public-shell .public-search .search-entry input.product-search-input{flex:1 1 460px!important;width:auto!important;min-width:300px!important;max-width:none!important;min-height:62px!important;box-sizing:border-box!important;padding:16px 18px!important;font-size:17px!important}
+  .public-shell .public-search .search-entry input.location-search-input{flex:.65 1 250px!important;width:auto!important;min-width:190px!important;max-width:320px!important;min-height:62px!important;box-sizing:border-box!important;padding:15px 14px!important;font-size:14px!important}
+  .public-shell .public-search .search-entry button{flex:0 0 auto!important;min-height:62px!important;padding:0 23px!important;font-size:14px!important}
+}
+@media(min-width:761px) and (max-width:980px){
+  .public-shell .public-search .search-entry{flex-wrap:wrap!important}
+  .public-shell .public-search .search-entry input.product-search-input{flex:1 1 calc(100% - 45px)!important;min-width:0!important}
+  .public-shell .public-search .search-entry input.location-search-input{flex:1 1 250px!important;max-width:none!important}
+}
+@media(max-width:760px){
+  .public-shell .public-content{max-width:100%;width:100%}
+  .public-shell .public-search{width:100%;max-width:none}
+  .public-shell .public-search .search-entry input.product-search-input{width:100%!important;height:68px!important;min-height:68px!important;font-size:18px!important}
+}
