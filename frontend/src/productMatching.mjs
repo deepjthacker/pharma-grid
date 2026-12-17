@@ -94,7 +94,6 @@ export function compareProducts(submitted,candidate,verifiedAliases=[],options={
  const missingIdentityData=[];
  if(Boolean(a.strengths.length)!==Boolean(b.strengths.length))missingIdentityData.push("strength");
  if(Boolean(a.dosageForm)!==Boolean(b.dosageForm))missingIdentityData.push("dosage form");
- if(Boolean(a.releaseType)!==Boolean(b.releaseType))missingIdentityData.push("release type");
  if(Boolean(a.composition)!==Boolean(b.composition))missingIdentityData.push("composition");
  if(Boolean(a.productVariant)!==Boolean(b.productVariant))missingIdentityData.push("product variant");
  if(missingIdentityData.length)return{level:"insufficient_data",confidence:0,reason:"Insufficient identity data: "+missingIdentityData.join(", ")+" is missing on one side. Request the exact details before linking.",candidateId:candidate.id};
