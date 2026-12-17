@@ -1198,3 +1198,14 @@ export async function fetchPublicCityDistributors(cityName:string){
  }
  return [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name));
 }
+
+export async function fetchAdminDistributorCatalogue(session:AuthSession,accountId:string){
+  if(!accountId)throw new Error("Select a distributor first.");
+  const rows=await apiRequest("rpc/admin_list_distributor_catalogue",session,"POST",{p_account_id:accountId});
+  return Array.isArray(rows)?rows:[];
+}
+export async function importAdminDistributorCatalogue(session:AuthSession,accountId:string,rows:Array<Record<string,unknown>>){
+  if(!accountId)throw new Error("Select a distributor first.");
+  if(!rows.length)throw new Error("Select a CSV containing product rows.");
+  return apiRequest("rpc/admin_import_distributor_catalogue",session,"POST",{p_account_id:accountId,p_rows:rows});
+}
