@@ -904,7 +904,7 @@ export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:stri
   }
   if(!districtId)throw new Error("Could not save the verified district.");
   await apiRequest("location_pincodes?on_conflict=pincode",session,"POST",{
-    pincode:resolved.pincode,district_id:districtId,state_id:stateId,source:resolved.cached?"local_cache":"postalpincode_api",last_checked_at:new Date().toISOString()
+    pincode:resolved.pincode,district_id:districtId,state_id:stateId,source:"postalpincode_api",last_checked_at:new Date().toISOString()
   },"resolution=merge-duplicates,return=representation");
   return {pincode:resolved.pincode,districtName,stateName};
 }
