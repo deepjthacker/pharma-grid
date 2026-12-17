@@ -878,7 +878,7 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
 }
 
 export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:string){
-  const resolved=await resolvePostalPincode(session,pincode);
+  const resolved=await resolvePostalPincode(pincode);
   const stateName=resolved.stateName,districtName=resolved.districtName;
   const stateRows=await apiRequest("location_states?select=id&name=eq."+encodeURIComponent(stateName),session);
   let stateId=stateRows?.[0]?.id;
