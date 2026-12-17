@@ -619,7 +619,7 @@ export async function fetchAdminQueue(session:AuthSession,kind:"applications"|"c
 }
 
 export async function fetchProductMatchingData(session:AuthSession){
-  const claims=await apiRequest("distributorship_claims?select=id,account_id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&scope=eq.product&status=eq.pending&distributor_accounts.account_status=eq.approved&order=submitted_at.asc&limit=500",session);
+  const claims=await apiRequest("distributorship_claims?select=id,account_id,scope,company_id,division_id,brand_id,product_id,requested_name,requested_parent_name,status,submitted_at,distributor_accounts(legal_business_name,business_city_name,business_district_name,business_state_name,account_status)&scope=eq.product&status=eq.pending&order=submitted_at.asc&limit=500",session);
   const [allCompanies,subsidiaries]=await Promise.all([
     apiRequest("companies?select=id,name,normalized_name&limit=3000",session),
     apiRequest("subsidiary_companies?select=id,name,parent_company_id&limit=3000",session)
