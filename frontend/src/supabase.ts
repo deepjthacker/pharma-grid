@@ -992,13 +992,13 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
       ? await apiRequest(table+"?select=*&id=eq."+encodeURIComponent(directoryIdMatch[1])+"&is_published=eq.true&limit=1",publicReadSession).catch(()=>[])
       : await apiRequest(table+"?select=*&name=ilike."+pattern+"&is_published=eq.true&limit=20",publicReadSession);
   }else if(kind==="distributor"){
+    const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
+    const normDistributor=normName;
     const accountRows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:distributorIdMatch?.[1]?"":query,p_limit:200}).catch(()=>[]);
     const matchedAccount=Array.isArray(accountRows)?accountRows.find((row:any)=>distributorIdMatch?.[1]?String(row.account_id)===String(distributorIdMatch[1]):normDistributor(row.display_name||row.legal_business_name)===normDistributor(query)):null;
     const accountId=distributorIdMatch?.[1]||matchedAccount?.account_id||"";
     const directoryFilter=accountId?"&distributor_account_id=eq."+encodeURIComponent(accountId):"&distributor_name=ilike."+pattern;
     const directoryRows=await apiRequest("distributorship_directory?select=id,distributor_name,company_id,company_name,division_name,category,location_city,location_district,territory,verification_status,company_match_status,distributor_account_id&status=eq.active&verification_status=eq.verified"+directoryFilter+"&order=company_name.asc&limit=1000",publicReadSession).catch(()=>[]);
-    const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
-    const normDistributor=normName;
     const grouped=new Map<string,any>();
     if(matchedAccount){const name=matchedAccount.display_name||matchedAccount.legal_business_name||"";grouped.set(String(matchedAccount.account_id),{...matchedAccount,name,legal_business_name:name,record_type:"distributor",companies:[]});}
     (Array.isArray(directoryRows)?directoryRows:[]).forEach((row:any)=>{
@@ -1216,13 +1216,13 @@ export async function fetchPublicNetworkStats():Promise<PublicDirectoryStats>{
 }
 export async function fetchPublicCityDistributors(cityName:string){
  const term=encodeURIComponent(cityName.trim());
- const path="distributorship_directory?select=distributor_name,company_name,division_name,location_city,location_district,territory&status=eq.active&verification_status=eq.verified&location_city=ilike."+term+"&order=distributor_name.asc";
+ const path="distributorship_directory?select=distributor_name,distributor_account_id,company_name,division_name,location_city,location_district,territory&status=eq.active&verification_status=eq.verified&location_city=ilike."+term+"&order=distributor_name.asc";
  const [first,second]=await Promise.all([apiRequest(path+"&limit=1000&offset=0",publicReadSession),apiRequest(path+"&limit=1000&offset=1000",publicReadSession)]);
  const rows=[...(Array.isArray(first)?first:[]),...(Array.isArray(second)?second:[])];
  const grouped=new Map<string,any>();
  for(const row of Array.isArray(rows)?rows:[]){
-  const name=String(row.distributor_name||"").trim(),key=name.toLocaleLowerCase();if(!key)continue;
-  const item=grouped.get(key)||{name,city:row.location_city||cityName,district:row.location_district||"",companies:[],territories:[]};
+  const name=String(row.distributor_name||"").trim(),key=String(row.distributor_account_id||name.toLocaleLowerCase());if(!key)continue;
+  const item=grouped.get(key)||{name,account_id:row.distributor_account_id||null,city:row.location_city||cityName,district:row.location_district||"",companies:[],territories:[]};
   if(row.company_name&&!item.companies.includes(row.company_name))item.companies.push(row.company_name);
   if(row.territory&&!item.territories.includes(row.territory))item.territories.push(row.territory);
   grouped.set(key,item);
