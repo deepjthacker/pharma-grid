@@ -1157,7 +1157,7 @@ export async function fetchPublicEntityProducts(kind:"company"|"division"|"brand
   const field=kind+"_id";
   const params=["select=*","is_published=eq.true","verification_status=neq.rejected","order=name.asc","limit=1000"];
   if(id)params.push(field+"=eq."+encodeURIComponent(id));
-  else if(entity?.name)params.push("company_name=ilike."+encodeURIComponent(entity.name));
+  else if(entity?.name)params.push(field.replace("_id","_name")+"=ilike."+encodeURIComponent(entity.name));
   if(query.trim())params.push("name=ilike.*"+encodeURIComponent(query.trim())+"*");
   if(id){
     const all:any[]=[];let offset=0;
