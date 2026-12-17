@@ -33,6 +33,7 @@ end;
 $function$;
 revoke all on function public.admin_match_distributor_catalogue_rows(jsonb,integer,boolean) from public, anon;
 grant execute on function public.admin_match_distributor_catalogue_rows(jsonb,integer,boolean) to authenticated;
+revoke all on function public.admin_match_distributor_catalogue_rows(jsonb,integer) from public, anon, authenticated;
 
 create or replace function public.admin_import_distributor_catalogue_selected(p_account_id uuid,p_rows jsonb)
 returns jsonb language plpgsql security definer set search_path=public
