@@ -319,23 +319,42 @@ export async function reviewAdminDirectoryProposal(session:AuthSession,id:string
 export async function withdrawMyDistributorClaim(session:AuthSession,claimId:string){
   return apiRequest("distributorship_claims?id=eq."+encodeURIComponent(claimId),session,"PATCH",{status:"withdrawn"});
 }
-export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
+async function resolvePostalPincode(session:AuthSession,pincode:string){
   const pin=pincode.trim();
   if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
-  const response=await fetch("https://api.postalpincode.in/pincode/"+encodeURIComponent(pin));
-  if(!response.ok)throw new Error("India Post PIN lookup is temporarily unavailable. Please retry.");
-  const payload=await response.json();
+  const cached=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(pin)+"&limit=1",session).catch(()=>[]);
+  const saved=Array.isArray(cached)?cached[0]:null;
+  if(saved?.district_id&&saved?.state_id){
+    const [districtRows,stateRows]=await Promise.all([
+      apiRequest("location_districts?select=name&id=eq."+encodeURIComponent(saved.district_id)+"&limit=1",session).catch(()=>[]),
+      apiRequest("location_states?select=name&id=eq."+encodeURIComponent(saved.state_id)+"&limit=1",session).catch(()=>[])
+    ]);
+    const districtName=String(districtRows?.[0]?.name||"").trim();
+    const stateName=String(stateRows?.[0]?.name||"").trim();
+    if(districtName&&stateName)return {pincode:pin,districtName,stateName,cached:true};
+  }
+  let response:Response;
+  try{response=await fetch("https://api.postalpincode.in/pincode/"+encodeURIComponent(pin),{signal:AbortSignal.timeout(10000)});}
+  catch{throw new Error("Postal PIN service is temporarily unreachable and this PIN is not in the saved directory. Please retry shortly.");}
+  if(!response.ok)throw new Error("Postal PIN service returned an error ("+response.status+"). Please retry shortly.");
+  let payload:any;
+  try{payload=await response.json();}catch{throw new Error("Postal PIN service returned an unreadable response. Please retry shortly.");}
   const result=Array.isArray(payload)?payload[0]:null;
   const records=result?.Status==="Success"&&Array.isArray(result.PostOffice)?result.PostOffice:[];
   if(!records.length)throw new Error("India Post could not find this PIN code. Check the number and try again.");
   const districts=Array.from(new Set(records.map((item:any)=>String(item.District||"").trim()).filter(Boolean)));
   const states=Array.from(new Set(records.map((item:any)=>String(item.State||"").trim()).filter(Boolean)));
-  if(districts.length!==1||states.length!==1)throw new Error("This PIN maps to multiple districts or states. Please contact Pharma Grid support.");
-  const known=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(pin),session).catch(()=>[]);
+  if(districts.length!==1||states.length!==1)throw new Error("This PIN maps to multiple districts or states. Manual review is required.");
+  return {pincode:pin,districtName:districts[0],stateName:states[0],cached:false};
+}
+
+export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
+  const resolved=await resolvePostalPincode(session,pincode);
+  const known=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(resolved.pincode),session).catch(()=>[]);
   const location=Array.isArray(known)?known[0]||{}:{};
   return apiRequest("distributor_service_areas",session,"POST",{
-    account_id:accountId,pincode:pin,district_id:location.district_id||null,state_id:location.state_id||null,
-    district_name:districts[0],state_name:states[0],verification_status:"self_declared"
+    account_id:accountId,pincode:resolved.pincode,district_id:location.district_id||null,state_id:location.state_id||null,
+    district_name:resolved.districtName,state_name:resolved.stateName,verification_status:"self_declared"
   });
 }
 export async function removeMyDistributorServiceArea(session:AuthSession,id:string){
@@ -868,17 +887,8 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
 }
 
 export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:string){
-  if(!/^\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
-  const response=await fetch("https://api.postalpincode.in/pincode/"+pincode);
-  if(!response.ok)throw new Error("Postal PIN verification service is unavailable.");
-  const payload=await response.json();
-  const result=Array.isArray(payload)?payload[0]:null;
-  const records=result?.Status==="Success"&&Array.isArray(result.PostOffice)?result.PostOffice:[];
-  if(!records.length)throw new Error("The PIN code was not found in the postal directory.");
-  const districts=Array.from(new Set(records.map((x:any)=>String(x.District||"").trim()).filter(Boolean)));
-  const states=Array.from(new Set(records.map((x:any)=>String(x.State||"").trim()).filter(Boolean)));
-  if(districts.length!==1||states.length!==1)throw new Error("This PIN maps to multiple districts or states. Manual review is required.");
-  const stateName=String(states[0]),districtName=String(districts[0]);
+  const resolved=await resolvePostalPincode(session,pincode);
+  const stateName=resolved.stateName,districtName=resolved.districtName;
   const stateRows=await apiRequest("location_states?select=id&name=eq."+encodeURIComponent(stateName),session);
   let stateId=stateRows?.[0]?.id;
   if(!stateId){
@@ -894,9 +904,9 @@ export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:stri
   }
   if(!districtId)throw new Error("Could not save the verified district.");
   await apiRequest("location_pincodes?on_conflict=pincode",session,"POST",{
-    pincode,district_id:districtId,state_id:stateId,source:"postalpincode_api",last_checked_at:new Date().toISOString()
+    pincode:resolved.pincode,district_id:districtId,state_id:stateId,source:resolved.cached?"local_cache":"postalpincode_api",last_checked_at:new Date().toISOString()
   },"resolution=merge-duplicates,return=representation");
-  return {pincode,districtName,stateName};
+  return {pincode:resolved.pincode,districtName,stateName};
 }
 
 export async function fetchAdminServiceAreas(session:AuthSession){
