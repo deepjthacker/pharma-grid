@@ -82,7 +82,6 @@ function PublicRecordPage({route}:{route:PublicRoute}){
   const [cityDistributors,setCityDistributors]=useState<any[]>([]);
   const [cityDistributorLoading,setCityDistributorLoading]=useState(false);
   const [cityDistributorError,setCityDistributorError]=useState("");
-  const [relatedDistributorSource,setRelatedDistributorSource]=useState<"product_listing"|"company_relationship">("product_listing");
   const [relatedDistributorsLoading,setRelatedDistributorsLoading]=useState(false);
   const [catalogueQuery,setCatalogueQuery]=useState("");
   const [catalogueProducts,setCatalogueProducts]=useState<any[]>([]);
@@ -106,11 +105,11 @@ function PublicRecordPage({route}:{route:PublicRoute}){
       setRelatedDistributorsLoading(true);
       fetchPublicCompanyDistributors(String(record.name||record.company_name),String(route.kind==="company"?record.id:record.company_id||"")).then(rows=>{if(active)setRelatedDistributors(rows);}).catch(()=>{}).finally(()=>{if(active)setRelatedDistributorsLoading(false);});
     }else if(route.kind==="product"&&record?.id){
-      setRelatedDistributorsLoading(true);setRelatedDistributorSource("product_listing");
+      setRelatedDistributorsLoading(true);
       fetchPublicProductDistributors([String(record.id)]).then(async rows=>{
         if(!active)return;
         if(Array.isArray(rows)&&rows.length){setRelatedDistributors(rows);setRelatedDistributorSource("product_listing");}
-        else if(record.company_name){const companyRows=await fetchPublicCompanyDistributors(String(record.company_name),String(record.company_id||""));if(active){setRelatedDistributors(companyRows);if(companyRows.length)setRelatedDistributorSource("company_relationship");}}
+        else if(record.company_name){const companyRows=await fetchPublicCompanyDistributors(String(record.company_name),String(record.company_id||""));if(active){setRelatedDistributors(companyRows);if(companyRows.length)}}
         else setRelatedDistributors([]);
       }).catch(()=>{}).finally(()=>{if(active)setRelatedDistributorsLoading(false);});
     }
