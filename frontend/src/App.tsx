@@ -1792,7 +1792,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>Account email *<input type="email" value={form.email} onChange={e=>field("email",e.target.value)} placeholder="name@business.com"/></label>
         <label>Mobile number *<input value={form.mobile} onChange={e=>field("mobile",e.target.value)} placeholder="10-digit mobile"/></label>
         <label>WhatsApp number<input value={form.whatsapp} onChange={e=>field("whatsapp",e.target.value)} placeholder="If different from mobile"/></label>
-        <label>GST number<input value={form.gstin} onChange={e=>field("gstin",e.target.value.toUpperCase())} placeholder="GSTIN (optional)"/></label>
+        <label>GST number<input value={form.gstin} maxLength={15} autoCapitalize="characters" onChange={e=>field("gstin",e.target.value.replace(/\s/g,"").toUpperCase())} placeholder="15-character GSTIN (optional)"/></label>
         <label>Drug licence number<input value={form.drugLicence} onChange={e=>field("drugLicence",e.target.value)} placeholder="Drug licence (optional)"/></label>
         <label>6-digit PIN code *<input inputMode="numeric" value={form.pincode} maxLength={6} onChange={e=>{field("pincode",e.target.value.replace(/\D/g,"").slice(0,6));setPinDistrict("");setPinState("");setPinStatus("");field("cityId","");field("cityName","");}} placeholder="Enter business PIN code"/></label>
         <label className="pin-lookup-label"><span>&nbsp;</span><button type="button" className="outline-button" disabled={checkingPin||form.pincode.length!==6} onClick={lookupDistributorPin}>{checkingPin?"Checking…":"Check PIN code"}</button></label>
