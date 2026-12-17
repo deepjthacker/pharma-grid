@@ -1149,8 +1149,8 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   const groupedRows=[...grouped.values()];
   const accountIds=groupedRows.map((row:any)=>row.account_id).filter(Boolean);
   if(accountIds.length){
-    const profiles=await apiRequest("distributor_public_profiles?select=account_id,public_whatsapp,public_phone,public_email,public_address&account_id=in.("+accountIds.map((id:string)=>encodeURIComponent(id)).join(",")+")",publicReadSession).catch(()=>[]);
-    const byAccount=new Map((Array.isArray(profiles)?profiles:[]).map((row:any)=>[String(row.account_id),row]));
+    const profiles=await apiRequest("distributor_public_profiles?select=account_id,public_listing_enabled,public_whatsapp,public_phone,public_email,public_address&account_id=in.("+accountIds.map((id:string)=>encodeURIComponent(id)).join(",")+")",publicReadSession).catch(()=>[]);
+    const byAccount=new Map((Array.isArray(profiles)?profiles:[]).filter((row:any)=>row.public_listing_enabled===true).map((row:any)=>[String(row.account_id),row]));
     groupedRows.forEach((row:any)=>Object.assign(row,byAccount.get(String(row.account_id))||{}));
   }
   return groupedRows.sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name)));
