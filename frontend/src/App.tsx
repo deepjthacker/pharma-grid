@@ -760,6 +760,8 @@ function ProductMatchingPage({session,onNotice}:{session:AuthSession;onNotice:(s
             const identity=parseProductIdentity(candidate.name,candidate.attributes);
             const detail=[identity.strengths.join(" + "),identity.dosageForm,identity.releaseType,identity.composition,...(candidate.attributes.packSizes||[])].filter(Boolean).join(" · ");
             const isDistinct=review.match_level==="distinct_product";
+            const isInsufficient=review.match_level==="insufficient_data";
+            const isNotLinkable=isDistinct||isInsufficient;
             const candidateCompanyMatches=!!company&&[candidate.companyId,candidate.subsidiaryCompanyId].filter(Boolean).includes(company.id);
             const masterStatus=candidate.verificationStatus==="verified"?"Verified master product":"Published · "+(candidate.verificationStatus||"unverified")+" master product";
             return <article className="match-result-card" key={review.id}>
@@ -773,7 +775,7 @@ function ProductMatchingPage({session,onNotice}:{session:AuthSession;onNotice:(s
               </div>}
             </article>;
           })}
-          {selectedReviews.some((r:any)=>{const c:any=productMap.get(r.candidate_product_id);return r.status==="pending_review"&&r.match_level!=="distinct_product"&&c?.verificationStatus==="verified"&&company&&[c.companyId,c.subsidiaryCompanyId].filter(Boolean).includes(company.id);})&&<label className="match-alias-option"><input type="checkbox" checked={addAlias} onChange={e=>setAddAlias(e.target.checked)}/> Save the submitted name as a verified alias only when company context matches and the master product is verified</label>}
+          {selectedReviews.some((r:any)=>{const c:any=productMap.get(r.candidate_product_id);return r.status==="pending_review"&&!["distinct_product","insufficient_data"].includes(r.match_level)&&c?.verificationStatus==="verified"&&company&&[c.companyId,c.subsidiaryCompanyId].filter(Boolean).includes(company.id);})&&<label className="match-alias-option"><input type="checkbox" checked={addAlias} onChange={e=>setAddAlias(e.target.checked)}/> Save the submitted name as a verified alias only when company context matches and the master product is verified</label>}
           <div className="detail-section"><label className="review-note-label">Administrator note <span>(required when requesting correction)</span><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Add evidence or explain what needs correction…"/></label></div>
         </>}
       </div>
