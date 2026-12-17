@@ -336,21 +336,8 @@ export async function lookupPostalPincode(pincode:string){
   return {pincode:pin,districtName,stateName};
 }
 async function resolvePostalPincode(session:AuthSession,pincode:string){
-  const pin=pincode.trim();
-  if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
-  const cached=await apiRequest("location_pincodes?select=pincode,district_id,state_id&pincode=eq."+encodeURIComponent(pin)+"&limit=1",session).catch(()=>[]);
-  const saved=Array.isArray(cached)?cached[0]:null;
-  if(saved?.district_id&&saved?.state_id){
-    const [districtRows,stateRows]=await Promise.all([
-      apiRequest("location_districts?select=name&id=eq."+encodeURIComponent(String(saved.district_id))+"&limit=1",session).catch(()=>[]),
-      apiRequest("location_states?select=name&id=eq."+encodeURIComponent(String(saved.state_id))+"&limit=1",session).catch(()=>[])
-    ]);
-    const districtName=String(districtRows?.[0]?.name||"").trim();
-    const stateName=String(stateRows?.[0]?.name||"").trim();
-    if(districtName&&stateName)return {pincode:pin,districtName,stateName,cached:true};
-  }
-  const result=await lookupPostalPincode(pin);
-  return {...result,cached:false};
+  const result=await lookupPostalPincode(pincode);
+  return {...result,cached:true};
 }
 export async function addMyDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
   const resolved=await resolvePostalPincode(session,pincode);
