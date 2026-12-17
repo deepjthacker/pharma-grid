@@ -390,16 +390,28 @@ export type PublicLocationState={id:string;name:string};
 export type PublicLocationDistrict={id:string;name:string;state_id:string};
 export type PublicLocationCity={id:string;name:string;district_id:string};
 export async function fetchPublicLocationOptions():Promise<{states:PublicLocationState[];districts:PublicLocationDistrict[];cities:PublicLocationCity[]}>{
-  const [states,districts,cities]=await Promise.all([
+  const [states,districts,masterCities,directoryRows]=await Promise.all([
     apiRequest("location_states?select=id,name&is_active=eq.true&order=name.asc&limit=100",publicReadSession),
     apiRequest("location_districts?select=id,name,state_id&order=name.asc&limit=5000",publicReadSession),
-    apiRequest("location_cities?select=id,name,district_id&is_verified=eq.true&order=name.asc&limit=20000",publicReadSession)
+    apiRequest("location_cities?select=id,name,district_id&is_verified=eq.true&order=name.asc&limit=20000",publicReadSession),
+    apiRequest("distributorship_directory?select=location_city,location_district&status=eq.active&verification_status=eq.verified&order=location_city.asc&limit=5000",publicReadSession)
   ]);
-  return {
-    states:Array.isArray(states)?states:[],
-    districts:Array.isArray(districts)?districts:[],
-    cities:Array.isArray(cities)?cities:[]
-  };
+  const stateRows=Array.isArray(states)?states:[];
+  const districtRows=Array.isArray(districts)?districts:[];
+  const cityMap=new Map<string,PublicLocationCity>();
+  for(const city of Array.isArray(masterCities)?masterCities:[]){
+    cityMap.set(String(city.id),{id:String(city.id),name:String(city.name),district_id:String(city.district_id)});
+  }
+  const normalize=(value:unknown)=>{const v=String(value||"").toLocaleLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/district$/,"");if(v==="kutch"||v==="kachchh")return "kachchh";if(v==="ahmadabad"||v==="ahmedabad")return "ahmedabad";return v;};
+  for(const row of Array.isArray(directoryRows)?directoryRows:[]){
+    const cityName=String(row.location_city||"").trim(),districtName=String(row.location_district||"").trim();
+    if(!cityName||!districtName)continue;
+    const district=districtRows.find((item:any)=>normalize(item.name)===normalize(districtName));
+    if(!district)continue;
+    const key=String(district.id)+"|"+normalize(cityName);
+    if(!cityMap.has(key))cityMap.set(key,{id:"directory:"+key,name:cityName,district_id:String(district.id)});
+  }
+  return {states:stateRows,districts:districtRows,cities:[...cityMap.values()].sort((a,b)=>a.name.localeCompare(b.name))};
 }
 export type AdminDistributorLocation={id:string;name:string;district_id:string;district_name:string;state_id:string;state_name:string};
 export async function fetchAdminDistributorLocations(session:AuthSession):Promise<AdminDistributorLocation[]>{
@@ -1116,9 +1128,12 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   const grouped=new Map<string,any>();
   (Array.isArray(rows)?rows:[]).forEach((row:any)=>{
     const key=norm(row.distributor_name);if(!key)return;
-    const entry=grouped.get(key)||{name:row.distributor_name,record_type:"distributor",account_id:row.distributor_account_id||null,locations:[],relationships:[]};
+    const entry=grouped.get(key)||{name:row.distributor_name,record_type:"distributor",account_id:row.distributor_account_id||null,locations:[],location_cities:[],location_districts:[],relationships:[]};
     const location=[row.location_city,row.location_district,row.territory].filter(Boolean).join(", ");
     if(location&&!entry.locations.includes(location))entry.locations.push(location);
+    const city=String(row.location_city||"").trim(),district=String(row.location_district||"").trim();
+    if(city&&!entry.location_cities.includes(city))entry.location_cities.push(city);
+    if(district&&!entry.location_districts.includes(district))entry.location_districts.push(district);
     const relationship={division_name:row.division_name,category:row.category,territory:row.territory};
     if(!entry.relationships.some((x:any)=>JSON.stringify(x)===JSON.stringify(relationship)))entry.relationships.push(relationship);
     if(!entry.account_id&&row.distributor_account_id)entry.account_id=row.distributor_account_id;
