@@ -1109,16 +1109,21 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
 }
 export async function fetchPublicCompanyDistributors(companyName:string,companyId?:string){
   const pattern=encodeURIComponent(companyName.trim());
-  const select="select=id,distributor_name,company_name,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified&order=distributor_name.asc&limit=1000";
+  const select="select=id,distributor_name,company_name,company_id,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified&order=distributor_name.asc&limit=1000";
+  const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/limited$/,"ltd").trim();
   let rows:any[]=[];
   if(companyId){
-    // A canonical company ID is authoritative. Never fall back to a name query:
-    // similarly named companies must not inherit each other's distributor links.
     rows=await apiRequest("distributorship_directory?"+select+"&company_id=eq."+encodeURIComponent(companyId),publicReadSession).catch(()=>[]);
+    if(!Array.isArray(rows)||rows.length===0){
+      // Legacy verified relationships may not yet have a canonical company_id.
+      // Include only exact-name legacy rows with a NULL company_id; never rows
+      // already assigned to a different company.
+      const legacy=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);
+      rows=(Array.isArray(legacy)?legacy:[]).filter((row:any)=>!row.company_id&&norm(row.company_name)===norm(companyName));
+    }
   }else{
     rows=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);
   }
-  const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/limited$/,"ltd").trim();
   if((!Array.isArray(rows)||rows.length===0)&&!companyId&&companyName.trim()){
     const firstToken=encodeURIComponent(companyName.trim().split(/\s+/)[0]);
     const candidates=await apiRequest("distributorship_directory?"+select+"&company_name=ilike.*"+firstToken+"*",publicReadSession).catch(()=>[]);
@@ -1164,10 +1169,16 @@ export async function fetchPublicEntityProducts(kind:"company"|"division"|"brand
       all.push(...page);offset+=page.length;
       if(page.length<1000)break;
     }
-    // When an entity has a canonical ID, only its explicit foreign-key
-    // relationships are valid. A name-based fallback can attach another
-    // company's products to a division or brand with a similar name.
-    return all.map((row:any)=>({...row,record_type:"product"}));
+    // Keep canonical-ID matches authoritative. If no linked rows exist,
+    // permit only legacy products with a NULL foreign key and an exact
+    // normalized entity-name match; never pull records linked elsewhere.
+    if(all.length)return all.map((row:any)=>({...row,record_type:"product"}));
+    const term=query.trim()||String(entity?.name||"");
+    const found=await searchPublicDirectory("Product",term);
+    const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g," ").trim();
+    return (Array.isArray(found)?found:[])
+      .filter((row:any)=>!row[field]&&norm(row[field.replace("_id","_name")]||"")===norm(entity?.name))
+      .map((row:any)=>({...row,record_type:"product"}));
   }
   const term=query.trim()||String(entity?.name||"");
   const found=await searchPublicDirectory("Product",term);
