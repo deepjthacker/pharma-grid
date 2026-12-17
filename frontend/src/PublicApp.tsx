@@ -234,7 +234,7 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
   const selectedState=locationStates.find((item:any)=>item.id===selectedStateId);
   const selectedDistrict=locationDistricts.find((item:any)=>item.id===selectedDistrictId);
   const selectedCity=locationCities.find((item:any)=>item.id===selectedCityId);
-  const normalizeLocation=(value:any)=>String(value||"").toLocaleLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/district$/,"");
+  const normalizeLocation=(value:any)=>{const normalized=String(value||"").toLocaleLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/district$/,"");if(normalized==="kutch"||normalized==="kachchh")return "kachchh";if(normalized==="ahmadabad"||normalized==="ahmedabad")return "ahmedabad";return normalized;};
   const locationQuery=[selectedCity?.name,selectedDistrict?.name,selectedState?.name].filter(Boolean).join(", ");
   const isInSelectedLocation=(distributor:any)=>{
     if(selectedCity)return normalizeLocation(distributor.business_city_name)===normalizeLocation(selectedCity.name);
@@ -254,7 +254,7 @@ function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{s
         let allListings=Array.isArray(listings)?listings:[];
         const companyProducts=rows.filter((row:any)=>(row.record_type||"product")==="product"&&row.company_name);
         const represented=await Promise.all(companyProducts.map(async product=>({productId:String(product.id),distributors:await fetchPublicCompanyDistributors(String(product.company_name),String(product.company_id||"")).catch(()=>[])})));
-        const fallbackListings=companyProducts.flatMap((product:any)=>represented.filter(group=>group.productId===String(product.id)).flatMap(group=>group.distributors.map((d:any)=>({product_id:product.id,account_id:d.account_id,display_name:d.name,business_city_name:(d.locations||[])[0]||"",business_district_name:"",business_state_name:"",company_relationship:true}))));
+        const fallbackListings=companyProducts.flatMap((product:any)=>represented.filter(group=>group.productId===String(product.id)).flatMap(group=>group.distributors.map((d:any)=>{const cityName=(d.location_cities||[])[0]||"";const districtName=(d.location_districts||[])[0]||"";const district=locationDistricts.find((item:any)=>normalizeLocation(item.name)===normalizeLocation(districtName));const stateName=locationStates.find((item:any)=>item.id===district?.state_id)?.name||"";return {product_id:product.id,account_id:d.account_id,display_name:d.name,business_city_name:cityName,business_district_name:districtName,business_state_name:stateName,company_relationship:true};})));
         const listingKeys=new Set(allListings.map((d:any)=>String(d.product_id)+"|"+String(d.account_id||d.display_name||d.legal_business_name)));
         allListings=[...allListings,...fallbackListings.filter((d:any)=>{const key=String(d.product_id)+"|"+String(d.account_id||d.display_name||d.legal_business_name);if(listingKeys.has(key))return false;listingKeys.add(key);return true;})];
         setDistributorRows(allListings);setSubstituteCountsLoading(true);const counts=await Promise.all(productIds.map(async(id:string)=>{try{const matches=await fetchPublicProductSubstitutes(id);return [id,Array.isArray(matches)?matches.length:0] as const;}catch{return [id,0] as const;}}));setSubstituteCounts(Object.fromEntries(counts));setSubstituteCountsLoading(false);}
