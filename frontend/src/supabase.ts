@@ -992,6 +992,10 @@ export async function fetchPublicDirectoryRecord(kind:PublicDirectoryKind,slug:s
       ? await apiRequest(table+"?select=*&id=eq."+encodeURIComponent(directoryIdMatch[1])+"&is_published=eq.true&limit=1",publicReadSession).catch(()=>[])
       : await apiRequest(table+"?select=*&name=ilike."+pattern+"&is_published=eq.true&limit=20",publicReadSession);
   }else if(kind==="distributor"){
+    if(distributorIdMatch?.[1]){
+      const profile=await apiRequest("rpc/get_public_distributor_profile",publicReadSession,"POST",{p_account_id:distributorIdMatch[1]}).catch(()=>null);
+      return profile&&typeof profile==="object"&&!Array.isArray(profile)?profile:null;
+    }
     const normName=(value:string)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"").trim();
     const normDistributor=normName;
     const accountRows=await apiRequest("rpc/search_public_distributors",publicReadSession,"POST",{p_query:distributorIdMatch?.[1]?"":query,p_limit:200}).catch(()=>[]);
