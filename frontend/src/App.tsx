@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { strFromU8, unzipSync } from "fflate";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { lookupPostalPincode, inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchPublicDirectoryStats, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorCatalogue, matchAdminDistributorCatalogueRows, searchAdminCatalogueCompanies, submitAdminDistributorCatalogueProposals, importAdminDistributorCatalogue, fetchAdminDistributorLocations, fetchAdminDistributorshipDirectory, updateAdminDistributorshipDirectory, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, addAdminDistributorServiceArea, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, addMyDistributorServiceArea, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship } from "./supabase";
+import { lookupPostalPincode, inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchPublicDirectoryStats, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, linkAdminDistributorshipClaim, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorCatalogue, matchAdminDistributorCatalogueRows, searchAdminCatalogueCompanies, submitAdminDistributorCatalogueProposals, importAdminDistributorCatalogue, fetchAdminDistributorLocations, fetchAdminDistributorshipDirectory, updateAdminDistributorshipDirectory, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, addAdminDistributorServiceArea, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, addMyDistributorServiceArea, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship } from "./supabase";
 import { findProductMatches, parseProductIdentity } from "./productMatching.mjs";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
@@ -497,6 +497,13 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [accountDetails,setAccountDetails]=useState<any>(null);
+  const [detailsLoading,setDetailsLoading]=useState(false);
+  const [documentBusy,setDocumentBusy]=useState("");
+  const [linkQuery,setLinkQuery]=useState("");
+  const [linkResults,setLinkResults]=useState<any[]>([]);
+  const [linkBusy,setLinkBusy]=useState(false);
+  const [linkError,setLinkError]=useState("");
   const load=async()=>{
     setLoading(true);setError("");
     try { const rows=await fetchAdminQueue(session,kind);setRecords(rows);setSelectedId(current=>rows.some((r:any)=>r.id===current)?current:(rows[0]?.id||"")); }
@@ -510,6 +517,40 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
   });
   const selected=records.find(row=>row.id===selectedId)||filtered[0];
   const business=selected?.distributor_accounts||{};
+  useEffect(()=>{
+    setLinkQuery(selected?.requested_name||"");setLinkResults([]);setLinkError("");
+  },[selectedId]);
+  useEffect(()=>{
+    if(!isApps||!selected?.account_id){setAccountDetails(null);return;}
+    let active=true;setDetailsLoading(true);
+    fetchAdminDistributor360(session,selected.account_id).then(data=>{if(active)setAccountDetails(data);})
+      .catch(e=>{if(active)setError(e instanceof Error?e.message:"Could not load business verification documents.");})
+      .finally(()=>{if(active)setDetailsLoading(false);});
+    return ()=>{active=false;};
+  },[session,isApps,selected?.account_id]);
+  const searchClaimMaster=async()=>{
+    if(!selected||isApps)return;
+    const scope=selected.scope as "company"|"division"|"brand"|"product";
+    const term=linkQuery.trim()||selected.requested_name||"";
+    if(term.length<2){setLinkError("Enter at least two characters to search.");return;}
+    setLinkBusy(true);setLinkError("");setLinkResults([]);
+    try{const rows=await searchDistributorDirectory(session,scope,term);setLinkResults(Array.isArray(rows)?rows:[]);if(!rows?.length)setLinkError("No published master records matched. Add or correct the directory record first, then return to link this claim.");}
+    catch(e){setLinkError(e instanceof Error?e.message:"Master directory search failed.");}
+    finally{setLinkBusy(false);}
+  };
+  const linkClaimMaster=async(match:any)=>{
+    if(!selected)return;
+    setLinkBusy(true);setLinkError("");
+    try{await linkAdminDistributorshipClaim(session,selected.id,String(match.id));onNotice("Claim linked to "+match.name+" and returned to pending review.");setLinkResults([]);await load();}
+    catch(e){setLinkError(e instanceof Error?e.message:"Could not link the claim to the selected master record.");}
+    finally{setLinkBusy(false);}
+  };
+  const openReviewDocument=async(doc:any)=>{
+    setDocumentBusy(doc.id);setError("");
+    try{const url=await createAdminDistributorDocumentUrl(session,doc.id);window.open(url,"_blank","noopener,noreferrer");}
+    catch(e){setError(e instanceof Error?e.message:"Could not open the private verification document.");}
+    finally{setDocumentBusy("");}
+  };
   const decide=async(decision:"approved"|"rejected"|"correction_requested")=>{
     if(!selected)return;
     if((decision==="rejected"||decision==="correction_requested")&&!note.trim()){onNotice("Add a review note before rejecting or requesting a correction.");return;}
@@ -545,12 +586,16 @@ function ReviewPage({kind,session,onNotice}:{kind:"applications"|"claims";sessio
       <div className="review-detail-panel">
         {!selected?<div className="empty-list">Select a pending item to review its details.</div>:<>
           <div className="detail-header"><div><p className="eyebrow">SELECTED SUBMISSION</p><h3>{isApps?business.legal_business_name:rowName(selected)}</h3><span className="detail-subtitle">{isApps?"Distributor account application":"Individual "+selected.scope+" claim"} · {new Date(selected.submitted_at).toLocaleString("en-IN")}</span></div><span className="status-tag">Pending review</span></div>
-          {isApps?<div className="detail-section"><h4>Business and contact information</h4><div className="detail-grid">
+          {isApps?<><div className="detail-section"><h4>Business and contact information</h4><div className="detail-grid">
             <div><small>Contact person</small><b>{business.contact_person||"—"}</b></div><div><small>Mobile number</small><b>{business.contact_mobile||"—"}</b></div>
             <div><small>Login email</small><b>{business.login_email||"—"}</b></div><div><small>Business PIN</small><b>{business.business_pincode||"—"}</b></div>
             <div><small>City / town</small><b>{business.business_city_name||"—"}</b></div><div><small>District / state</small><b>{[business.business_district_name,business.business_state_name].filter(Boolean).join(", ")||"—"}</b></div>
+            <div><small>GSTIN</small><b>{business.gstin||accountDetails?.account?.gstin||"Not provided"}</b></div><div><small>Drug licence number</small><b>{business.drug_license_number||accountDetails?.account?.drug_license_number||"Not provided"}</b></div>
             <div className="wide"><small>Business address</small><b>{business.business_address||"—"}</b></div>
-          </div></div>:<div className="detail-section"><h4>Claim details</h4><div className="detail-grid"><div><small>Claim scope</small><b>{selected.scope}</b></div><div><small>Requested record</small><b>{selected.requested_name}</b></div><div><small>Coverage city</small><b>{selected.location_cities?.name||"Not specified"}</b></div><div className="wide"><small>Parent company / hierarchy supplied</small><b>{selected.requested_parent_name||"Not supplied"}</b></div><div className="wide"><small>Distributor</small><b>{business.legal_business_name||"—"}</b></div></div></div>}
+          </div></div>
+          <div className="detail-section"><h4>Verification documents</h4>{detailsLoading?<p className="muted">Loading uploaded documents…</p>:!(accountDetails?.documents||[]).length?<p className="muted">No GST or drug-licence proof has been uploaded. The registration contains applicant-entered details only.</p>:<div className="review-document-list">{accountDetails.documents.map((doc:any)=><article key={doc.id}><div><b>{doc.document_label||doc.document_type}</b><small>{[doc.document_number,doc.original_filename,doc.expires_on?"Expires "+doc.expires_on:""].filter(Boolean).join(" · ")}</small><small>Uploaded {doc.uploaded_at?new Date(doc.uploaded_at).toLocaleString("en-IN"):"—"} · {statusLabel(doc.verification_status)}</small>{doc.review_note&&<small>Review note: {doc.review_note}</small>}</div><button type="button" className="outline-button" disabled={documentBusy===doc.id} onClick={()=>void openReviewDocument(doc)}>{documentBusy===doc.id?"Opening…":"View document"}</button></article>)}</div>}</div></>:<><div className="detail-section"><h4>Claim details</h4><div className="detail-grid"><div><small>Claim scope</small><b>{selected.scope}</b></div><div><small>Requested record</small><b>{selected.requested_name}</b></div><div><small>Coverage city</small><b>{selected.location_cities?.name||"Not specified"}</b></div><div className="wide"><small>Parent company / hierarchy supplied</small><b>{selected.requested_parent_name||"Not supplied"}</b></div><div className="wide"><small>Distributor</small><b>{business.legal_business_name||"—"}</b></div></div></div>
+            {!selected[selected.scope+"_id"]&&<div className="detail-section"><h4>Link to a master directory record</h4><p className="muted">This claim is not linked to a published master record. Search across the directory and select the exact company, division, brand or product before approval.</p><div className="search-field"><Search size={16}/><input value={linkQuery} onChange={e=>setLinkQuery(e.target.value)} placeholder={"Search "+selected.scope+" name"}/><button type="button" className="outline-button" disabled={linkBusy} onClick={()=>void searchClaimMaster()}>{linkBusy?"Searching…":"Search"}</button></div>{linkError&&<p className="auth-error">{linkError}</p>}{linkResults.map((match:any)=><div className="review-link-result" key={match.id}><div><b>{match.name}</b><small>{[match.companies?.name||match.company_name,match.divisions?.name,match.brands?.name,match.strength_text,match.dosage_form,match.verification_status].filter(Boolean).join(" · ")}</small></div><button type="button" className="primary-button small" disabled={linkBusy} onClick={()=>void linkClaimMaster(match)}>Link record</button></div>)}</div>}
+          </>}
           <div className="detail-section"><h4>Administrator decision</h4><label className="review-note-label">Review note <span>(required for correction or rejection)</span><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Record what you checked or what needs correction…"/></label><div className="decision-actions"><button className="outline-button" disabled={busy} onClick={()=>decide("rejected")}>Reject</button><button className="outline-button" disabled={busy} onClick={()=>decide("correction_requested")}>Request correction</button><button className="primary-button small" disabled={busy} onClick={()=>decide("approved")}>{busy?"Saving…":isApps?"Approve account":"Approve this claim"}</button></div><p className="decision-footnote">This decision is saved in the database and recorded in the audit log.</p></div>
         </>}
       </div>
