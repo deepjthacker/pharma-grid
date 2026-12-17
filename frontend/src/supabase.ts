@@ -322,21 +322,17 @@ export async function withdrawMyDistributorClaim(session:AuthSession,claimId:str
 export async function lookupPostalPincode(pincode:string){
   const pin=pincode.trim();
   if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
-  let response:Response;
-  try{
-    response=await fetch(SUPABASE_URL+"/functions/v1/postal-pincode-lookup?pincode="+encodeURIComponent(pin),{
-      method:"GET",
-      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"},
-      signal:AbortSignal.timeout(15000)
-    });
-  }catch{
-    throw new Error("PIN lookup service is temporarily unreachable. Please check your connection and retry.");
-  }
-  const payload=await response.json().catch(()=>null);
-  if(!response.ok)throw new Error(String(payload?.error||("PIN lookup failed (HTTP "+response.status+").")));
-  const districtName=String(payload?.districtName||"").trim();
-  const stateName=String(payload?.stateName||"").trim();
-  if(!districtName||!stateName)throw new Error("The postal service returned incomplete PIN details.");
+  const response=await fetch(SUPABASE_URL+"/rest/v1/postal_pincode_directory?select=pincode,district_name,state_name,mapping_status&pincode=eq."+encodeURIComponent(pin)+"&order=district_name.asc",{
+    method:"GET",
+    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"}
+  });
+  const rows=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error("PIN directory lookup failed (HTTP "+response.status+").");
+  if(!Array.isArray(rows)||rows.length===0)throw new Error("This PIN code is not present in the Pharma Grid PIN directory. Please contact the administrator for verification.");
+  if(rows.length!==1||rows.some((row:any)=>row.mapping_status==="ambiguous"))throw new Error("This PIN code has multiple area mappings. Please contact the administrator to confirm the correct district.");
+  const districtName=String(rows[0].district_name||"").trim();
+  const stateName=String(rows[0].state_name||"").trim();
+  if(!districtName||!stateName)throw new Error("The PIN directory contains incomplete location details.");
   return {pincode:pin,districtName,stateName};
 }
 async function resolvePostalPincode(session:AuthSession,pincode:string){
