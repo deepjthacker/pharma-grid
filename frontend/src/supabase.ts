@@ -913,6 +913,11 @@ export async function updateAdminServiceArea(session:AuthSession,id:string,statu
   return apiRequest("rpc/admin_review_distributor_service_area",session,"POST",{p_service_area_id:id,p_decision:status,p_note:note.trim()||null});
 }
 
+export async function addAdminDistributorServiceArea(session:AuthSession,accountId:string,pincode:string){
+  if(!accountId)throw new Error("Select a distributor first.");
+  if(!/^\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
+  return apiRequest("rpc/admin_add_distributor_service_area",session,"POST",{p_account_id:accountId,p_pincode:pincode});
+}
 export async function fetchAdminCoverageData(session:AuthSession){
   return apiRequest("distributorship_claims?select=*,distributor_accounts(legal_business_name,account_status),companies(name),divisions(name),brands(name),products(name),location_cities(name)&order=submitted_at.desc&limit=5000",session);
 }
