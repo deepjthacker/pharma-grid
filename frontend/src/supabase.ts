@@ -873,7 +873,7 @@ export async function saveAdminLocationFromPin(session:AuthSession,pincode:strin
     cityId=Array.isArray(created)?created[0]?.id:created?.id;
   }
   if(!cityId)throw new Error("Could not create or verify the city record.");
-  await apiRequest("location_pincodes?on_conflict=pincode",session,"POST",{pincode,district_id:districtId,state_id:stateId,source:"postalpincode_api",last_checked_at:new Date().toISOString()},"resolution=merge-duplicates,return=representation");
+  await apiRequest("location_pincodes?on_conflict=pincode",session,"POST",{pincode,district_id:districtId,state_id:stateId,source:"postal_csv_directory",last_checked_at:new Date().toISOString()},"resolution=merge-duplicates,return=representation");
   return {stateId,districtId,cityId};
 }
 
@@ -895,7 +895,7 @@ export async function verifyAndSaveAdminPincode(session:AuthSession,pincode:stri
   }
   if(!districtId)throw new Error("Could not save the verified district.");
   await apiRequest("location_pincodes?on_conflict=pincode",session,"POST",{
-    pincode:resolved.pincode,district_id:districtId,state_id:stateId,source:"postalpincode_api",last_checked_at:new Date().toISOString()
+    pincode:resolved.pincode,district_id:districtId,state_id:stateId,source:"postal_csv_directory",last_checked_at:new Date().toISOString()
   },"resolution=merge-duplicates,return=representation");
   return {pincode:resolved.pincode,districtName,stateName};
 }
@@ -905,7 +905,7 @@ export async function fetchAdminServiceAreas(session:AuthSession){
     apiRequest("distributor_service_areas?select=id,account_id,pincode,district_name,state_name,verification_status,review_note,reviewed_at,reviewed_by,created_at,distributor_accounts(legal_business_name,account_status)&order=created_at.desc&limit=10000",session),
     apiRequest("location_pincodes?select=pincode,source,last_checked_at&limit=10000",session)
   ]);
-  const verified=new Set((Array.isArray(pins)?pins:[]).filter((pin:any)=>pin.source==="postalpincode_api").map((pin:any)=>String(pin.pincode).trim()));
+  const verified=new Set((Array.isArray(pins)?pins:[]).filter((pin:any)=>pin.source==="postal_csv_directory").map((pin:any)=>String(pin.pincode).trim()));
   return (Array.isArray(areas)?areas:[]).map((area:any)=>({...area,pin_verified:verified.has(String(area.pincode).trim())}));
 }
 export async function updateAdminServiceArea(session:AuthSession,id:string,status:string,note:string){
