@@ -1821,7 +1821,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
       },{
         display_name:business,public_phone:mobile,public_whatsapp:String(raw.whatsapp||mobile).trim(),
         public_email:email,public_address:address,city_name:city,district_name:district,state_name:state,
-        public_listing_enabled:false
+        public_listing_enabled:true
       });
       await updateAdminDistributorImportRow(session,row.id,{linked_account_id:account.id,import_status:"linked_to_account"});
       await load();
