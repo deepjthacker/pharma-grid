@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {compareProducts,parseProductIdentity} from "./productMatching.mjs";
+import {compareProducts,parseProductIdentity,isCatalogueCandidateCompatible} from "./productMatching.mjs";
 const companyId="company-a",p=(id,name,attributes)=>({id,name,companyId,attributes});
 test("Atorva 20 and 40 are separate products",()=>{const r=compareProducts(p("s","Atorva 20 Tablet"),p("c","Atorva 40 Tablet"));assert.equal(r.level,"distinct_product");assert.match(r.reason,/Different strength/);});
 test("formatting variants of the same strength normalize",()=>{assert.equal(compareProducts(p("s","Atorva 20mg Tablet"),p("c","Atorva 20 mg Tablets")).level,"exact_identity");});
@@ -24,3 +24,24 @@ test("cross-company strength conflicts remain distinct products",()=>{const r=co
 test("product-first matching can review a product when submitted company is missing",()=>{const r=compareProducts({id:"s",name:"Atorva 20 Tablet"},p("c","Atorva 20 Tablet"),[],{allowCompanyMismatch:true});assert.equal(r.level,"possible_match");assert.match(r.reason,/company context is missing/i);});
 test("a matching subsidiary company is valid canonical company context",()=>{const r=compareProducts({id:"s",name:"Vitamin C 500mg Tablet",companyId:"subsidiary-a"},{...p("c","Vitamin C 500mg Tablet"),companyId:"parent-a",subsidiaryCompanyId:"subsidiary-a"},[],{allowCompanyMismatch:true});assert.equal(r.level,"exact_identity");});
 test("product-first review blocks a candidate when source strength is missing",()=>{const r=compareProducts({id:"s",name:"Apriglim M Tablet",companyId:"company-a"},{...p("c","Apriglim M 1 tablet"),companyId:"company-b"},[],{allowCompanyMismatch:true});assert.equal(r.level,"insufficient_data");assert.match(r.reason,/strength is missing/i);});
+
+test("catalogue candidate hides a strength conflict parsed from the master product name",()=>{
+ const row={product_name:"Dolo 650 Tablet",strength:"500 mg"};
+ const candidate={product_id:"p1",product_name:"Dolo 650 Tablet",company_id:"company-b"};
+ assert.equal(isCatalogueCandidateCompatible(row,candidate),false);
+});
+test("catalogue candidate accepts matching strength when master name omits the unit",()=>{
+ const row={product_name:"Dolo 650 Tablet",strength:"650 mg"};
+ const candidate={product_id:"p1",product_name:"Dolo 650 Tablet",company_id:"company-b"};
+ assert.equal(isCatalogueCandidateCompatible(row,candidate),true);
+});
+test("catalogue candidate requires supplied composition to be confirmed",()=>{
+ const row={product_name:"Medicine Tablet",composition:"Paracetamol 500 mg"};
+ const candidate={product_id:"p1",product_name:"Medicine Tablet",company_id:"company-b"};
+ assert.equal(isCatalogueCandidateCompatible(row,candidate),false);
+});
+test("catalogue candidate blocks a different registered pack",()=>{
+ const row={product_name:"Medicine Tablet",pack_size:"10 tablets"};
+ const candidate={product_id:"p1",product_name:"Medicine Tablet",pack_variants:["15 tablets"],company_id:"company-b"};
+ assert.equal(isCatalogueCandidateCompatible(row,candidate),false);
+});
