@@ -2131,3 +2131,19 @@ body{overflow-x:hidden}
 .support-admin-note{display:grid;gap:4px;margin-top:10px;padding:10px;border-radius:8px;background:#eef6f5;color:#345b64;font-size:11px}
 .support-admin-note span{white-space:pre-wrap;line-height:1.5}
 @media(max-width:600px){.support-form-footer{align-items:stretch;flex-direction:column}.support-form-footer .primary-button{width:100%}.support-request-list>article{grid-template-columns:1fr}.support-admin-head{flex-direction:column}}
+
+
+/* District-first distributor delivery coverage */
+.service-area-editor{display:grid;gap:14px;margin:18px 0}
+.service-area-mode{display:flex;gap:8px;border-bottom:1px solid #e3ebf0;padding-bottom:10px}
+.service-area-mode button{border:1px solid #dce6ec;border-radius:8px;padding:9px 13px;background:#fff;color:#496477;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.service-area-mode button.active{border-color:#1a8587;background:#eaf5f4;color:#126b70}
+.service-area-district-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.service-area-district-add label{grid-column:1/-1;color:#38556a;font-size:12px;font-weight:700}
+.service-area-district-add select{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #d7e2e9;border-radius:8px;background:#fff;color:#27465c;font:inherit;font-size:13px}
+.service-area-pin-fallback{margin-top:12px;padding-top:12px;border-top:1px solid #e5edf2}
+.service-area-pin-fallback summary{color:#416277;font-size:12px;font-weight:700;cursor:pointer}
+.service-area-pin-fallback p{margin:8px 0}
+.service-area-list>article{align-items:flex-start}
+.service-area-list>article>div{min-width:0}
+@media(max-width:620px){.service-area-district-add{grid-template-columns:1fr}.service-area-district-add .primary-button{width:100%}.service-area-mode{display:grid;grid-template-columns:1fr 1fr}.service-area-mode button{padding:10px 6px}}
