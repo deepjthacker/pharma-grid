@@ -1566,3 +1566,7 @@ export async function searchDistributorCatalogueMasterCompanies(session:AuthSess
   const pattern=encodeURIComponent(term.replace(/[(),]/g," "));
   return apiRequest("companies?select=id,name&is_published=eq.true&name=ilike.*"+pattern+"*&order=name.asc&limit=30",session);
 }
+
+export async function retryDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
+  return apiRequest("rpc/retry_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
+}
