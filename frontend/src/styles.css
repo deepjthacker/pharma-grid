@@ -2147,3 +2147,9 @@ body{overflow-x:hidden}
 .service-area-list>article{align-items:flex-start}
 .service-area-list>article>div{min-width:0}
 @media(max-width:620px){.service-area-district-add{grid-template-columns:1fr}.service-area-district-add .primary-button{width:100%}.service-area-mode{display:grid;grid-template-columns:1fr 1fr}.service-area-mode button{padding:10px 6px}}
+
+/* Admin control-centre navigation: seven clear operational groups. */
+.admin-theme .side-nav.admin-group-nav{display:block;min-height:0;max-height:calc(100vh - 230px);overflow-y:auto;overscroll-behavior:contain;padding-right:3px;scrollbar-width:thin;}
+.admin-theme .admin-nav-group{display:grid;gap:4px;margin:0 0 13px;}
+.admin-theme .admin-nav-group-title{padding:8px 9px 5px;color:#7791a7;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;}
+@media(max-height:700px){.admin-theme .side-nav.admin-group-nav{max-height:calc(100vh - 205px);}}
