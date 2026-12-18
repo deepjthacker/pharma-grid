@@ -56,7 +56,7 @@ export function parseProductIdentity(name="",supplied={}){
  base=base.replace(/\b\d+\s*x\s*\d+(?:\.\d+)?\s*(?:mcg|ug|μg|mg|gm|g|ml|l)\b/g," ");
  if(pack?.label)base=base.replace(normalizeProductText(pack.label)," ");
  base=base.replace(/\b\d+(?:\.\d+)?\s*(?:mcg|μg|ug|mg|g|iu|units?)\b/gi," ");
- if(strengths.some(x=>x.includes("[unit-unspecified]"))){const n=strengths[0].replace("[unit-unspecified]","");base=base.replace(new RegExp("\\b"+n.replace(".","\\.")+"\\b")," ");}
+ if(strengths.some(x=>x.includes("[unit-unspecified]"))){const n=strengths[0].replace("[unit-unspecified]","");base=base.replace(new RegExp("\\b"+n.replace(".","\.")+"\\b")," ");}
  for(const [,re] of FORMS)base=base.replace(re," ");
  for(const [,re] of RELEASES)base=base.replace(re," ");
  base=base.replace(/\b(usp|ip|bp)\b/g," ").replace(/\s+/g," ").trim();
@@ -100,7 +100,7 @@ export function isCatalogueCandidateCompatible(row,candidate){
   const leftUnknown=left.includes("[unit-unspecified]");
   const rightUnknown=right.includes("[unit-unspecified]");
   if(leftUnknown||rightUnknown){
-   const nums=value=>[...String(value).matchAll(/[0-9]+(?:\\.[0-9]+)?/g)].map(x=>String(Number(x[0])));
+   const nums=value=>[...String(value).matchAll(/[0-9]+(?:\.[0-9]+)?/g)].map(x=>String(Number(x[0])));
    return nums(left).join("|")===nums(right).join("|");
   }
   return left===right;
