@@ -1,4 +1,4 @@
-const CACHE_NAME = "pharma-grid-root-v5";
+const CACHE_NAME = "pharma-grid-root-v6";
 const APP_SHELL = "/";
 
 self.addEventListener("install", (event) => {
