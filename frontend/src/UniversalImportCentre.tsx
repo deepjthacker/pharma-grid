@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, ArrowRight, CheckCircle2, Clock3, FileSpreadsheet, FileUp, RefreshCw, ShieldCheck, SkipForward, UploadCloud } from "lucide-react";
-import { strFromU8, unzipSync } from "fflate";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import { createUniversalImportBatch, saveUniversalImportMapping, stageUniversalImportRows, finishUniversalImportReview, fetchUniversalImportBatches, fetchUniversalImportRows, setUniversalImportRowDecision, findCatalogueProductMatches, createCatalogueImportBatch, stageCatalogueImportRows, finishCatalogueImportStaging, processCatalogueImportChunk, setUniversalImportLegacyBatch, completeUniversalImportBatch, fetchLegacyCatalogueImportBatch, fetchAdminDistributors, importAdminDistributorCatalogue, submitAdminDistributorCatalogueProposals } from "./supabase";
 
@@ -28,31 +27,6 @@ const profiles:Profile[]=[
  ]}
 ];
 function norm(v:string){return String(v||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");}
-function parseCsv(text:string):{headers:string[];rows:string[][]}{
- const rows:string[][]=[];let row:string[]=[];let cell="";let quoted=false;const source=text.replace(/^\uFEFF/,"");
- for(let i=0;i<source.length;i++){const ch=source[i];if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);row=[];cell="";}else cell+=ch;}
- if(quoted)throw new Error("The CSV contains an unfinished quoted field.");row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);if(rows.length<2)throw new Error("Upload a file with a header row and at least one data row.");
- const headers=rows[0].map(x=>x.trim());return {headers,rows:rows.slice(1)};
-}
-function parseXlsx(buffer:ArrayBuffer):{headers:string[];rows:string[][]}{
- const files=unzipSync(new Uint8Array(buffer));const sheet=files["xl/worksheets/sheet1.xml"];if(!sheet)throw new Error("Could not read the first worksheet in this Excel file.");
- const xml=strFromU8(sheet);const shared=files["xl/sharedStrings.xml"]?strFromU8(files["xl/sharedStrings.xml"]):"";
- const strings=[...shared.matchAll(/<si[\s\S]*?<\/si>/g)].map(m=>[...m[0].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join("").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'"));
- const matrix:string[][]=[];
- for(const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)){
-  const cells:string[]=[];
-  for(const cm of rm[1].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)){
-   const ref=cm[1].match(/\br="([A-Z]+)\d+"/)?.[1]||"A";let col=0;for(const ch of ref)col=col*26+ch.charCodeAt(0)-64;col--;
-   const type=cm[1].match(/\bt="([^"]+)"/)?.[1];const raw=cm[2].match(/<v>([\s\S]*?)<\/v>/)?.[1]||"";
-   const inline=[...cm[2].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join("");
-   const value=type==="s"?(strings[Number(raw)]||""):type==="inlineStr"?inline:raw;
-   cells[col]=(value||"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'");
-  }
-  matrix.push(cells.map(x=>x||""));
- }
- if(matrix.length<2)throw new Error("The first worksheet must contain a header and at least one data row.");
- return {headers:matrix[0],rows:matrix.slice(1).filter(r=>r.some(x=>x.trim()))};
-}
 async function sha256Text(text:string){const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 async function sha256(file:File){const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 export function UniversalImportCentre({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}){
@@ -65,7 +39,7 @@ export function UniversalImportCentre({session,onNotice}:{session:AuthSession;on
  useEffect(()=>{if(profileId!=="distributor_catalogue")return;let active=true;setAccountsLoading(true);fetchAdminDistributors(session).then(rows=>{if(active)setDistributors((rows||[]).filter((r:any)=>r.account_status==="approved"));}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Could not load approved distributor accounts.");}).finally(()=>{if(active)setAccountsLoading(false);});return()=>{active=false;};},[session,profileId]);
  const requiredReady=profile.fields.filter(f=>f.required).every(f=>!!mapping[f.key])&&(profileId!=="distributor_catalogue"||!!selectedAccountId);
  const downloadTemplate=()=>{const lines=[profile.fields.map(f=>f.key).join(","),profile.fields.map(()=> "").join(",")];const blob=new Blob([lines.join("\r\n")],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=profile.id+"_template.csv";a.click();URL.revokeObjectURL(url);};
- const selectFile=async(f?:File)=>{if(!f)return;setError("");setMessage("");setSelectedBatch(null);setReviewRows([]);if(f.size>50*1024*1024){setError("Maximum upload size is 50 MB.");return;}try{const ext=f.name.toLowerCase().split(".").pop();const parsed=ext==="csv"?parseCsv(await f.text()):ext==="xlsx"?parseXlsx(await f.arrayBuffer()):null;if(!parsed)throw new Error("Supported formats are CSV and XLSX. Legacy XLS files must be saved as XLSX or CSV.");if(parsed.rows.length>250000)throw new Error("Maximum supported rows per batch is 250,000.");setFile(f);setHeaders(parsed.headers);setMatrix(parsed.rows);const next:Record<string,string>={};for(const field of profile.fields){const hit=parsed.headers.find(h=>field.aliases.map(norm).includes(norm(h)));if(hit)next[field.key]=hit;}setMapping(next);setMessage(parsed.rows.length.toLocaleString()+" rows loaded. Confirm the field mapping before staging.");}catch(e){setFile(null);setHeaders([]);setMatrix([]);setError(e instanceof Error?e.message:"Could not read this file.");}};
+ const selectFile=async(f?:File)=>{if(!f)return;setError("");setMessage("");setSelectedBatch(null);setReviewRows([]);if(f.size>50*1024*1024){setError("Maximum upload size is 50 MB.");return;}try{setMessage("Reading the file in a background worker…");const parsed=await new Promise<{headers:string[];rows:string[][]}>((resolve,reject)=>{const worker=new Worker(new URL("./universalImport.worker.ts",import.meta.url),{type:"module"});worker.onmessage=(event:MessageEvent<any>)=>{worker.terminate();if(event.data?.ok)resolve(event.data.parsed);else reject(new Error(event.data?.error||"Could not parse this file."));};worker.onerror=()=>{worker.terminate();reject(new Error("The background file parser failed."));};worker.postMessage(f);});if(parsed.rows.length>250000)throw new Error("Maximum supported rows per batch is 250,000.");setFile(f);setHeaders(parsed.headers);setMatrix(parsed.rows);const next:Record<string,string>={};for(const field of profile.fields){const hit=parsed.headers.find(h=>field.aliases.map(norm).includes(norm(h)));if(hit)next[field.key]=hit;}setMapping(next);setMessage(parsed.rows.length.toLocaleString()+" rows loaded. Confirm the field mapping before staging.");}catch(e){setFile(null);setHeaders([]);setMatrix([]);setError(e instanceof Error?e.message:"Could not read this file.");}};
  const stage=async()=>{if(!file||!requiredReady)return;setBusy(true);setError("");setMessage("Checking file identity and creating a batch…");try{
   const digest=await sha256(file);const created=await createUniversalImportBatch(session,profileId,file.name,digest,file.size,matrix.length);
   const batchId=created.batch_id;if(!batchId)throw new Error("The server did not return an import batch ID.");if(created.duplicate_file){await loadBatch(batches.find(b=>b.id===batchId)||{id:batchId,import_profile:profileId,status:created.status,file_name:file.name});setMessage("This exact file has already been uploaded for this profile. Opened its existing batch.");setBusy(false);return;}
