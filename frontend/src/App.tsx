@@ -41,11 +41,25 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "distributorship-directory", label: "Distributorship directory", icon: Building2 },
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
   { id: "directory", label: "Directory data", icon: Building2 },
+  { id: "directory-companies", label: "Companies", icon: Building2 },
+  { id: "directory-subsidiaries", label: "Subsidiaries", icon:Building2 },
+  { id: "directory-divisions", label: "Divisions", icon:Layers },
+  { id: "directory-brands", label: "Brands", icon:Layers },
   { id: "products", label: "All products", icon: Package },
   { id: "composition", label: "Composition masters", icon: FileSpreadsheet },
   { id: "imports", label: "Bulk product upload", icon: UploadCloud },
   { id: "territories", label: "Delivery Areas", icon: MapPin },
   { id: "analytics", label: "Usage insights", icon: Activity }
+];
+
+const adminNavGroups: { number:string; title:string; items:AdminPage[] }[] = [
+  { number:"01", title:"Dashboard", items:["home"] },
+  { number:"02", title:"Review Centre", items:["applications","changes","directory-proposals","matches","reports","support"] },
+  { number:"03", title:"Directory Management", items:["directory","directory-companies","directory-subsidiaries","directory-divisions","directory-brands","products","composition"] },
+  { number:"04", title:"Distributor Management", items:["all-distributors","distributorship-directory","territories"] },
+  { number:"05", title:"Data & Import Centre", items:["imports"] },
+  { number:"06", title:"Analytics & Reports", items:["demand","analytics"] },
+  { number:"07", title:"Platform Settings", items:["admin-roles"] }
 ];
 
 function parseDistributorCsv(source:string):CsvImportRow[] {
@@ -239,8 +253,6 @@ function App() {
   const [workspace, setWorkspace] = useState<Workspace>(workspaceFromLocation);
   const [page, setPageState] = useState<AdminPage>(() => (window.history.state?.page as AdminPage) || "home");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [productMenuOpen, setProductMenuOpen] = useState(false);
-  const [distributorMenuOpen, setDistributorMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [searchType, setSearchType] = useState("Everything");
@@ -279,11 +291,6 @@ function App() {
     if (!session) { setAdminRole(false); setAdminRoleName(null); return; }
     getMyAdminRole(session).then(role=>{setAdminRoleName(role);setAdminRole(Boolean(role));}).catch(() => {setAdminRole(false);setAdminRoleName(null);});
   }, [session]);
-  useEffect(() => {
-    if (["applications", "all-distributors", "changes", "territories"].includes(page)) setDistributorMenuOpen(true);
-    if (["matches", "products", "composition", "imports"].includes(page)) setProductMenuOpen(true);
-  }, [page]);
-
   const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? (page==="directory-companies"?"Companies":page==="directory-subsidiaries"?"Subsidiary companies":page==="directory-divisions"?"Divisions":page==="directory-brands"?"Brands":"Home"), [page]);
   const showNotice = (message: string) => setNotice(message);
   const changeWorkspace = (next: Workspace) => {
@@ -312,44 +319,27 @@ function App() {
               <button className="selected">Admin</button>
             </div>
             <div className="side-caption nav-caption">MANAGE PHARMA GRID</div>
-            <nav className="side-nav">
-              {adminRoleName==="admin" ? adminNav.filter(item => ["home"].includes(item.id)).map(item => {
-                const Icon = item.icon;
-                return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
-                  <Icon size={17} /><span>{item.label}</span>
-                </button>;
-              }) : <button className={page==="home"?"active":""} onClick={()=>setPage("home")}><LayoutDashboard size={17}/><span>My admin workspace</span></button>}
-              {adminRoleName==="admin" && <>
-              <button className={["applications","all-distributors","changes","territories"].includes(page) ? "active product-nav-parent" : "product-nav-parent"} aria-expanded={distributorMenuOpen} onClick={() => setDistributorMenuOpen(open => !open)}>
-                <Users size={17}/><span>Distributors</span>{distributorMenuOpen ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
-              </button>
-              {distributorMenuOpen && <div className="product-subnav">
-                {adminNav.filter(item => ["applications","all-distributors","changes","territories"].includes(item.id)).map(item => {
-                  const Icon = item.icon;
-                  return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setDistributorMenuOpen(true); setMobileOpen(false); }}>
-                    <Icon size={15}/><span>{item.label}</span>
-                  </button>;
-                })}
-              </div>}
-              <button className={["matches","products","composition","imports"].includes(page) ? "active product-nav-parent" : "product-nav-parent"} aria-expanded={productMenuOpen} onClick={() => setProductMenuOpen(open => !open)}>
-                <Package size={17}/><span>Products</span>{productMenuOpen ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
-              </button>
-              {productMenuOpen && <div className="product-subnav">
-                {adminNav.filter(item => ["products","matches","imports","composition"].includes(item.id)).map(item => {
-                  const Icon = item.icon;
-                  return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setProductMenuOpen(true); setMobileOpen(false); }}>
-                    <Icon size={15}/><span>{item.label}</span>
-                  </button>;
-                })}
-              </div>}
-              {adminNav.filter(item => ["directory","directory-proposals","analytics"].includes(item.id)).map(item => {
-                const Icon = item.icon;
-                return <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => { setPage(item.id); setMobileOpen(false); }}>
-                  <Icon size={17}/><span>{item.label}</span>
-                </button>;
+            <nav className="side-nav admin-group-nav">
+              {adminNavGroups.map(group=>{
+                const items=adminNav.filter(item=>group.items.includes(item.id)&&(
+                  adminRoleName==="admin" ||
+                  item.id==="home" ||
+                  (item.id==="reports"&&["review_manager","data_manager","distributor_manager"].includes(adminRoleName||"")) ||
+                  (item.id==="demand"&&adminRoleName==="analytics_viewer") ||
+                  (item.id==="support"&&["review_manager","distributor_manager"].includes(adminRoleName||""))
+                ));
+                if(!items.length)return null;
+                return <div className="admin-nav-group" key={group.number}>
+                  <div className="admin-nav-group-title">{group.number} · {group.title}</div>
+                  {items.map(item=>{
+                    const Icon=item.icon;
+                    const label=item.id==="home"&&adminRoleName!=="admin"?"My admin workspace":item.label;
+                    return <button key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setMobileOpen(false);}}>
+                      <Icon size={17}/><span>{label}</span>
+                    </button>;
+                  })}
+                </div>;
               })}
-              </>}
-              {adminNav.filter(item => ["reports","demand","admin-roles","support"].includes(item.id) && (item.id!=="admin-roles" || adminRoleName==="admin") && (item.id!=="support" || ["admin","review_manager","distributor_manager"].includes(adminRoleName||"")) && (adminRoleName==="admin" || (item.id==="reports" && ["review_manager","data_manager","distributor_manager"].includes(adminRoleName||"")) || (item.id==="demand" && adminRoleName==="analytics_viewer") || (item.id==="support" && ["review_manager","distributor_manager"].includes(adminRoleName||"")))).map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setMobileOpen(false);}}><Icon size={17}/><span>{item.label}</span></button>;})}
             </nav>
             <div className="sidebar-help"><CircleHelp size={17}/><span><b>Need help?</b><small>Each section includes simple steps. You do not need to know coding.</small></span></div>
             <div className="sidebar-foot"><span className="live-dot"/> Live database · Admin access</div>
