@@ -110,7 +110,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
     try{const data=await fetchDistributorCatalogueImportSessions(session,isAdmin?undefined:selectedAccount||accountId);const list=Array.isArray(data)?data:[];setSessions(list);setActive(current=>current?(list.find((x:any)=>x.id===current.id)||current):null);}
     catch(e){setError(e instanceof Error?e.message:"Could not load import history.");}
   };
-  useEffect(()=>{if(isAdmin){setAdminAccountsLoading(true);fetchAdminDistributors(session).then(data=>{const list=(data||[]).filter((a:any)=>a.account_status==="approved");setAccounts(list);if(!selectedAccount&&list[0])setSelectedAccount(list[0].id);}).catch(e=>setError(e instanceof Error?e.message:"Could not load distributors.")).finally(()=>setAdminAccountsLoading(false));}},[session.user.id,isAdmin]);
+  useEffect(()=>{if(isAdmin){setAdminAccountsLoading(true);fetchAdminDistributors(session).then(data=>{const list=data||[];setAccounts(list);if(!selectedAccount&&list[0])setSelectedAccount(list[0].id);}).catch(e=>setError(e instanceof Error?e.message:"Could not load distributors.")).finally(()=>setAdminAccountsLoading(false));}},[session.user.id,isAdmin]);
   useEffect(()=>{if(!isAdmin&&accountId)setSelectedAccount(accountId);},[accountId,isAdmin]);
   useEffect(()=>{void loadSessions();},[session.user.id,selectedAccount,isAdmin,accountId]);
   const loadPage=async(target=active,p=page,ps=pageSize,f=filter,q=appliedSearch)=>{
