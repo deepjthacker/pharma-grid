@@ -942,7 +942,7 @@ function DirectoryPage({session,onNotice,onNavigate}:{session:AuthSession;onNoti
     {name:"Brands",desc:"Brand names linked to the correct company and division.",icon:ShieldCheck,action:()=>onNavigate("directory-brands"),label:"Open brand records"},
     {name:"Products",desc:"Product identity, composition, strengths, dosage forms, aliases and packs.",icon:PackageSearch,action:()=>onNavigate("products"),label:"Manage products"},
     {name:"Distributors",desc:"Business profiles, approval status and public contact information.",icon:Users,action:()=>onNavigate("all-distributors"),label:"Manage distributors"},
-    {name:"Distributor delivery areas",desc:"Manage the PIN codes where distributors can deliver all their authorised products.",icon:MapPin,action:()=>onNavigate("territories"),label:"Manage coverage"}
+    {name:"Distributor delivery areas",desc:"Manage district-wide delivery territories and exact-PIN exceptions for authorised products.",icon:MapPin,action:()=>onNavigate("territories"),label:"Manage coverage"}
   ];
   const download=(filename:string,content:string,mime:string)=>{
     const blob=new Blob([content],{type:mime+";charset=utf-8"});
@@ -2079,7 +2079,7 @@ function TerritoryPage({session,onNotice}:{session:AuthSession;onNotice:(message
     <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search distributor, PIN, district or state…"/></div><button className="outline-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
     <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option>{statusOptions.map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label><span className="muted">{filtered.length} delivery-area records</span></div>
     {error&&<div className="auth-error">{error}</div>}
-    {formOpen&&<section className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>Review delivery area</h3><p>Approving this verified PIN activates delivery coverage only for the exact PIN shown below.</p></div></div>
+    {formOpen&&<section className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>Review delivery area</h3><p>Approving activates delivery coverage for the verified district or exact PIN shown below.</p></div></div>
       <div className="product-form-grid">
         <label>Status<select value={editStatus} onChange={e=>setEditStatus(e.target.value)}>{statusOptions.map(x=><option key={x} value={x}>{x.replace(/_/g," ")}</option>)}</select></label>
         <label className="wide-field">Admin review note<textarea value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Optional note for the distributor"/></label>
