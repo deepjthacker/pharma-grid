@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, ArrowRight, CheckCircle2, Clock3, FileSpreadsheet, FileUp, RefreshCw, ShieldCheck, SkipForward, UploadCloud } from "lucide-react";
 import { strFromU8, unzipSync } from "fflate";
 import type { AuthSession } from "./supabase";
