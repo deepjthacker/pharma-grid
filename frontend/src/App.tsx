@@ -1582,7 +1582,7 @@ function ImportPage({session,onNotice}:{session:AuthSession;onNotice:(s:string)=
       }
       if(completed||remaining===0){
         setBatchStatus("completed");setProgress(100);setStatus("Import completed. "+imported.toLocaleString()+" products created in this session; "+skipped.toLocaleString()+" existing product-company combinations skipped.");
-        await refreshHistory();onNotice("Catalogue import completed. All imported records remain unpublished and unverified.");
+        await refreshHistory();onNotice("Catalogue import completed. New products are publicly visible and remain unverified; no product is automatically verified.");
       }else{
         setBatchStatus("importing");setStatus("This click processed "+(chunksDone*safeRowsPerRequest).toLocaleString()+" rows (maximum 5,000). "+imported.toLocaleString()+" products imported in this click; "+remaining.toLocaleString()+" rows remain. Select Continue import for the next 5,000.");
         await refreshHistory();
