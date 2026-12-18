@@ -2321,6 +2321,8 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [workspaceCheckedFor,setWorkspaceCheckedFor] = useState<string|null>(null);
   const [workspaceError,setWorkspaceError] = useState("");
   const [dashboardTab,setDashboardTab] = useState<"overview"|"profile"|"documents"|"distributorships"|"catalogue"|"coverage"|"analytics"|"notifications"|"support"|"settings">("overview");
+  const [dismissedNotificationIds,setDismissedNotificationIds]=useState<string[]>([]);
+  const [readNotificationIds,setReadNotificationIds]=useState<string[]>([]);
   const [catalogueBusy,setCatalogueBusy]=useState(false);
   const [catalogueMessage,setCatalogueMessage]=useState("");
   const [catalogueSearch,setCatalogueSearch]=useState("");
@@ -2600,7 +2602,16 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
     const activityClaims=claims.filter((claim:any)=>["approved","rejected","correction_requested"].includes(claim.status));
     const duplicateApplicationReview=!!(application?.review_note&&account.review_note&&application.review_note.trim()===account.review_note.trim()&&application.status===account.account_status);
     const showApplicationReview=!!application?.review_note&&!duplicateApplicationReview;
-    const notificationCount=(account.review_note?1:0)+(showApplicationReview?1:0)+activityClaims.length;
+    const notificationEntries=[...(account.review_note?[{id:"account-review"}]:[]),...(showApplicationReview?[{id:"application-review"}]:[]),...activityClaims.map((claim:any)=>({id:"claim-"+claim.id}))];
+    const visibleNotificationIds=notificationEntries.map(item=>item.id).filter(id=>!dismissedNotificationIds.includes(id));
+    const notificationCount=visibleNotificationIds.filter(id=>!readNotificationIds.includes(id)).length;
+    const visibleActivityClaims=activityClaims.filter((claim:any)=>!dismissedNotificationIds.includes("claim-"+claim.id));
+    const showAccountReview=!!account.review_note&&!dismissedNotificationIds.includes("account-review");
+    const showVisibleApplicationReview=showApplicationReview&&!dismissedNotificationIds.includes("application-review");
+    useEffect(()=>{const key="pharmagrid-distributor-notifications-"+account.id;try{setDismissedNotificationIds(JSON.parse(localStorage.getItem(key+":dismissed")||"[]"));setReadNotificationIds(JSON.parse(localStorage.getItem(key+":read")||"[]"));}catch{setDismissedNotificationIds([]);setReadNotificationIds([]);}},[account.id]);
+    useEffect(()=>{if(dashboardTab!=="notifications")return;const ids=notificationEntries.map(item=>item.id);setReadNotificationIds(current=>{const next=Array.from(new Set([...current,...ids]));try{localStorage.setItem("pharmagrid-distributor-notifications-"+account.id+":read",JSON.stringify(next));}catch{}return next;});},[dashboardTab,account.id,account.review_note,application?.review_note,activityClaims.map((claim:any)=>claim.id+claim.status+claim.reviewed_at).join("|")]);
+    const dismissNotification=(id:string)=>setDismissedNotificationIds(current=>{const next=Array.from(new Set([...current,id]));try{localStorage.setItem("pharmagrid-distributor-notifications-"+account.id+":dismissed",JSON.stringify(next));}catch{}return next;});
+    const clearAllNotifications=()=>{const ids=notificationEntries.map(item=>item.id);setDismissedNotificationIds(current=>{const next=Array.from(new Set([...current,...ids]));try{localStorage.setItem("pharmagrid-distributor-notifications-"+account.id+":dismissed",JSON.stringify(next));}catch{}return next;});};
     const navItems:[typeof dashboardTab,string,string][]=[["overview","Overview","⌂"],["profile","Business profile","▤"],["documents","GST & Licences","▣"],["distributorships","My distributorships","✓"],["catalogue","Product catalogue","▦"],["coverage","Service areas","⌖"],["analytics","Analytics","▥"],["notifications","Notifications","♧"],["support","Help & support","?"],["settings","Account & security","⚙"]];
     const logout=async()=>{await signOut(session);onSessionChange(null);onSwitch("retailer");};
     return <div className="portal-shell distributor-dashboard-shell">
