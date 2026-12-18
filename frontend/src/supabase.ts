@@ -757,10 +757,10 @@ export async function saveProductMatchReviews(session:AuthSession,rows:Array<Rec
 export async function reviewProductMatch(session:AuthSession,reviewId:string,decision:"approved_match"|"marked_separate"|"correction_requested"|"dismissed",note:string,addAlias:boolean){
   return apiRequest("rpc/admin_review_product_match",session,"POST",{p_review_id:reviewId,p_decision:decision,p_note:note||null,p_add_alias:addAlias});
 }
-export async function reviewAdminItem(session:AuthSession,kind:"applications"|"claims",id:string,decision:"approved"|"rejected"|"correction_requested",note:string){
+export async function reviewAdminItem(session:AuthSession,kind:"applications"|"claims",id:string,decision:"approved"|"rejected"|"correction_requested",note:string,independentVerificationOverride=false){
   const fn=kind==="applications"?"admin_review_distributor_account":"admin_review_distributorship_claim";
   const idKey=kind==="applications"?"p_account_id":"p_claim_id";
-  return apiRequest(`rpc/${fn}`,session,"POST",{[idKey]:id,p_decision:decision,p_note:note||null});
+  return apiRequest(`rpc/${fn}`,session,"POST",{[idKey]:id,p_decision:decision,p_note:note||null,...(kind==="applications"?{p_independent_verification_override:independentVerificationOverride}:{})});
 }
 export async function linkAdminDistributorshipClaim(session:AuthSession,claimId:string,targetId:string){
   if(!claimId||!targetId)throw new Error("Select a claim and a master directory record.");
