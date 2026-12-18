@@ -1525,7 +1525,7 @@ export async function createDistributorCatalogueImportSession(session:AuthSessio
 }
 export async function stageDistributorCatalogueImportRows(session:AuthSession,rows:Array<Record<string,unknown>>){
   if(!rows.length)return;
-  return apiRequest("distributor_catalogue_import_rows?on_conflict=session_id%2Crow_number",session,"POST",rows,"resolution=merge-duplicates,return=minimal");
+  return apiRequest("distributor_catalogue_import_rows?on_conflict=session_id%2Crow_number",session,"POST",rows,"resolution=ignore-duplicates,return=minimal");
 }
 export async function activateDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
   return apiRequest("rpc/activate_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
