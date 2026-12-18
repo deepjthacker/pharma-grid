@@ -96,7 +96,9 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
   const [proposalCompany,setProposalCompany]=useState<Record<string,string>>({});const [proposalCompanyName,setProposalCompanyName]=useState<Record<string,string>>({});const [proposalProduct,setProposalProduct]=useState<Record<string,string>>({});
   const [savingRow,setSavingRow]=useState<string|null>(null);
   const [reviewNotes,setReviewNotes]=useState<Record<string,string>>({});
-  const [adminAccountsLoading,setAdminAccountsLoading]=useState(false);\n  const [confirmDelete,setConfirmDelete]=useState<DistributorCatalogueImportSession|null>(null);\n  const [deletingSessionId,setDeletingSessionId]=useState<string|null>(null);
+  const [adminAccountsLoading,setAdminAccountsLoading]=useState(false);
+  const [confirmDelete,setConfirmDelete]=useState<DistributorCatalogueImportSession|null>(null);
+  const [deletingSessionId,setDeletingSessionId]=useState<string|null>(null);
   const maxPage=Math.max(1,Math.ceil(total/pageSize));
   const selectedAccountName=accounts.find(a=>a.id===(active?.account_id||selectedAccount))?.legal_business_name||(isAdmin?"Selected distributor":"Distributor");
   const deleteSession=async(s:DistributorCatalogueImportSession)=>{
