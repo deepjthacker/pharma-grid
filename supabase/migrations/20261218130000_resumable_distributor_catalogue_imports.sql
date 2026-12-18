@@ -341,7 +341,7 @@ begin
       returning id into v_product_id;
     end if;
     insert into public.distributor_product_catalogue(account_id,product_id,mrp,scheme,source,source_product_name,source_company_name,source_row_number,updated_by)
-    values(v_session.account_id,v_product_id,v_row.mrp,v_row.scheme,'distributor_import',v_row.product_name,v_row.company_name,v_row.row_number,auth.uid())
+    values(v_session.account_id,v_product_id,v_row.mrp,v_row.scheme,'distributor_portal',v_row.product_name,v_row.company_name,v_row.row_number,auth.uid())
     on conflict do nothing;
     update public.distributor_catalogue_import_rows set committed_catalogue_id=(
       select dpc.id from public.distributor_product_catalogue dpc
@@ -487,7 +487,7 @@ grant execute on function public.admin_finalize_distributor_catalogue_import_ses
 revoke all on function private.process_distributor_catalogue_import_queue() from public, anon, authenticated;
 grant execute on function private.process_distributor_catalogue_import_queue() to postgres;
 
-create extension if not exists pg_cron with schema pg_catalog;
+create extension if not exists pg_cron;
 do $$
 begin
   if not exists(select 1 from cron.job where jobname='process-distributor-catalogue-imports') then
