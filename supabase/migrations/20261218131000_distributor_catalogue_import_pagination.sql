@@ -10,9 +10,9 @@ security definer
 set search_path = pg_catalog, public, private
 as $$
 declare v_session public.distributor_catalogue_import_sessions;
-declare v_total integer;
-declare v_rows jsonb;
-declare v_offset integer;
+v_total integer;
+v_rows jsonb;
+v_offset integer;
 begin
   select * into v_session from public.distributor_catalogue_import_sessions where id=p_session_id;
   if not found then raise exception 'Import session not found'; end if;
