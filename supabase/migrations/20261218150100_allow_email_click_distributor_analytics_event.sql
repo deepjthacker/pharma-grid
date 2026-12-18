@@ -1,0 +1,2 @@
+ALTER TABLE public.distributor_analytics_events DROP CONSTRAINT distributor_analytics_events_event_type_check;
+ALTER TABLE public.distributor_analytics_events ADD CONSTRAINT distributor_analytics_events_event_type_check CHECK (event_type = ANY (ARRAY['profile_view','search_impression','product_click','call_click','whatsapp_click','email_click','copy_click','contact_reveal']::text[]));
