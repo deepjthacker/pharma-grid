@@ -448,7 +448,7 @@ export async function fetchPublicProductDistributors(productIds:string[]){
   const sponsored=await fetchSponsoredAccountIds();
   return Array.isArray(data)?data.map((row:any)=>({...row,is_sponsored:sponsored.has(String(row.account_id))})).sort((a:any,b:any)=>Number(Boolean(b.is_sponsored))-Number(Boolean(a.is_sponsored))):[];
 }
-export async function trackDistributorEvent(accountId:string,eventType:"profile_view"|"search_impression"|"product_click"|"call_click"|"whatsapp_click"|"copy_click"|"contact_reveal",productId?:string){
+export async function trackDistributorEvent(accountId:string,eventType:"profile_view"|"search_impression"|"product_click"|"call_click"|"whatsapp_click"|"email_click"|"copy_click"|"contact_reveal",productId?:string){
   const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/rest/v1/rpc/record_public_distributor_analytics",{
     method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json"},keepalive:true,
     body:JSON.stringify({p_account_id:accountId,p_event_type:eventType,p_product_id:productId||null})
