@@ -1464,6 +1464,6 @@ export async function fetchUniversalImportBatches(session:AuthSession){
 export async function fetchUniversalImportRows(session:AuthSession,batchId:string){
  return apiRequest("universal_import_rows?select=id,batch_id,row_number,raw_record,mapped_record,validation_errors,match_candidates,matched_entity_type,matched_entity_id,row_status,review_note&batch_id=eq."+encodeURIComponent(batchId)+"&order=row_number.asc&limit=10000",session);
 }
-export async function setUniversalImportRowDecision(session:AuthSession,rowId:string,decision:string,note:string|null){
- return apiRequest("rpc/admin_set_universal_import_row_decision",session,"POST",{p_row_id:rowId,p_decision:decision,p_note:note});
+export async function setUniversalImportRowDecision(session:AuthSession,rowId:string,decision:string,note:string|null,entityType:string|null=null,entityId:string|null=null){
+ return apiRequest("rpc/admin_set_universal_import_row_decision",session,"POST",{p_row_id:rowId,p_decision:decision,p_note:note,p_matched_entity_type:entityType,p_matched_entity_id:entityId});
 }
