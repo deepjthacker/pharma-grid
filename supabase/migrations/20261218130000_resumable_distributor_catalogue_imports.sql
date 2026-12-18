@@ -283,7 +283,7 @@ security definer
 set search_path = pg_catalog, public, private
 as $$
 declare v_session public.distributor_catalogue_import_sessions;
-declare v_pending integer;
+v_pending integer;
 begin
   select * into v_session from public.distributor_catalogue_import_sessions where id=p_session_id for update;
   if not found then raise exception 'Import session not found'; end if;
@@ -306,7 +306,7 @@ security definer
 set search_path = pg_catalog, public, private
 as $$
 declare v_row public.distributor_catalogue_import_rows; v_session public.distributor_catalogue_import_sessions;
-declare v_company_id uuid; v_product_id uuid; v_company_name text; v_product_name text;
+v_company_id uuid; v_product_id uuid; v_company_name text; v_product_name text;
 begin
   if auth.uid() is null or not private.is_admin() then raise exception 'Administrator permission required'; end if;
   if p_decision not in ('approved','rejected') then raise exception 'Decision must be approved or rejected'; end if;
@@ -397,8 +397,8 @@ security definer
 set search_path = pg_catalog, public, private, extensions
 as $$
 declare v_session public.distributor_catalogue_import_sessions;
-declare v_rows jsonb; v_matches jsonb; v_count integer:=0; v_row record; v_candidates jsonb;
-declare v_status text;
+v_rows jsonb; v_matches jsonb; v_count integer:=0; v_row record; v_candidates jsonb;
+v_status text;
 begin
   -- The worker uses the existing, indexed product-first matcher under the dedicated
   -- super-admin identity; no distributor-supplied company is used as a search gate.
