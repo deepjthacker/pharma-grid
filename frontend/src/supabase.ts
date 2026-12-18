@@ -1459,11 +1459,22 @@ export async function finishUniversalImportReview(session:AuthSession,batchId:st
  return apiRequest("rpc/admin_finish_universal_import_review",session,"POST",{p_batch_id:batchId});
 }
 export async function fetchUniversalImportBatches(session:AuthSession){
- return apiRequest("universal_import_batches?select=id,import_profile,file_name,total_rows,staged_rows,valid_rows,invalid_rows,matched_rows,review_rows,imported_rows,skipped_rows,status,created_at,completed_at&order=created_at.desc&limit=50",session);
+ return apiRequest("universal_import_batches?select=id,import_profile,file_name,total_rows,staged_rows,valid_rows,invalid_rows,matched_rows,review_rows,imported_rows,skipped_rows,status,legacy_batch_id,created_at,completed_at&order=created_at.desc&limit=50",session);
 }
 export async function fetchUniversalImportRows(session:AuthSession,batchId:string,offset=0,limit=500){
  return apiRequest("universal_import_rows?select=id,batch_id,row_number,raw_record,mapped_record,validation_errors,match_candidates,matched_entity_type,matched_entity_id,row_status,review_note&batch_id=eq."+encodeURIComponent(batchId)+"&order=row_number.asc&limit="+Math.min(1000,Math.max(1,limit))+"&offset="+Math.max(0,offset),session);
 }
 export async function setUniversalImportRowDecision(session:AuthSession,rowId:string,decision:string,note:string|null,entityType:string|null=null,entityId:string|null=null){
  return apiRequest("rpc/admin_set_universal_import_row_decision",session,"POST",{p_row_id:rowId,p_decision:decision,p_note:note,p_matched_entity_type:entityType,p_matched_entity_id:entityId});
+}
+export async function setUniversalImportLegacyBatch(session:AuthSession,batchId:string,legacyBatchId:string){
+ return apiRequest("rpc/admin_set_universal_import_legacy_batch",session,"POST",{p_batch_id:batchId,p_legacy_batch_id:legacyBatchId});
+}
+export async function completeUniversalImportBatch(session:AuthSession,batchId:string,importedRows:number,skippedRows:number){
+ return apiRequest("rpc/admin_complete_universal_import_batch",session,"POST",{p_batch_id:batchId,p_imported_rows:importedRows,p_skipped_rows:skippedRows});
+}
+export async function fetchLegacyCatalogueImportBatch(session:AuthSession,batchId:string){
+ const rows=await apiRequest("admin_catalogue_import_batches?select=id,status,total_rows,staged_rows,imported_rows,skipped_rows,completed_at&id=eq."+encodeURIComponent(batchId)+"&limit=1",session);
+ if(!rows?.length)throw new Error("The linked product-master transaction batch could not be found.");
+ return rows[0];
 }
