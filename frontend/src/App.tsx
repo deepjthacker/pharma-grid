@@ -373,7 +373,7 @@ function App() {
               {page === "composition" && <CompositionImportPage session={session!} onNotice={showNotice}/>}
               {page === "imports" && <ImportPage session={session!} onNotice={showNotice}/>}
               {page === "territories" && <TerritoryPage session={session!} onNotice={showNotice}/>}
-              {page === "analytics" && <AnalyticsPage/>}
+              {page === "analytics" && <AnalyticsPage session={session!}/ >}
               {notice && <div className="inline-notice"><CheckCircle2 size={17}/>{notice}</div>}
             </section>
           </main>
@@ -2136,7 +2136,52 @@ function DistributorshipDirectoryPage({session,onNotice}:{session:AuthSession;on
   </div>;
 }
 
-function AnalyticsPage(){return <><div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE</p><h2>Understand what retailers need</h2><p className="muted">These insights will use real search and directory activity after launch.</p></div><div className="metric-grid"><Metric title="Total searches" value="—" note="Will use real search events" icon={<Search/>}/><Metric title="No-result searches" value="—" note="Find missing directory data" icon={<Activity/>}/><Metric title="City coverage" value="—" note="Measure service availability" icon={<MapPin/>}/><Metric title="Data freshness" value="—" note="Track last confirmation" icon={<ShieldCheck/>}/></div><div className="how-card"><b>No invented analytics</b><p>We will display actual searches, common missing results, city-wise demand and distributor data freshness—not sample numbers presented as real performance.</p></div></>}
+function AnalyticsPage({session}:{session:AuthSession}){
+  const [searchData,setSearchData]=useState<any>(null);
+  const [platformData,setPlatformData]=useState<any>(null);
+  const [busy,setBusy]=useState(true);
+  const [error,setError]=useState("");
+  const load=async()=>{
+    setBusy(true);setError("");
+    try{
+      const [search,platform]=await Promise.all([fetchSearchDemandSummary(session),fetchAdminDashboardSummary(session)]);
+      setSearchData(search);setPlatformData(platform);
+    }catch(e){setError(e instanceof Error?e.message:"Could not load live analytics.");}
+    finally{setBusy(false);}
+  };
+  useEffect(()=>{void load();},[session.user.id]);
+  const metric=(value:any)=>busy?"—":Number(value||0).toLocaleString("en-IN");
+  const demand=Array.isArray(searchData?.top_demand)?searchData.top_demand:[];
+  const missing=Array.isArray(searchData?.top_missing)?searchData.top_missing:[];
+  return <div>
+    <div className="page-intro"><p className="eyebrow">NETWORK PERFORMANCE · LAST 30 DAYS</p><h2>Platform analytics</h2><p className="muted">Live search demand, distributor visibility and recorded platform activity. Refresh to load the latest database values.</p></div>
+    <div className="section-heading"><span className="muted">Live database metrics</span><button className="outline-button" disabled={busy} onClick={()=>void load()}><RefreshCw size={14}/> Refresh analytics</button></div>
+    {error&&<div className="auth-error">{error}</div>}
+    {busy?<p className="muted">Loading platform analytics…</p>:<>
+      <div className="metric-grid">
+        <Metric title="Total searches" value={metric(searchData?.total_searches)} note="Recorded search events" icon={<Search/>}/>
+        <Metric title="Zero-result searches" value={metric(searchData?.zero_result_searches)} note="Searches with no directory results" icon={<Activity/>}/>
+        <Metric title="Searches without distributors" value={metric(searchData?.no_distributor_searches)} note="Searches with records but no listed distributor" icon={<MapPin/>}/>
+        <Metric title="Approved distributor accounts" value={metric(platformData?.approvedAccounts)} note="Account verification completed" icon={<Building2/>}/>
+        <Metric title="Public distributor listings" value={metric(platformData?.publicListings)} note="Approved and opted into public listing" icon={<Eye/>}/>
+        <Metric title="Distributor activity events" value={metric(platformData?.activity30d)} note="Recorded public activity events" icon={<Activity/>}/>
+        <Metric title="Directory proposals pending" value={metric(platformData?.pendingProposals)} note="Awaiting directory review" icon={<Layers/>}/>
+        <Metric title="Source duplicate rows" value={metric(platformData?.sourceDuplicates)} note="Held out by product import safeguards" icon={<FileSpreadsheet/>}/>
+      </div>
+      <div className="directory-grid">
+        <section className="queue-card">
+          <div className="section-heading" style={{padding:"14px 15px 0",margin:"0 0 10px"}}><div><h3>Top search demand</h3><p className="muted">Most frequently requested directory terms.</p></div></div>
+          {demand.length?demand.slice(0,10).map((row:any,index:number)=><div className="queue-item" key={row.search_type+"-"+row.search_term}><span className="queue-number">{index+1}</span><div className="queue-main"><b>{row.search_term}</b><small>{row.search_type}</small></div><span className="status-tag">{Number(row.searches||0).toLocaleString("en-IN")} searches</span></div>):<div className="empty-list">No search demand has been recorded in this period.</div>}
+        </section>
+        <section className="queue-card">
+          <div className="section-heading" style={{padding:"14px 15px 0",margin:"0 0 10px"}}><div><h3>Missing directory demand</h3><p className="muted">Searches that returned no results.</p></div></div>
+          {missing.length?missing.slice(0,10).map((row:any,index:number)=><div className="queue-item" key={row.search_type+"-"+row.search_term}><span className="queue-number">{index+1}</span><div className="queue-main"><b>{row.search_term}</b><small>{row.search_type}</small></div><span className="status-tag">{Number(row.searches||0).toLocaleString("en-IN")} searches</span></div>):<div className="empty-list">No zero-result terms were recorded in this period.</div>}
+        </section>
+      </div>
+      <div className="how-card"><b>Analytics still requiring a proper data model</b><p>City-wise coverage trends and directory freshness trends are not yet measured as historical time series. They are intentionally not estimated; those reports need verified-location snapshots and last-confirmed timestamps before charts can be trusted.</p></div>
+    </>}
+  </div>;
+}
 
 function PublicWorkspace({search,setSearch,searchType,setSearchType,onSwitch}:{search:string;setSearch:(v:string)=>void;searchType:string;setSearchType:(v:string)=>void;onSwitch:(w:Workspace)=>void}) {
   const [submitted,setSubmitted]=useState(false);
