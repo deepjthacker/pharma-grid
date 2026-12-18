@@ -2606,8 +2606,8 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
     const visibleNotificationIds=notificationEntries.map(item=>item.id).filter(id=>!dismissedNotificationIds.includes(id));
     const notificationCount=visibleNotificationIds.filter(id=>!readNotificationIds.includes(id)).length;
     const visibleActivityClaims=activityClaims.filter((claim:any)=>!dismissedNotificationIds.includes("claim-"+claim.id+"-"+(claim.reviewed_at||claim.updated_at||claim.status)));
-    const showAccountReview=!!account.review_note&&!dismissedNotificationIds.includes("account-review");
-    const showVisibleApplicationReview=showApplicationReview&&!dismissedNotificationIds.includes("application-review");
+    const showAccountReview=!!account.review_note&&!dismissedNotificationIds.includes("account-review-"+(account.reviewed_at||account.updated_at||"current"));
+    const showVisibleApplicationReview=showApplicationReview&&!dismissedNotificationIds.includes("application-review-"+(application.reviewed_at||application.updated_at||"current"));
     useEffect(()=>{const key="pharmagrid-distributor-notifications-"+account.id;try{setDismissedNotificationIds(JSON.parse(localStorage.getItem(key+":dismissed")||"[]"));setReadNotificationIds(JSON.parse(localStorage.getItem(key+":read")||"[]"));}catch{setDismissedNotificationIds([]);setReadNotificationIds([]);}},[account.id]);
     useEffect(()=>{if(dashboardTab!=="notifications")return;const ids=notificationEntries.map(item=>item.id);setReadNotificationIds(current=>{const next=Array.from(new Set([...current,...ids]));try{localStorage.setItem("pharmagrid-distributor-notifications-"+account.id+":read",JSON.stringify(next));}catch{}return next;});},[dashboardTab,account.id,account.review_note,application?.review_note,activityClaims.map((claim:any)=>claim.id+claim.status+claim.reviewed_at).join("|")]);
     const dismissNotification=(id:string)=>setDismissedNotificationIds(current=>{const next=Array.from(new Set([...current,id]));try{localStorage.setItem("pharmagrid-distributor-notifications-"+account.id+":dismissed",JSON.stringify(next));}catch{}return next;});
