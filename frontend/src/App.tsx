@@ -47,9 +47,9 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "directory-brands", label: "Brands", icon:Layers },
   { id: "products", label: "All products", icon: Package },
   { id: "composition", label: "Composition masters", icon: FileSpreadsheet },
-  { id: "imports", label: "Bulk product upload", icon: UploadCloud },
+  { id: "imports", label: "Product master import", icon: UploadCloud },
   { id: "territories", label: "Delivery Areas", icon: MapPin },
-  { id: "analytics", label: "Usage insights", icon: Activity }
+  { id: "analytics", label: "Platform analytics", icon: Activity }
 ];
 
 const adminNavGroups: { number:string; title:string; items:AdminPage[] }[] = [
@@ -516,7 +516,7 @@ function AdminHome({session,onNavigate}:{session:AuthSession;onNavigate:(p:Admin
     <div className="welcome-row"><div><p className="eyebrow">YOUR DAILY CONTROL CENTRE</p><h2>Administrator dashboard</h2><p className="muted">Live approvals, directory quality, import review and distributor activity.</p></div><button className="primary-button" onClick={() => onNavigate("applications")}>Review pending work <ArrowRight size={16}/></button></div>
     <section className="admin-directory-overview" aria-label="Directory records overview">
       <div className="admin-directory-overview-heading"><div><p>PHARMA GRID NETWORK</p><h3>Directory at a glance</h3><span>Live totals across the public directory</span></div><Database size={25}/></div>
-      <div className="admin-directory-overview-grid">{[{label:"Companies",key:"companies"},{label:"Brands",key:"brands"},{label:"Divisions",key:"divisions"},{label:"Products",key:"products"},{label:"Distributors",key:"distributors"}].map(item=><div className="admin-directory-stat" key={item.key}><strong>{directoryStatsLoading?"—":Number(directoryStats?.[item.key]||0).toLocaleString("en-IN")}</strong><span>{item.label}</span></div>)}</div>
+      <div className="admin-directory-overview-grid">{[{label:"Companies",key:"companies"},{label:"Brands",key:"brands"},{label:"Divisions",key:"divisions"},{label:"Products",key:"products"},{label:"Verified distributor records",key:"distributors"}].map(item=><div className="admin-directory-stat" key={item.key}><strong>{directoryStatsLoading?"—":Number(directoryStats?.[item.key]||0).toLocaleString("en-IN")}</strong><span>{item.label}</span></div>)}</div>
     </section>
     {dashboardError&&<div className="auth-error" role="status">{dashboardError}</div>}
     <div className="metric-grid">
