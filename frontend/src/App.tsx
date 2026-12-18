@@ -1687,7 +1687,6 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   const [editingId,setEditingId]=useState("");
   const [stagedEditingId,setStagedEditingId]=useState("");
   const [selectedProfileId,setSelectedProfileId]=useState("");
-  const [accountStatus,setAccountStatus]=useState("approved");
   const [pinDistrict,setPinDistrict]=useState("");
   const [pinState,setPinState]=useState("");
   const [pinStatus,setPinStatus]=useState("");
@@ -1722,16 +1721,16 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   const filteredImports=stagedRows.filter(row=>[row.distributor_name,row.source_email,row.source_mobile,row.source_city,row.source_district,row.source_state,row.source_pincode].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase()));
   const visibleImportedRows=filteredImports.filter(row=>!row.linked_account_id);
   const openCreate=()=>{
-    setEditingId("");setStagedEditingId("");setAccountStatus("pending");setForm(blank());setPinDistrict("");setPinState("");setPinStatus("");setError("");setShowForm(true);
+    setEditingId("");setStagedEditingId("");setForm(blank());setPinDistrict("");setPinState("");setPinStatus("");setError("");setShowForm(true);
   };
   const openImportedEdit=(row:any)=>{
     const raw=row.raw_record||{};
-    setEditingId("");setStagedEditingId(row.id);setAccountStatus("pending");
+    setEditingId("");setStagedEditingId(row.id);
     setForm({business:row.distributor_name||"",contact:raw.contact_person||"",email:row.source_email||"",mobile:row.source_mobile||"",whatsapp:raw.whatsapp||"",gstin:raw.gstin||"",drugLicence:raw.drug_license_number||raw.drugLicence||"",address:raw.address||"",pincode:String(row.source_pincode||""),cityId:"",cityName:row.source_city||""});
     setPinDistrict(row.source_district||"");setPinState(row.source_state||"");setPinStatus("Imported record editor. Complete missing details and save; this does not approve the distributor or issue login access.");setError("");setShowForm(true);
   };
   const openEdit=(row:any)=>{
-    setEditingId(row.id);setAccountStatus(row.account_status||"approved");
+    setEditingId(row.id);
     setForm({business:row.legal_business_name||"",contact:row.contact_person||"",email:row.login_email||"",mobile:row.contact_mobile||"",whatsapp:row.public_whatsapp||"",gstin:row.gstin||"",drugLicence:row.drug_license_number||"",address:row.business_address||"",pincode:String(row.business_pincode||""),cityId:row.city_id||"",cityName:row.business_city_name||""});
     setPinDistrict(row.business_district_name||"");setPinState(row.business_state_name||"");setPinStatus(row.city_id?"Existing verified city loaded.":"Existing city name loaded; central city verification is pending.");setError("");setShowForm(true);
   };
@@ -1772,7 +1771,6 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
       contact_mobile:form.mobile.trim(),gstin:form.gstin.trim()||null,drug_license_number:form.drugLicence.trim()||null,
       business_address:form.address.trim(),business_pincode:form.pincode,city_id:city?.id||null,district_id:city?.district_id||null,state_id:city?.state_id||null,
       business_city_name:city?.name||form.cityName.trim(),business_district_name:pinDistrict,business_state_name:pinState,
-      account_status:editingId?accountStatus:"pending"
     };
     const profile={
       display_name:form.business.trim(),public_phone:form.mobile.trim(),public_whatsapp:form.whatsapp.trim()||form.mobile.trim(),
@@ -1864,7 +1862,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
   return <><div className="page-intro"><p className="eyebrow">DISTRIBUTOR DIRECTORY</p><h2>All distributors</h2><p className="muted">Create and manage distributor business profiles. Send a secure login invitation only after the business account is approved; the distributor creates their own password.</p></div>
     <div className="product-admin-toolbar"><div className="product-admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search business, contact, mobile, email or city…"/></div><button className="primary-button" onClick={()=>showForm?setShowForm(false):openCreate()}><Plus size={16}/>{showForm?"Close form":"Add distributor"}</button></div>
     {selectedProfileId&&<Distributor360Panel session={session} accountId={selectedProfileId} onClose={()=>setSelectedProfileId("")} onEdit={()=>{const row=rows.find(item=>item.id===selectedProfileId);setSelectedProfileId("");if(row)openEdit(row);}}/>}
-    {showForm&&<div className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>{stagedEditingId?"Complete imported distributor record":editingId?"Edit distributor profile":"Create distributor profile"}</h3><p>{stagedEditingId?"Enter the details you have now. You can leave unavailable information blank and save; the distributor can complete their profile after securely linking their login. This record stays pending and is not publicly listed.":editingId?"Update the business details. Account approval and login access are managed separately.":"Create a pending distributor record. It will not be publicly listed or receive login access until reviewed and approved."}</p></div></div>
+    {showForm&&<div className="product-form-section distributor-create-card"><div className="section-heading"><div><h3>{stagedEditingId?"Complete imported distributor record":editingId?"Edit distributor profile":"Create distributor profile"}</h3><p>{stagedEditingId?"Enter the details you have now. You can leave unavailable information blank and save; the distributor can complete their profile after securely linking their login. This record stays pending and is not publicly listed.":editingId?"Update business details. Account status can only be changed through the dedicated review workflow; login access is separate.":"Create a pending distributor record. It will not be publicly listed or receive login access until reviewed and approved."}</p></div></div>
       <div className="product-form-grid">
         <label>Business / legal name *<input value={form.business} onChange={e=>field("business",e.target.value)} placeholder="Distributor business name"/></label>
         <label>Contact person *<input value={form.contact} onChange={e=>field("contact",e.target.value)} placeholder="Full name"/></label>
@@ -1879,7 +1877,7 @@ function AllDistributorsPage({session,onNotice}:{session:AuthSession;onNotice:(s
         <label>District<input value={pinDistrict} readOnly placeholder="Filled after PIN lookup"/></label>
         <label>State<input value={pinState} readOnly placeholder="Filled after PIN lookup"/></label>
         {pinStatus&&<div className="pin-status">{pinStatus}</div>}
-        <label className="wide-field">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>\n        {editingId&&<label>Account status<select value={accountStatus} onChange={e=>setAccountStatus(e.target.value)}><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></label>}
+        <label className="wide-field">Business address *<textarea value={form.address} onChange={e=>field("address",e.target.value)} rows={2} placeholder="Registered business address"/></label>
       </div><div className="portal-actions"><button className="outline-button" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-button" disabled={saving} onClick={save}>{saving?"Saving…":stagedEditingId?"Save imported details":editingId?"Save distributor changes":"Create pending distributor"}</button></div>
     </div>}
     <div className="product-admin-filters"><label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></label>{filtered.some(row=>row.account_status==="approved")&&<label>Sponsor until<input type="date" min={new Date().toISOString().slice(0,10)} value={sponsorshipEndDate} onChange={e=>setSponsorshipEndDate(e.target.value)}/></label>}<button className="outline-button" onClick={load}><RefreshCw size={14}/> Refresh</button><span className="muted">{filtered.length+visibleImportedRows.length} records · {filtered.length} accounts · {visibleImportedRows.length} imported</span></div>
