@@ -1051,7 +1051,8 @@ export async function addAdminDistributorServiceArea(session:AuthSession,account
 }
 export async function addAdminDistributorServiceDistrict(session:AuthSession,accountId:string,districtName:string,stateName:string){
  if(!accountId)throw new Error("Select a distributor first.");
- return apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:null,district_name:districtName,state_name:stateName,verification_status:"approved",coverage_scope:"district",reviewed_at:new Date().toISOString(),reviewed_by:session.user.id});
+ const rows=await apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:null,district_name:districtName,state_name:stateName,verification_status:"approved",coverage_scope:"district",reviewed_at:new Date().toISOString(),reviewed_by:session.user.id});
+ return Array.isArray(rows)?rows[0]||null:rows;
 }
 export async function fetchAdminCoverageData(session:AuthSession){
   return apiRequest("distributorship_claims?select=*,distributor_accounts(legal_business_name,account_status),companies(name),divisions(name),brands(name),products(name),location_cities(name)&order=submitted_at.desc&limit=5000",session);
