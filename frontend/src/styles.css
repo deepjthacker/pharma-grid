@@ -2163,3 +2163,10 @@ body{overflow-x:hidden}
 
 /* Use the untouched original Pharma Grid artwork in a consistent circular frame. */
 .brand img,.public-brand img,.footer-brand img{border-radius:50%!important;aspect-ratio:1/1;object-fit:contain!important;object-position:center;padding:3px!important;background:#fff!important;overflow:hidden}
+
+/* Distributor notification actions */
+.notification-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.distributor-notification-list>article{position:relative}
+.notification-clear-button{flex:0 0 auto;margin-left:auto;padding:6px 10px;border:1px solid #dce6ed;border-radius:8px;background:#fff;color:#5a7082;font-size:11px;font-weight:700;cursor:pointer}
+.notification-clear-button:hover{border-color:#b7cbd7;background:#f5f9fb;color:#173b55}
+@media(max-width:640px){.distributor-notification-list>article{gap:9px;padding:12px}.notification-clear-button{padding:6px 8px}.notification-heading-actions{justify-content:flex-start}}
