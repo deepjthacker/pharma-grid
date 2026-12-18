@@ -225,6 +225,7 @@ function App() {
   const [workspace, setWorkspace] = useState<Workspace>(workspaceFromLocation);
   const [page, setPageState] = useState<AdminPage>(() => (window.history.state?.page as AdminPage) || "home");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [openAdminGroups, setOpenAdminGroups] = useState<Record<string,boolean>>({"01":true});
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [searchType, setSearchType] = useState("Everything");
@@ -264,6 +265,7 @@ function App() {
     getMyAdminRole(session).then(role=>{setAdminRoleName(role);setAdminRole(Boolean(role));}).catch(() => {setAdminRole(false);setAdminRoleName(null);});
   }, [session]);
   const title = useMemo(() => adminNav.find(x => x.id === page)?.label ?? (page==="directory-companies"?"Companies":page==="directory-subsidiaries"?"Subsidiary companies":page==="directory-divisions"?"Divisions":page==="directory-brands"?"Brands":"Home"), [page]);
+  useEffect(() => { const activeGroup=adminNavGroups.find(group=>group.items.includes(page)); if(activeGroup) setOpenAdminGroups(current=>({...current,[activeGroup.number]:true})); }, [page]);
   const showNotice = (message: string) => setNotice(message);
   const changeWorkspace = (next: Workspace) => {
     const path=next==="admin"?"/admin/":next==="distributor"?"/distributor/":"/app/";
@@ -302,14 +304,14 @@ function App() {
                 ));
                 if(!items.length)return null;
                 return <div className="admin-nav-group" key={group.number}>
-                  <div className="admin-nav-group-title">{group.number} · {group.title}</div>
-                  {items.map(item=>{
+                  <button type="button" className="admin-nav-group-title" aria-expanded={Boolean(openAdminGroups[group.number])} onClick={()=>setOpenAdminGroups(current=>({...current,[group.number]:!current[group.number]}))}><span>{group.number} · {group.title}</span><ChevronDown size={15} className={openAdminGroups[group.number]?"group-chevron expanded":"group-chevron"}/></button>
+                  {openAdminGroups[group.number] && <div className="admin-nav-group-items">{items.map(item=>{
                     const Icon=item.icon;
                     const label=item.id==="home"&&adminRoleName!=="admin"?"My admin workspace":item.label;
                     return <button key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setMobileOpen(false);}}>
                       <Icon size={17}/><span>{label}</span>
                     </button>;
-                  })}
+                  })}</div>}
                 </div>;
               })}
             </nav>
