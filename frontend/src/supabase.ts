@@ -1489,3 +1489,80 @@ export async function fetchLegacyCatalogueImportBatch(session:AuthSession,batchI
 export async function importAdminDistributorDistricts(session:AuthSession,accountId:string,batchId:string,rows:Array<Record<string,unknown>>){
  return apiRequest("rpc/admin_import_distributor_districts",session,"POST",{p_account_id:accountId,p_batch_id:batchId,p_rows:rows});
 }
+
+
+export type DistributorCatalogueImportSession = {
+  id:string;account_id:string;created_by:string;file_name:string;file_sha256:string;file_size_bytes:number;file_path:string;
+  total_rows:number;staged_rows:number;processed_rows:number;reviewed_rows:number;matched_rows:number;unmatched_rows:number;
+  status:string;page_size:number;last_page:number;last_processed_row:number;last_reviewed_row:number;last_saved_at:string;
+  worker_last_error?:string|null;created_at:string;submitted_at?:string|null;completed_at?:string|null;
+};
+export async function uploadDistributorCatalogueImportFile(session:AuthSession,file:File,path:string){
+  let activeSession=session;
+  if(session.expires_at<=Math.floor(Date.now()/1000)+60){const refreshed=await loadAuthSession();if(!refreshed)throw new Error("Your session has expired. Sign in again.");activeSession=refreshed;}
+  const encoded=path.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(`${SUPABASE_URL}/storage/v1/object/distributor-catalogue-imports/${encoded}`,{
+    method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":file.type||"application/octet-stream","x-upsert":"false"},body:file
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data?.message||data?.error||"The original import file could not be uploaded securely.");
+  return data;
+}
+export async function downloadDistributorCatalogueImportFile(session:AuthSession,path:string){
+  let activeSession=session;
+  if(session.expires_at<=Math.floor(Date.now()/1000)+60){const refreshed=await loadAuthSession();if(!refreshed)throw new Error("Your session has expired. Sign in again.");activeSession=refreshed;}
+  const encoded=path.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/distributor-catalogue-imports/${encoded}`,{
+    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`}
+  });
+  if(!response.ok)throw new Error("The original import file could not be retrieved.");
+  return response.blob();
+}
+export async function createDistributorCatalogueImportSession(session:AuthSession,payload:Record<string,unknown>){
+  const rows=await apiRequest("distributor_catalogue_import_sessions",session,"POST",payload);
+  if(!Array.isArray(rows)||!rows[0])throw new Error("Import session could not be created.");
+  return rows[0] as DistributorCatalogueImportSession;
+}
+export async function stageDistributorCatalogueImportRows(session:AuthSession,rows:Array<Record<string,unknown>>){
+  if(!rows.length)return;
+  return apiRequest("distributor_catalogue_import_rows?on_conflict=session_id%2Crow_number",session,"POST",rows,"resolution=merge-duplicates,return=minimal");
+}
+export async function activateDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
+  return apiRequest("rpc/activate_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
+}
+export async function fetchDistributorCatalogueImportSessions(session:AuthSession,accountId?:string){
+  const filter=accountId?"&account_id=eq."+encodeURIComponent(accountId):"";
+  return apiRequest("distributor_catalogue_import_sessions?select=id,account_id,created_by,file_name,file_sha256,file_size_bytes,file_path,total_rows,staged_rows,processed_rows,reviewed_rows,matched_rows,unmatched_rows,status,page_size,last_page,last_processed_row,last_reviewed_row,last_saved_at,worker_last_error,created_at,submitted_at,completed_at&order=created_at.desc&limit=100"+filter,session);
+}
+export async function fetchDistributorCatalogueImportPage(session:AuthSession,sessionId:string,page:number,pageSize:number,filter="all",search=""){
+  return apiRequest("rpc/fetch_distributor_catalogue_import_page",session,"POST",{p_session_id:sessionId,p_page:page,p_page_size:pageSize,p_filter:filter,p_search:search});
+}
+export async function saveDistributorCatalogueImportDecision(session:AuthSession,rowId:string,decision:string,options:{selectedProductId?:string;proposedCompanyId?:string;proposedCompanyName?:string;proposedProductName?:string;note?:string}={}){
+  return apiRequest("rpc/save_distributor_catalogue_import_decision",session,"POST",{
+    p_row_id:rowId,p_decision:decision,p_selected_product_id:options.selectedProductId||null,
+    p_proposed_company_id:options.proposedCompanyId||null,p_proposed_company_name:options.proposedCompanyName||null,
+    p_proposed_product_name:options.proposedProductName||null,p_note:options.note||null
+  });
+}
+export async function setDistributorCatalogueImportProgress(session:AuthSession,sessionId:string,page:number,pageSize:number,pause=false){
+  return apiRequest("rpc/set_distributor_catalogue_import_progress",session,"POST",{p_session_id:sessionId,p_page:page,p_page_size:pageSize,p_pause:pause});
+}
+export async function submitDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
+  return apiRequest("rpc/submit_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
+}
+export async function adminReviewDistributorCatalogueProposal(session:AuthSession,rowId:string,decision:"approved"|"rejected",note=""){
+  return apiRequest("rpc/admin_review_distributor_catalogue_proposal",session,"POST",{p_row_id:rowId,p_decision:decision,p_note:note||null});
+}
+export async function adminFinalizeDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
+  return apiRequest("rpc/admin_finalize_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
+}
+export async function searchDistributorCatalogueMasterProducts(session:AuthSession,query:string){
+  const term=query.trim();if(term.length<2)return [];
+  const pattern=encodeURIComponent(term.replace(/[(),]/g," "));
+  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,companies(name),subsidiary_companies(name)&is_published=eq.true&name=ilike.*"+pattern+"*&order=name.asc&limit=30",session);
+}
+export async function searchDistributorCatalogueMasterCompanies(session:AuthSession,query:string){
+  const term=query.trim();if(term.length<2)return [];
+  const pattern=encodeURIComponent(term.replace(/[(),]/g," "));
+  return apiRequest("companies?select=id,name&is_published=eq.true&name=ilike.*"+pattern+"*&order=name.asc&limit=30",session);
+}
