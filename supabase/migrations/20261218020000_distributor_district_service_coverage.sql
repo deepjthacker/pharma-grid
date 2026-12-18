@@ -92,3 +92,54 @@ begin
  return NEW;
 end;
 $$;
+
+
+-- Admin approval validates a district as a complete verified postal territory.
+create or replace function public.admin_review_distributor_service_area(p_service_area_id uuid,p_decision text,p_note text default null)
+returns void language plpgsql security definer set search_path=pg_catalog,public,private as $$
+declare
+ v_account_id uuid;v_pin text;v_old_status text;v_account_status text;v_scope text;
+ v_district_id uuid;v_state_id uuid;v_district_name text;v_state_name text;v_mapping_count integer;
+begin
+ if auth.uid() is null or not private.has_admin_role(array['admin']) then raise exception 'Super Admin permission required' using errcode='42501'; end if;
+ if p_decision not in ('pending','approved','rejected','correction_requested') then raise exception 'Invalid service-area decision'; end if;
+ select account_id,pincode,coverage_scope,district_name,state_name,verification_status into v_account_id,v_pin,v_scope,v_district_name,v_state_name,v_old_status
+ from public.distributor_service_areas where id=p_service_area_id for update;
+ if not found then raise exception 'Service area not found'; end if;
+ select account_status into v_account_status from public.distributor_accounts where id=v_account_id;
+ if p_decision='approved' then
+  if v_account_status<>'approved' then raise exception 'Approve the distributor account before approving its service areas'; end if;
+  if v_scope='district' then
+   select min(pd.district_name),min(pd.state_name),count(distinct lower(trim(pd.district_name))||'|'||lower(trim(pd.state_name)))
+   into v_district_name,v_state_name,v_mapping_count from public.postal_pincode_directory pd
+   where lower(trim(pd.district_name))=lower(trim(coalesce(v_district_name,''))) and lower(trim(pd.state_name))=lower(trim(coalesce(v_state_name,''))) and pd.mapping_status='unambiguous';
+   if coalesce(v_mapping_count,0)=0 then raise exception 'District is not in the verified postal directory'; end if;
+   if v_mapping_count>1 then raise exception 'District has ambiguous postal mappings and requires manual verification'; end if;
+  else
+   select min(pd.district_name),min(pd.state_name),count(distinct lower(trim(pd.district_name))||'|'||lower(trim(pd.state_name)))
+   into v_district_name,v_state_name,v_mapping_count from public.postal_pincode_directory pd where pd.pincode=v_pin and pd.mapping_status='unambiguous';
+   if coalesce(v_mapping_count,0)=0 then raise exception 'PIN code is not in the verified postal directory'; end if;
+   if v_mapping_count>1 then raise exception 'PIN code has multiple district mappings and requires manual verification'; end if;
+  end if;
+  select id into v_state_id from public.location_states where lower(trim(name))=lower(trim(v_state_name)) limit 1;
+  if v_state_id is null then insert into public.location_states(name,code,is_active) values(v_state_name,null,true) returning id into v_state_id; end if;
+  select id into v_district_id from public.location_districts where state_id=v_state_id and lower(trim(name))=lower(trim(v_district_name)) limit 1;
+  if v_district_id is null then insert into public.location_districts(state_id,name) values(v_state_id,v_district_name) returning id into v_district_id; end if;
+  if v_scope<>'district' then
+   insert into public.location_pincodes(pincode,district_id,state_id,source,last_checked_at) values(v_pin,v_district_id,v_state_id,'postal_csv_directory',now())
+   on conflict(pincode) do update set district_id=excluded.district_id,state_id=excluded.state_id,source='postal_csv_directory',last_checked_at=now();
+  end if;
+ end if;
+ update public.distributor_service_areas set verification_status=p_decision,
+  district_id=case when p_decision='approved' then v_district_id else district_id end,
+  state_id=case when p_decision='approved' then v_state_id else state_id end,
+  district_name=case when p_decision='approved' then v_district_name else district_name end,
+  state_name=case when p_decision='approved' then v_state_name else state_name end,
+  coverage_scope=case when p_decision='approved' then v_scope else coverage_scope end,
+  review_note=nullif(trim(coalesce(p_note,'')),''),
+  reviewed_at=now(),reviewed_by=auth.uid(),updated_at=now() where id=p_service_area_id;
+ insert into public.audit_events(actor_user_id,account_id,entity_type,entity_id,action,details)
+ values(auth.uid(),v_account_id,'distributor_service_area',p_service_area_id::text,'service_area_'||p_decision,
+  jsonb_build_object('pincode',v_pin,'district_name',v_district_name,'state_name',v_state_name,'previous_status',v_old_status,'coverage_scope',v_scope,'note',nullif(trim(coalesce(p_note,'')) ,'')));
+end;
+$$;
