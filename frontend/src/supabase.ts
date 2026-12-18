@@ -413,6 +413,23 @@ export async function trackDistributorEvent(accountId:string,eventType:"profile_
   if(!response.ok)throw new Error("Analytics event could not be recorded.");
 }
 
+
+export type DistributorSupportRequest = {id:string;account_id:string;subject:string;category:string;message:string;status:"pending"|"in_progress"|"resolved"|"closed";admin_note:string|null;created_at:string;updated_at:string;resolved_at:string|null};
+export async function submitMyDistributorSupportRequest(session:AuthSession,accountId:string,subject:string,category:string,message:string){
+  return apiRequest("rpc/submit_distributor_support_request",session,"POST",{p_account_id:accountId,p_subject:subject,p_category:category,p_message:message});
+}
+export async function fetchMyDistributorSupportRequests(session:AuthSession,accountId:string):Promise<DistributorSupportRequest[]>{
+  const rows=await apiRequest("rpc/list_my_distributor_support_requests",session,"POST",{p_account_id:accountId});
+  return Array.isArray(rows)?rows:[];
+}
+export async function fetchAdminDistributorSupportRequests(session:AuthSession,status:string|null="pending"):Promise<DistributorSupportRequest[]>{
+  const rows=await apiRequest("rpc/admin_list_distributor_support_requests",session,"POST",{p_status:status});
+  return Array.isArray(rows)?rows:[];
+}
+export async function reviewAdminDistributorSupportRequest(session:AuthSession,id:string,status:string,note:string){
+  return apiRequest("rpc/admin_review_distributor_support_request",session,"POST",{p_request_id:id,p_status:status,p_admin_note:note||null});
+}
+
 export async function notifyPharmaGridEmail(session:AuthSession,payload:{event:"registration_received"|"account_review"|"claim_review";account_id?:string;claim_id?:string;decision?:"approved"|"rejected"|"correction_requested"|"suspended";note?:string}){
   const activeSession=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
   if(!activeSession)throw new Error("Your session has expired. Sign in again.");
