@@ -2015,3 +2015,93 @@ body{overflow-x:hidden}
 }
 
 .legal-disclaimer-note{margin:28px 0 0;padding:14px 16px;border-left:3px solid #25969e;background:#f4f8fa;color:#526879;font-size:13px;line-height:1.65;border-radius:0 8px 8px 0}
+
+
+/* Distributor dashboard refinement — consistent admin workspace */
+.distributor-dashboard-shell{background:#f3f6fa!important;min-height:100vh}
+.distributor-dashboard-shell>.public-header{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid #e3eaf0;box-shadow:0 2px 12px rgba(15,41,74,.035)}
+.distributor-dashboard{width:min(1440px,100%);max-width:1440px!important;padding:30px clamp(18px,3vw,42px)!important}
+.distributor-dashboard-heading{align-items:center;margin:2px 0 22px}
+.distributor-dashboard-heading .eyebrow{margin:0 0 5px;color:#168b8c;font-size:11px;font-weight:800;letter-spacing:1.3px}
+.distributor-dashboard-heading h1{font-size:clamp(25px,2.5vw,32px);letter-spacing:-.7px}
+.distributor-dashboard-heading .public-lead{margin:5px 0 0;font-size:14px;color:#64788b}
+.distributor-dashboard-layout{grid-template-columns:252px minmax(0,1fr);gap:22px}
+.distributor-dashboard-nav{position:sticky;top:94px;gap:5px;padding:14px 12px;border:1px solid #dce5ed;border-radius:15px;background:#102d49;box-shadow:0 12px 30px rgba(15,41,74,.09)}
+.dashboard-nav-account{padding:9px 7px 17px;margin:0 0 8px;border-bottom:1px solid rgba(255,255,255,.14)}
+.dashboard-avatar{width:42px;height:42px;flex-basis:42px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:#1d5365;color:#fff;font-size:17px}
+.dashboard-nav-account b{color:#fff;font-size:12px;line-height:1.4}
+.dashboard-nav-account small{color:#b8cbd8;font-size:10px;line-height:1.4}
+.distributor-dashboard-nav>button{min-height:43px;padding:10px 12px;border-radius:9px;color:#d0dce6;font-size:12px;font-weight:650;transition:background .16s ease,color .16s ease}
+.distributor-dashboard-nav>button>span{width:21px;color:#79c8c4;font-size:17px}
+.distributor-dashboard-nav>button:hover{background:rgba(255,255,255,.09);color:#fff}
+.distributor-dashboard-nav>button.active{background:#e6f4f3;color:#123e54;box-shadow:inset 3px 0 #25969e}
+.distributor-dashboard-nav>button.active>span{color:#168b8c}
+.distributor-dashboard-nav>button>small{background:#cce9e6;color:#145b62;font-size:10px}
+.distributor-dashboard-nav>button.dashboard-logout{margin-top:12px;padding-top:15px;border-top:1px solid rgba(255,255,255,.15);color:#ffc4bc}
+.distributor-dashboard-main{gap:18px}
+.dashboard-welcome{min-height:116px;align-items:center;padding:24px 26px;border-radius:15px;background:linear-gradient(115deg,#102d49 0%,#17465d 65%,#167d80 130%);box-shadow:0 10px 24px rgba(15,41,74,.10)}
+.dashboard-welcome h2{font-size:22px;letter-spacing:-.45px}
+.dashboard-welcome p{font-size:13px;color:#d4e4eb}
+.dashboard-welcome>span{padding:6px 10px;border:1px solid rgba(191,230,221,.25);border-radius:30px;background:rgba(255,255,255,.08);font-size:10px}
+.dashboard-metrics{gap:14px}
+.dashboard-metrics article{min-height:112px;align-content:center;gap:8px;padding:19px;border:1px solid #e1e8ef;border-radius:13px;box-shadow:0 3px 12px rgba(15,41,74,.025)}
+.dashboard-metrics small,.dashboard-detail-grid small{font-size:11px;color:#718397}
+.dashboard-metrics b{font-size:21px;letter-spacing:-.35px}
+.dashboard-metrics span{font-size:11px;color:#718397}
+.dashboard-panel{padding:23px;border:1px solid #e0e7ef;border-radius:14px;box-shadow:0 4px 15px rgba(15,41,74,.025)}
+.dashboard-panel h2{font-size:21px}
+.dashboard-panel h3{font-size:15px}
+.dashboard-subtitle,.dashboard-panel-heading p{font-size:12px;color:#708397}
+.dashboard-panel-heading{margin-bottom:13px}
+.dashboard-panel-heading button,.dashboard-profile-summary button,.dashboard-feature-empty button{font-size:12px}
+.dashboard-claim-row{padding:15px 0}
+.dashboard-claim-row b{font-size:13px}
+.dashboard-claim-row small{font-size:11px;color:#718397}
+.dashboard-status,.claim-status{padding:6px 11px;font-size:11px}
+.dashboard-empty{padding:18px;font-size:12px}
+.dashboard-profile-summary p{font-size:12px}
+.dashboard-detail-grid small{font-size:11px}
+.dashboard-detail-grid b{font-size:12px}
+.dashboard-note{font-size:11px}
+.dashboard-submission p{font-size:11px}
+.dashboard-feature-empty b{font-size:13px}
+.dashboard-feature-empty p{font-size:11px}
+.dashboard-coverage-card span{font-size:11px}
+.dashboard-coverage-card b{font-size:15px}
+.dashboard-coverage-card strong{font-size:21px}
+.distributor-dashboard .dashboard-panel label{font-size:12px}
+.distributor-dashboard .dashboard-panel input,.distributor-dashboard .dashboard-panel select,.distributor-dashboard .dashboard-panel textarea{font-size:14px}
+@media(max-width:900px){
+ .distributor-dashboard-layout{grid-template-columns:220px minmax(0,1fr);gap:14px}
+ .distributor-dashboard-nav{top:82px}
+}
+@media(max-width:760px){
+ .distributor-dashboard{padding:22px 16px!important}
+ .distributor-dashboard-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+ .distributor-dashboard-nav{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:11px}
+ .dashboard-nav-account{grid-column:1/-1;padding:7px 5px 13px}
+ .distributor-dashboard-nav>button{justify-content:flex-start;min-height:42px;padding:9px 10px;font-size:11px}
+ .distributor-dashboard-nav>button.dashboard-logout{grid-column:1/-1;margin-top:4px}
+ .dashboard-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .dashboard-metrics article{min-height:100px;padding:12px}
+ .dashboard-metrics small{font-size:10px}
+ .dashboard-metrics b{font-size:16px}
+ .dashboard-metrics span{font-size:10px}
+}
+@media(max-width:480px){
+ .distributor-dashboard{padding:18px 12px!important}
+ .distributor-dashboard-heading{gap:10px}
+ .distributor-dashboard-heading h1{font-size:23px}
+ .distributor-dashboard-heading .public-lead{font-size:12px}
+ .dashboard-welcome{padding:18px;min-height:100px}
+ .dashboard-welcome h2{font-size:18px}
+ .dashboard-welcome p{font-size:11px}
+ .dashboard-metrics{grid-template-columns:1fr}
+ .dashboard-metrics article{min-height:76px;grid-template-columns:1fr auto;align-items:center;gap:3px 10px}
+ .dashboard-metrics article small{grid-column:1}
+ .dashboard-metrics article b{grid-column:2;grid-row:1/3;text-align:right}
+ .dashboard-metrics article span{grid-column:1}
+ .dashboard-panel{padding:17px}
+ .dashboard-panel h3{font-size:14px}
+ .distributor-dashboard-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
