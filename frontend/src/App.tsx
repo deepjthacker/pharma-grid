@@ -92,15 +92,14 @@ function parseDistributorCatalogueCsv(source:string):any[]{
  const strengthIndex=col("strength","strengthtext");const formIndex=col("dosageform","form");
  const releaseIndex=col("releasetype","release","releaseform");const compositionIndex=col("composition","ingredients","activeingredients");
  const variantIndex=col("productvariant","variant");const packIndex=col("packsize","pack");
- const mrpIndex=col("mrp");const priceIndex=col("distributorprice","ptr","price");const stockIndex=col("stockstatus","stock");const schemeIndex=col("scheme","offerscheme");
+ const mrpIndex=col("mrp");const schemeIndex=col("scheme","offerscheme");
  if(productIndex<0)throw new Error("Required CSV column: product_name. company_name is optional; the selected master product supplies the canonical company.");
  const parsed=matrix.slice(1).map((cells,i)=>({
   row_number:i+2,product_name:(cells[productIndex]||"").trim(),company_name:(companyIndex<0?"":(cells[companyIndex]||"")).trim(),
   strength:strengthIndex<0?"":(cells[strengthIndex]||"").trim(),dosage_form:formIndex<0?"":(cells[formIndex]||"").trim(),
   release_type:releaseIndex<0?"":(cells[releaseIndex]||"").trim(),composition:compositionIndex<0?"":(cells[compositionIndex]||"").trim(),
   product_variant:variantIndex<0?"":(cells[variantIndex]||"").trim(),pack_size:packIndex<0?"":(cells[packIndex]||"").trim(),
-  mrp:mrpIndex<0?"":(cells[mrpIndex]||"").trim(),distributor_price:priceIndex<0?"":(cells[priceIndex]||"").trim(),
-  stock_status:stockIndex<0?"in_stock":(cells[stockIndex]||"in_stock").trim().toLowerCase().replace(/[ -]+/g,"_"),
+  mrp:mrpIndex<0?"":(cells[mrpIndex]||"").trim(),
   scheme:schemeIndex<0?"":(cells[schemeIndex]||"").trim()
  })).filter(r=>r.product_name||r.company_name||r.strength||r.pack_size);
  if(parsed.length>10000)throw new Error("Maximum 10,000 rows per upload.");
