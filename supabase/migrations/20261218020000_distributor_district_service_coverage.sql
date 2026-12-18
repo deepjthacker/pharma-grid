@@ -46,3 +46,42 @@ with check (
    (coverage_scope='district' and pincode is null and exists(select 1 from public.postal_pincode_directory pd where lower(trim(pd.district_name))=lower(trim(distributor_service_areas.district_name)) and lower(trim(pd.state_name))=lower(trim(distributor_service_areas.state_name)) and pd.mapping_status='unambiguous'))
  )
 );
+
+-- Permit verified district rows while preserving strict six-digit PIN checks.
+create or replace function public.enforce_distributor_postal_pin()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+declare
+ v_pin text;v_district text;v_state text;v_mapping_count integer;
+begin
+ if TG_TABLE_NAME='distributor_service_areas' and NEW.coverage_scope='district' then
+  if NEW.pincode is not null then raise exception 'District coverage must not contain a single PIN code'; end if;
+  select min(district_name),min(state_name),count(distinct lower(trim(district_name))||'|'||lower(trim(state_name)))
+  into v_district,v_state,v_mapping_count
+  from public.postal_pincode_directory
+  where lower(trim(district_name))=lower(trim(coalesce(NEW.district_name,'')))
+    and lower(trim(state_name))=lower(trim(coalesce(NEW.state_name,'')))
+    and mapping_status='unambiguous';
+  if coalesce(v_mapping_count,0)=0 then raise exception 'District was not found in the verified postal directory'; end if;
+  if v_mapping_count>1 then raise exception 'District has ambiguous postal mappings and requires manual verification'; end if;
+  NEW.pincode:=null;NEW.district_name:=v_district;NEW.state_name:=v_state;
+  return NEW;
+ end if;
+ if TG_TABLE_NAME='distributor_accounts' then
+  v_pin:=regexp_replace(coalesce(NEW.business_pincode::text,''),'[^0-9]','','g');
+ else
+  v_pin:=regexp_replace(coalesce(NEW.pincode::text,''),'[^0-9]','','g');
+ end if;
+ if v_pin !~ '^[0-9]{6}$' then raise exception 'Enter a valid six-digit PIN code'; end if;
+ select min(district_name),min(state_name),count(distinct lower(trim(district_name))||'|'||lower(trim(state_name)))
+ into v_district,v_state,v_mapping_count
+ from public.postal_pincode_directory where pincode=v_pin and mapping_status='unambiguous';
+ if coalesce(v_mapping_count,0)=0 then raise exception 'PIN code % was not found in the verified postal directory',v_pin; end if;
+ if v_mapping_count>1 then raise exception 'PIN code % has multiple postal mappings and requires manual verification',v_pin; end if;
+ if TG_TABLE_NAME='distributor_accounts' then
+  NEW.business_pincode:=v_pin;NEW.business_district_name:=v_district;NEW.business_state_name:=v_state;
+ else
+  NEW.pincode:=v_pin;NEW.district_name:=v_district;NEW.state_name:=v_state;
+ end if;
+ return NEW;
+end;
+$$;
