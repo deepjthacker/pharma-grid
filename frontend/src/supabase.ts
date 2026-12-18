@@ -397,7 +397,7 @@ export async function fetchVerifiedServiceAreaDistricts(session:AuthSession):Pro
  return Array.isArray(rows)?rows:[];
 }
 export async function addMyDistributorServiceDistrict(session:AuthSession,accountId:string,districtName:string,stateName:string){
- return apiRequest("rpc/add_my_distributor_service_district",session,"POST",{p_account_id:accountId,p_district_name:districtName,p_state_name:stateName});
+ return apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:null,district_name:districtName,state_name:stateName,verification_status:"self_declared",coverage_scope:"district"});
 }
 export async function removeMyDistributorServiceArea(session:AuthSession,id:string){
   return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"DELETE");
@@ -1051,7 +1051,7 @@ export async function addAdminDistributorServiceArea(session:AuthSession,account
 }
 export async function addAdminDistributorServiceDistrict(session:AuthSession,accountId:string,districtName:string,stateName:string){
  if(!accountId)throw new Error("Select a distributor first.");
- return apiRequest("rpc/admin_add_distributor_service_district",session,"POST",{p_account_id:accountId,p_district_name:districtName,p_state_name:stateName});
+ return apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:null,district_name:districtName,state_name:stateName,verification_status:"approved",coverage_scope:"district",reviewed_at:new Date().toISOString(),reviewed_by:session.user.id});
 }
 export async function fetchAdminCoverageData(session:AuthSession){
   return apiRequest("distributorship_claims?select=*,distributor_accounts(legal_business_name,account_status),companies(name),divisions(name),brands(name),products(name),location_cities(name)&order=submitted_at.desc&limit=5000",session);
