@@ -55,8 +55,17 @@ jobs:
           cp .nojekyll _site/.nojekyll
           cp *.png _site/
           cp favicon.svg _site/favicon.svg
-          # Keep the visual mark but serve a tiny raster favicon instead of the 174 KiB embedded SVG.
-          convert "Pharma Grid.png" -background none -resize 48x48 -gravity center -extent 48x48 -strip PNG32:_site/favicon.png
+          # Generate true circular icons from the existing original logo, with transparent corners.
+          make_circle_icon() {
+            size="$1"
+            radius=$((size / 2 - 1))
+            center=$((size / 2))
+            output="$2"
+            convert "Pharma Grid.png" -resize "${size}x${size}^" -gravity center -extent "${size}x${size}" \\
+              \( -size "${size}x${size}" xc:none -fill white -draw "circle ${center},${center} ${center},1" \) \\
+              -compose CopyOpacity -composite -strip "PNG32:${output}"
+          }
+          make_circle_icon 48 _site/favicon.png
           cp manifest.webmanifest _site/manifest.webmanifest
           # The primary site is now served directly from the domain root.
           cp -R frontend/dist/. _site/
@@ -66,11 +75,10 @@ jobs:
           mkdir -p _site/admin _site/distributor
           cp frontend/dist/index.html _site/admin/index.html
           cp frontend/dist/index.html _site/distributor/index.html
-          mkdir -p _site/app/icons
-          convert "Pharma Grid.png" -resize 192x192 -gravity center -background none -extent 192x192 _site/app/icons/icon-192.png
-          convert "Pharma Grid.png" -resize 512x512 -gravity center -background none -extent 512x512 _site/app/icons/icon-512.png
-          convert "Pharma Grid.png" -resize 180x180 -gravity center -background none -extent 180x180 _site/app/icons/apple-touch-icon.png
-          mkdir -p _site/icons
+          mkdir -p _site/app/icons _site/icons
+          make_circle_icon 192 _site/app/icons/icon-192.png
+          make_circle_icon 512 _site/app/icons/icon-512.png
+          make_circle_icon 180 _site/app/icons/apple-touch-icon.png
           cp _site/app/icons/icon-192.png _site/icons/icon-192.png
           cp _site/app/icons/icon-512.png _site/icons/icon-512.png
           cp _site/app/icons/apple-touch-icon.png _site/icons/apple-touch-icon.png
