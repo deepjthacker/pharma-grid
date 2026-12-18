@@ -11,6 +11,7 @@ import {
   submitDistributorCatalogueImportSession, uploadDistributorCatalogueImportFile
 } from "./supabase";
 import { FileSpreadsheet, RefreshCw, Search, ChevronLeft, ChevronRight, UploadCloud, Save, CheckCircle2 } from "lucide-react";
+import { isCatalogueCandidateCompatible } from "./productMatching.mjs";
 
 type ImportRow = Record<string, any>;
 const aliases:Record<string,string[]> = {
@@ -77,16 +78,7 @@ function parseRows(matrix:string[][],fileHash:string){
   if(rows.length>10000)throw new Error("Maximum 10,000 product rows per import.");
   return rows;
 }
-function candidateCompatible(row:any,c:any){
-  const mismatch=(a:any,b:any)=>!!(String(a||"").trim()&&String(b||"").trim()&&norm(a)!==norm(b));
-  if(mismatch(row.strength,c.strength_text||([c.strength_value,c.strength_unit].filter(Boolean).join(" "))))return false;
-  if(mismatch(row.dosage_form,c.dosage_form))return false;
-  if(mismatch(row.release_type,c.release_type))return false;
-  if(mismatch(row.composition,c.composition))return false;
-  if(mismatch(row.product_variant,c.product_variant))return false;
-  if(row.pack_size&&Array.isArray(c.pack_variants)&&c.pack_variants.length&&!c.pack_variants.some((x:any)=>norm(x)===norm(row.pack_size)))return false;
-  return true;
-}
+const candidateCompatible=(row:any,c:any)=>isCatalogueCandidateCompatible(row,c);
 const statusLabel=(v:string)=>String(v||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const filters=[["all","All"],["exact_match","Exact matches"],["possible_match","Possible matches"],["unmatched","Unmatched"],["company_mismatch","Company mismatch"],["pending_review","Pending review"],["approved","Approved"],["skipped","Skipped"]];
 export function DistributorCatalogueImports({session,accountId,isAdmin=false,onNotice}:{session:AuthSession;accountId?:string;isAdmin?:boolean;onNotice?:(message:string)=>void}){
