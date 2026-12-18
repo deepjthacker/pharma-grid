@@ -79,6 +79,49 @@ function identityConflicts(a,b){
  if(a.productVariant&&b.productVariant&&a.productVariant!==b.productVariant)out.push("Different product variants");
  return out;
 }
+export function isCatalogueCandidateCompatible(row,candidate){
+ const suppliedStrength=String(row?.strength||"").trim();
+ const masterStrength=String(candidate?.strength_text||[candidate?.strength_value,candidate?.strength_unit].filter(Boolean).join(" ")||"").trim();
+ const submitted=parseProductIdentity(row?.product_name||"",{
+  strengths:suppliedStrength?[suppliedStrength]:[],
+  dosageForm:row?.dosage_form||null,
+  releaseType:row?.release_type||null,
+  composition:row?.composition||null,
+  productVariant:row?.product_variant||null
+ });
+ const master=parseProductIdentity(candidate?.product_name||candidate?.name||"",{
+  strengths:masterStrength?[masterStrength]:[],
+  dosageForm:candidate?.dosage_form||null,
+  releaseType:candidate?.release_type||null,
+  composition:candidate?.composition||null,
+  productVariant:candidate?.product_variant||null
+ });
+ const strengthCompatible=(left,right)=>{
+  const leftUnknown=left.includes("[unit-unspecified]");
+  const rightUnknown=right.includes("[unit-unspecified]");
+  if(leftUnknown||rightUnknown){
+   const nums=value=>[...String(value).matchAll(/[0-9]+(?:\\.[0-9]+)?/g)].map(x=>String(Number(x[0])));
+   return nums(left).join("|")===nums(right).join("|");
+  }
+  return left===right;
+ };
+ if(submitted.strengths.length&&(!master.strengths.length||
+    !submitted.strengths.every(value=>master.strengths.some(other=>strengthCompatible(value,other)))))return false;
+ if(submitted.dosageForm&&(!master.dosageForm||submitted.dosageForm!==master.dosageForm))return false;
+ if(submitted.releaseType&&(!master.releaseType||submitted.releaseType!==master.releaseType))return false;
+ if(submitted.composition&&(!master.composition||submitted.composition!==master.composition))return false;
+ if(submitted.productVariant&&(!master.productVariant||submitted.productVariant!==master.productVariant))return false;
+ const sourcePack=String(row?.pack_size||"").trim();
+ if(sourcePack){
+  const packs=Array.isArray(candidate?.pack_variants)?candidate.pack_variants:[];
+  const candidatePack=master.pack?.label||"";
+  if(packs.length){
+   if(!packs.some(value=>normalizeProductText(value)===normalizeProductText(sourcePack)))return false;
+  }else if(!candidatePack||normalizeProductText(candidatePack)!==normalizeProductText(sourcePack))return false;
+ }
+ return true;
+}
+
 export function compareProducts(submitted,candidate,verifiedAliases=[],options={}){
  const company=submitted.companyId||null;
  const candidateCompanyIds=[candidate.companyId,candidate.subsidiaryCompanyId].filter(Boolean);
