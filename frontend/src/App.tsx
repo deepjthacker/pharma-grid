@@ -3,6 +3,7 @@ import type { CatalogueCsvRecord } from "./catalogueCsvParser";
 import { lookupPostalPincode, inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchPublicDirectoryStats, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, linkAdminDistributorshipClaim, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorCatalogue, matchAdminDistributorCatalogueRows, searchAdminCatalogueCompanies, submitAdminDistributorCatalogueProposals, importAdminDistributorCatalogue, fetchAdminDistributorLocations, fetchAdminDistributorshipDirectory, updateAdminDistributorshipDirectory, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, addAdminDistributorServiceDistrict, fetchVerifiedServiceAreaDistricts, addMyDistributorServiceDistrict, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship, fetchAdminDistributorSupportRequests, fetchAdminDashboardSummary, fetchMyDistributorSupportRequests, submitMyDistributorSupportRequest, reviewAdminDistributorSupportRequest, } from "./supabase";
 import { findProductMatches, parseProductIdentity, normalizeProductText } from "./productMatching.mjs";
 import { UniversalImportCentre } from "./UniversalImportCentre";
+import { DistributorCatalogueImports } from "./DistributorCatalogueImports";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "support" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals" | "distributorship-directory" | "universal-import";
+type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "support" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals" | "distributorship-directory" | "universal-import" | "catalogue-imports";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean; matchedProductId?:string; matchedCompanyId?:string; matchedDivisionId?:string; matchedBrandId?:string; matchedCompanyName?:string; matchedDivisionName?:string; matchedBrandName?:string; matchedParentCompanyId?:string; matchedSubsidiaryCompanyId?:string; matchedScope?:"company"|"division"|"brand"|""; productCandidates?:any[]; selectedProductId?:string; selectedProductName?:string; productMatchDecision?:"linked"|"new"|""; };
 
@@ -37,6 +38,7 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "applications", label: "Distributor registrations", icon: Users, count: "Needs review" },
   { id: "directory-proposals", label: "New directory proposals", icon: ClipboardList, count: "Review first" },
   { id: "all-distributors", label: "All distributors", icon: Building2 },
+  { id: "catalogue-imports", label: "Product Catalogue & Imports", icon: FileSpreadsheet },
   { id: "changes", label: "Distributorship reviews", icon: ClipboardList, count: "Review first" },
   { id: "distributorship-directory", label: "Distributorship directory", icon: Building2 },
   { id: "matches", label: "Product matching & duplicates", icon: PackageSearch },
@@ -57,7 +59,7 @@ const adminNavGroups: { number:string; title:string; items:AdminPage[] }[] = [
   { number:"01", title:"Dashboard", items:["home"] },
   { number:"02", title:"Review Centre", items:["applications","changes","directory-proposals","matches","reports","support"] },
   { number:"03", title:"Directory Management", items:["directory","directory-companies","directory-subsidiaries","directory-divisions","directory-brands","products","composition"] },
-  { number:"04", title:"Distributor Management", items:["all-distributors","distributorship-directory","territories"] },
+  { number:"04", title:"Distributor Management", items:["all-distributors","catalogue-imports","distributorship-directory","territories"] },
   { number:"05", title:"Data & Import Centre", items:["universal-import","imports"] },
   { number:"06", title:"Analytics & Reports", items:["demand","analytics"] },
   { number:"07", title:"Platform Settings", items:["admin-roles"] }
@@ -329,6 +331,7 @@ function App() {
               {page === "admin-roles" && adminRoleName==="admin" && <AdminRoleManagementPage session={session!} onNotice={showNotice}/ >}
               {page === "applications" && <ReviewPage kind="applications" session={session!} onNotice={showNotice}/>}
               {page === "all-distributors" && <AllDistributorsPage session={session!} onNotice={showNotice}/>}
+              {page === "catalogue-imports" && <DistributorCatalogueImports session={session!} isAdmin onNotice={showNotice}/>}
               {page === "changes" && <ReviewPage kind="claims" session={session!} onNotice={showNotice}/>}
               {page === "distributorship-directory" && <DistributorshipDirectoryPage session={session!} onNotice={showNotice}/>}
               {page === "matches" && <ProductMatchingPage session={session!} onNotice={showNotice}/>}
@@ -2271,7 +2274,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   const [workspaceLoading,setWorkspaceLoading] = useState(false);
   const [workspaceCheckedFor,setWorkspaceCheckedFor] = useState<string|null>(null);
   const [workspaceError,setWorkspaceError] = useState("");
-  const [dashboardTab,setDashboardTab] = useState<"overview"|"profile"|"documents"|"distributorships"|"catalogue"|"coverage"|"analytics"|"notifications"|"support"|"settings">("overview");
+  const [dashboardTab,setDashboardTab] = useState<"overview"|"profile"|"documents"|"distributorships"|"catalogue"|"imports"|"coverage"|"analytics"|"notifications"|"support"|"settings">("overview");
   const [dismissedNotificationIds,setDismissedNotificationIds]=useState<string[]>([]);
   const [readNotificationIds,setReadNotificationIds]=useState<string[]>([]);
   const notificationAccountId=existingWorkspace?.account?.id;
@@ -2564,7 +2567,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
     const showVisibleApplicationReview=showApplicationReview&&!dismissedNotificationIds.includes("application-review-"+(application.reviewed_at||application.updated_at||"current"));
     const dismissNotification=(id:string)=>setDismissedNotificationIds(current=>{const next=Array.from(new Set([...current,id]));try{localStorage.setItem("pharmagrid-distributor-notifications-"+account.id+":dismissed",JSON.stringify(next));}catch{}return next;});
     const clearAllNotifications=()=>{const ids=notificationEntries.map(item=>item.id);setDismissedNotificationIds(current=>{const next=Array.from(new Set([...current,...ids]));try{localStorage.setItem("pharmagrid-distributor-notifications-"+account.id+":dismissed",JSON.stringify(next));}catch{}return next;});};
-    const navItems:[typeof dashboardTab,string,string][]=[["overview","Overview","⌂"],["profile","Business profile","▤"],["documents","GST & Licences","▣"],["distributorships","My distributorships","✓"],["catalogue","Product catalogue","▦"],["coverage","Service areas","⌖"],["analytics","Analytics","▥"],["notifications","Notifications","♧"],["support","Help & support","?"],["settings","Account & security","⚙"]];
+    const navItems:[typeof dashboardTab,string,string][]=[["overview","Overview","⌂"],["profile","Business profile","▤"],["documents","GST & Licences","▣"],["distributorships","My distributorships","✓"],["catalogue","Approved catalogue","▦"],["imports","Product Catalogue & Imports","⇧"],["coverage","Service areas","⌖"],["analytics","Analytics","▥"],["notifications","Notifications","♧"],["support","Help & support","?"],["settings","Account & security","⚙"]];
     const logout=async()=>{await signOut(session);onSessionChange(null);onSwitch("retailer");};
     return <div className="portal-shell distributor-dashboard-shell">
       <header className="public-header"><a className="public-brand" href="/"><img src="/Pharma%20Grid.png" alt="Pharma Grid"/><b>Pharma Grid</b></a><div className="public-links"><a className="primary-button distributor-product-search" href="/"><Search size={16}/> Search products</a><button className="outline-button" onClick={logout}>Sign out</button></div></header>
@@ -2736,7 +2739,7 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
   </section>
   
   <p className="dashboard-note">Approved company, division and brand distributorships automatically include all products linked to that directory level. You do not need separate product claims for those products. Product-level claims are reserved for individual exceptions. Removing a selection withdraws only your claim; it never deletes a master directory record.</p>
-</div>}{dashboardTab==="catalogue"&&<div className="dashboard-panel distributor-catalogue-panel">
+</div>}{dashboardTab==="imports"&&<DistributorCatalogueImports session={session} accountId={account.id} onNotice={setCatalogueMessage}/>}{dashboardTab==="catalogue"&&<div className="dashboard-panel distributor-catalogue-panel">
               <div className="catalogue-page-heading">
                 <div><p className="eyebrow">YOUR DISTRIBUTION PORTFOLIO</p><h2>Product catalogue</h2><p className="dashboard-subtitle">Build an accurate catalogue of the products your business actually supplies. Approved company, division and brand coverage is organised into clear collections.</p></div>
                 <div className="catalogue-total-badge"><Package size={19}/><span><b>{approvedCatalogueClaims.reduce((sum:number,claim:any)=>sum+(claim.covered_products||[]).filter((product:any)=>!excludedProductIds.has(String(product.id))).length,0)}</b><small>Active products</small></span></div>
