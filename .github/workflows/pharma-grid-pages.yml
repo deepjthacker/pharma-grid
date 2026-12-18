@@ -58,12 +58,9 @@ jobs:
           # Generate true circular icons from the existing original logo, with transparent corners.
           make_circle_icon() {
             size="$1"
-            radius=$((size / 2 - 1))
             center=$((size / 2))
             output="$2"
-            convert "Pharma Grid.png" -resize "${size}x${size}^" -gravity center -extent "${size}x${size}" \\
-              \( -size "${size}x${size}" xc:none -fill white -draw "circle ${center},${center} ${center},1" \) \\
-              -compose CopyOpacity -composite -strip "PNG32:${output}"
+            convert "Pharma Grid.png" -resize "${size}x${size}^" -gravity center -extent "${size}x${size}" "(" -size "${size}x${size}" xc:none -fill white -draw "circle ${center},${center} ${center},1" ")" -compose CopyOpacity -composite -strip "PNG32:${output}"
           }
           make_circle_icon 48 _site/favicon.png
           cp manifest.webmanifest _site/manifest.webmanifest
