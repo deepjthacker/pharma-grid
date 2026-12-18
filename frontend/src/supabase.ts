@@ -140,6 +140,27 @@ export async function submitDirectoryDispute(session:AuthSession|null,payload:{e
 export async function fetchDirectoryDisputes(session:AuthSession,status:string|null="pending"){
   return apiRequest("rpc/admin_list_directory_disputes",session,"POST",{p_status:status});
 }
+export async function fetchAdminDashboardSummary(session:AuthSession){
+  const since=encodeURIComponent(new Date(Date.now()-30*24*60*60*1000).toISOString());
+  const [approvedAccounts,publicListings,pendingProposals,pendingDisputes,sourceDuplicates,activity,recentActions]=await Promise.all([
+    apiRequest("distributor_accounts?select=id&account_status=eq.approved&limit=10000",session),
+    apiRequest("distributor_public_profiles?select=account_id&public_listing_enabled=eq.true&limit=10000",session),
+    apiRequest("directory_entry_proposals?select=id&status=eq.pending&limit=10000",session),
+    fetchDirectoryDisputes(session,"pending"),
+    apiRequest("admin_catalogue_import_rows?select=id&row_status=eq.duplicate_source&limit=10000",session),
+    apiRequest("distributor_analytics_events?select=id&created_at=gte."+since+"&limit=10000",session),
+    apiRequest("audit_events?select=id,entity_type,action,created_at,details&order=created_at.desc&limit=5",session)
+  ]);
+  return {
+    approvedAccounts:Array.isArray(approvedAccounts)?approvedAccounts.length:0,
+    publicListings:Array.isArray(publicListings)?publicListings.length:0,
+    pendingProposals:Array.isArray(pendingProposals)?pendingProposals.length:0,
+    pendingDisputes:Array.isArray(pendingDisputes)?pendingDisputes.length:0,
+    sourceDuplicates:Array.isArray(sourceDuplicates)?sourceDuplicates.length:0,
+    activity30d:Array.isArray(activity)?activity.length:0,
+    recentActions:Array.isArray(recentActions)?recentActions:[]
+  };
+}
 export async function reviewDirectoryDispute(session:AuthSession,id:string,decision:string,note:string){
   return apiRequest("rpc/admin_review_directory_dispute",session,"POST",{p_dispute_id:id,p_decision:decision,p_note:note});
 }
