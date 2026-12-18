@@ -1459,7 +1459,7 @@ export async function finishUniversalImportReview(session:AuthSession,batchId:st
  return apiRequest("rpc/admin_finish_universal_import_review",session,"POST",{p_batch_id:batchId});
 }
 export async function fetchUniversalImportBatches(session:AuthSession){
- return apiRequest("universal_import_batches?select=id,import_profile,file_name,total_rows,staged_rows,valid_rows,invalid_rows,matched_rows,review_rows,imported_rows,skipped_rows,status,legacy_batch_id,created_at,completed_at&order=created_at.desc&limit=50",session);
+ return apiRequest("universal_import_batches?select=id,import_profile,file_name,total_rows,staged_rows,valid_rows,invalid_rows,matched_rows,review_rows,imported_rows,skipped_rows,status,legacy_batch_id,field_mapping,created_at,completed_at&order=created_at.desc&limit=50",session);
 }
 export async function fetchUniversalImportRows(session:AuthSession,batchId:string,offset=0,limit=500){
  return apiRequest("universal_import_rows?select=id,batch_id,row_number,raw_record,mapped_record,validation_errors,match_candidates,matched_entity_type,matched_entity_id,row_status,review_note&batch_id=eq."+encodeURIComponent(batchId)+"&order=row_number.asc&limit="+Math.min(1000,Math.max(1,limit))+"&offset="+Math.max(0,offset),session);
