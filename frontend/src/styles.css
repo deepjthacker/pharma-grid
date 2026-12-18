@@ -1962,6 +1962,18 @@ body{overflow-x:hidden}
   box-sizing: border-box !important;
 }
 @media (max-width: 760px) {
+  .public-shell .public-search .homepage-search-entry input.homepage-search-input {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 66px !important;
+    min-height: 66px !important;
+    padding: 16px 18px !important;
+    font-size: 18px !important;
+    line-height: 1.4 !important;
+    box-sizing: border-box !important;
+  }
   .public-shell .public-search .homepage-search-entry {
     grid-template-columns: minmax(0, 1fr) !important;
   }
