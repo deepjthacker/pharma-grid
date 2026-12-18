@@ -1444,3 +1444,26 @@ export async function importAdminDistributorCatalogue(session:AuthSession,accoun
   if(!rows.length)throw new Error("Select confirmed product matches before importing.");
   return apiRequest("rpc/admin_import_distributor_catalogue_selected",session,"POST",{p_account_id:accountId,p_rows:rows});
 }
+
+export type UniversalImportProfile = "product_master"|"company_directory"|"distributor_catalogue"|"distributor_coverage"|"directory_corrections"|"distributor_records";
+export async function createUniversalImportBatch(session:AuthSession,profile:UniversalImportProfile,fileName:string,fileHash:string,fileSize:number,totalRows:number){
+ return apiRequest("rpc/admin_create_universal_import_batch",session,"POST",{p_profile:profile,p_file_name:fileName,p_file_sha256:fileHash,p_file_size_bytes:fileSize,p_total_rows:totalRows});
+}
+export async function saveUniversalImportMapping(session:AuthSession,batchId:string,mapping:Record<string,string>){
+ return apiRequest("rpc/admin_save_universal_import_mapping",session,"POST",{p_batch_id:batchId,p_mapping:mapping});
+}
+export async function stageUniversalImportRows(session:AuthSession,batchId:string,rows:any[]){
+ return apiRequest("rpc/admin_stage_universal_import_rows",session,"POST",{p_batch_id:batchId,p_rows:rows});
+}
+export async function finishUniversalImportReview(session:AuthSession,batchId:string){
+ return apiRequest("rpc/admin_finish_universal_import_review",session,"POST",{p_batch_id:batchId});
+}
+export async function fetchUniversalImportBatches(session:AuthSession){
+ return apiRequest("universal_import_batches?select=id,import_profile,file_name,total_rows,staged_rows,valid_rows,invalid_rows,matched_rows,review_rows,imported_rows,skipped_rows,status,created_at,completed_at&order=created_at.desc&limit=50",session);
+}
+export async function fetchUniversalImportRows(session:AuthSession,batchId:string){
+ return apiRequest("universal_import_rows?select=id,batch_id,row_number,raw_record,mapped_record,validation_errors,match_candidates,matched_entity_type,matched_entity_id,row_status,review_note&batch_id=eq."+encodeURIComponent(batchId)+"&order=row_number.asc&limit=10000",session);
+}
+export async function setUniversalImportRowDecision(session:AuthSession,rowId:string,decision:string,note:string|null){
+ return apiRequest("rpc/admin_set_universal_import_row_decision",session,"POST",{p_row_id:rowId,p_decision:decision,p_note:note});
+}
