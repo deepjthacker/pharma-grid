@@ -37,9 +37,21 @@ function parseCsv(text:string):{headers:string[];rows:string[][]}{
 function parseXlsx(buffer:ArrayBuffer):{headers:string[];rows:string[][]}{
  const files=unzipSync(new Uint8Array(buffer));const sheet=files["xl/worksheets/sheet1.xml"];if(!sheet)throw new Error("Could not read the first worksheet in this Excel file.");
  const xml=strFromU8(sheet);const shared=files["xl/sharedStrings.xml"]?strFromU8(files["xl/sharedStrings.xml"]):"";
- const strings=[...shared.matchAll(/<si[\\s\\S]*?<\\/si>/g)].map(m=>[...m[0].matchAll(/<t[^>]*>([\\s\\S]*?)<\\/t>/g)].map(x=>x[1]).join("").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'"));
- const matrix:string[][]=[];for(const rm of xml.matchAll(/<row\\b[^>]*>([\\s\\S]*?)<\\/row>/g)){const cells:string[]=[];for(const cm of rm[1].matchAll(/<c\\b([^>]*)>([\\s\\S]*?)<\\/c>/g)){const ref=cm[1].match(/\\br="([A-Z]+)\\d+"/)?.[1]||"A";let col=0;for(const ch of ref)col=col*26+ch.charCodeAt(0)-64;col--;const type=cm[1].match(/\\bt="([^"]+)"/)?.[1];const raw=cm[2].match(/<v>([\\s\\S]*?)<\\/v>/)?.[1]||"";const inline=[...cm[2].matchAll(/<t[^>]*>([\\s\\S]*?)<\\/t>/g)].map(x=>x[1]).join("");const value=type==="s"?(strings[Number(raw)]||""):type==="inlineStr"?inline:raw;cells[col]=(value||"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'");}matrix.push(cells.map(x=>x||""));}
- if(matrix.length<2)throw new Error("The first worksheet must contain a header and at least one data row.");return {headers:matrix[0],rows:matrix.slice(1).filter(r=>r.some(x=>x.trim()))};
+ const strings=[...shared.matchAll(/<si[\s\S]*?<\/si>/g)].map(m=>[...m[0].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join("").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'"));
+ const matrix:string[][]=[];
+ for(const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)){
+  const cells:string[]=[];
+  for(const cm of rm[1].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)){
+   const ref=cm[1].match(/\br="([A-Z]+)\d+"/)?.[1]||"A";let col=0;for(const ch of ref)col=col*26+ch.charCodeAt(0)-64;col--;
+   const type=cm[1].match(/\bt="([^"]+)"/)?.[1];const raw=cm[2].match(/<v>([\s\S]*?)<\/v>/)?.[1]||"";
+   const inline=[...cm[2].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join("");
+   const value=type==="s"?(strings[Number(raw)]||""):type==="inlineStr"?inline:raw;
+   cells[col]=(value||"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'");
+  }
+  matrix.push(cells.map(x=>x||""));
+ }
+ if(matrix.length<2)throw new Error("The first worksheet must contain a header and at least one data row.");
+ return {headers:matrix[0],rows:matrix.slice(1).filter(r=>r.some(x=>x.trim()))};
 }
 async function sha256(file:File){const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 export function UniversalImportCentre({session,onNotice}:{session:AuthSession;onNotice:(s:string)=>void}){
