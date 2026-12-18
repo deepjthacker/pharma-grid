@@ -392,6 +392,13 @@ export async function addMyDistributorServiceArea(session:AuthSession,accountId:
     district_name:resolved.districtName,state_name:resolved.stateName,coverage_scope:"pincode",verification_status:"self_declared"
   });
 }
+export async function fetchVerifiedServiceAreaDistricts(session:AuthSession):Promise<Array<{district_name:string;state_name:string;pincode_count:number}>>{
+ const rows=await apiRequest("rpc/list_verified_service_area_districts",session,"POST",{});
+ return Array.isArray(rows)?rows:[];
+}
+export async function addMyDistributorServiceDistrict(session:AuthSession,accountId:string,districtName:string,stateName:string){
+ return apiRequest("rpc/add_my_distributor_service_district",session,"POST",{p_account_id:accountId,p_district_name:districtName,p_state_name:stateName});
+}
 export async function removeMyDistributorServiceArea(session:AuthSession,id:string){
   return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"DELETE");
 }
@@ -1041,6 +1048,10 @@ export async function addAdminDistributorServiceArea(session:AuthSession,account
   if(!accountId)throw new Error("Select a distributor first.");
   if(!/^\d{6}$/.test(pincode))throw new Error("Enter a valid six-digit PIN code.");
   return apiRequest("rpc/admin_add_distributor_service_area",session,"POST",{p_account_id:accountId,p_pincode:pincode});
+}
+export async function addAdminDistributorServiceDistrict(session:AuthSession,accountId:string,districtName:string,stateName:string){
+ if(!accountId)throw new Error("Select a distributor first.");
+ return apiRequest("rpc/admin_add_distributor_service_district",session,"POST",{p_account_id:accountId,p_district_name:districtName,p_state_name:stateName});
 }
 export async function fetchAdminCoverageData(session:AuthSession){
   return apiRequest("distributorship_claims?select=*,distributor_accounts(legal_business_name,account_status),companies(name),divisions(name),brands(name),products(name),location_cities(name)&order=submitted_at.desc&limit=5000",session);
