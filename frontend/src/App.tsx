@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { strFromU8, unzipSync } from "fflate";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
 import { lookupPostalPincode, inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchPublicDirectoryStats, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, linkAdminDistributorshipClaim, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorCatalogue, matchAdminDistributorCatalogueRows, searchAdminCatalogueCompanies, submitAdminDistributorCatalogueProposals, importAdminDistributorCatalogue, fetchAdminDistributorLocations, fetchAdminDistributorshipDirectory, updateAdminDistributorshipDirectory, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, addAdminDistributorServiceDistrict, fetchVerifiedServiceAreaDistricts, addMyDistributorServiceDistrict, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship, fetchAdminDistributorSupportRequests, fetchAdminDashboardSummary, fetchMyDistributorSupportRequests, submitMyDistributorSupportRequest, reviewAdminDistributorSupportRequest, } from "./supabase";
 import { findProductMatches, parseProductIdentity, normalizeProductText } from "./productMatching.mjs";
@@ -128,36 +127,6 @@ function distributorCatalogueIdentityConflicts(row:any,candidate:any):string[]{
  return conflicts;
 }
 
-function parseVardhmanStockWorkbook(buffer:ArrayBuffer):any[]{
- const files=unzipSync(new Uint8Array(buffer));
- const xml=(path:string)=>files[path]?strFromU8(files[path]):"";
- const workbook=new DOMParser().parseFromString(xml("xl/workbook.xml"),"application/xml");
- const firstSheet=workbook.getElementsByTagName("sheet")[0];
- if(!firstSheet)throw new Error("The Excel workbook has no visible worksheet.");
- const relsDoc=new DOMParser().parseFromString(xml("xl/_rels/workbook.xml.rels"),"application/xml");
- const relId=firstSheet.getAttribute("r:id")||firstSheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
- const rel=Array.from(relsDoc.getElementsByTagName("Relationship")).find(x=>x.getAttribute("Id")===relId);
- if(!rel)throw new Error("Could not locate the first worksheet in this Excel file.");
- let sheetPath=rel.getAttribute("Target")||"";
- sheetPath=sheetPath.startsWith("/")?sheetPath.slice(1):sheetPath.startsWith("xl/")?sheetPath:"xl/"+sheetPath.replace(/^\.\//,"");
- const sharedDoc=new DOMParser().parseFromString(xml("xl/sharedStrings.xml"),"application/xml");
- const shared=Array.from(sharedDoc.getElementsByTagName("si")).map(si=>Array.from(si.getElementsByTagName("t")).map(t=>t.textContent||"").join(""));
- const sheet=new DOMParser().parseFromString(xml(sheetPath),"application/xml");
- if(sheet.getElementsByTagName("parsererror").length)throw new Error("The first worksheet could not be read. Save it as .xlsx and try again.");
- const colIndex=(ref:string)=>{const letters=(ref.match(/^[A-Z]+/i)||["A"])[0].toUpperCase();let n=0;for(const ch of letters)n=n*26+ch.charCodeAt(0)-64;return n-1;};
- const cellValue=(cell:Element)=>{const type=cell.getAttribute("t");const value=cell.getElementsByTagName("v")[0]?.textContent||"";if(type==="s")return shared[Number(value)]||"";if(type==="inlineStr")return Array.from(cell.getElementsByTagName("t")).map(t=>t.textContent||"").join("");return value;};
- let sourceCompany="";let sourceCompanyHeading="";const parsed:any[]=[];
- for(const row of Array.from(sheet.getElementsByTagName("row"))){
-  const excelRow=Number(row.getAttribute("r")||0);const values=new Map<number,string>();
-  for(const cell of Array.from(row.getElementsByTagName("c")))values.set(colIndex(cell.getAttribute("r")||"A1"),cellValue(cell).trim());
-  const name=values.get(0)||"",stock=values.get(1)||"";if(!name)continue;
-  if(!stock){const heading=name.trim();if(/^(name|stock|total|grand total|page\s+\d+)$/i.test(heading))continue;sourceCompanyHeading=heading;sourceCompany=heading.replace(/\s*\([A-Z0-9-]+\)\s*$/i,"").trim();continue;}
-  if(/^(name|stock)$/i.test(name))continue;const quantity=Number(stock.replace(/,/g,""));if(!Number.isFinite(quantity)||!sourceCompany)continue;
-  parsed.push({row_number:excelRow,product_name:name,company_name:sourceCompany,source_company_heading:sourceCompanyHeading,stock_quantity:quantity,stock_status:quantity>0?"in_stock":"out_of_stock",selected:false,search_all_companies:false,candidates:[],selected_product_id:"",selected_product_name:"",selected_company_name:"",match_state:"not_searched"});
- }
- if(!parsed.length)throw new Error("No product rows were found. Expected company headings in column A and product/stock values in columns A/B.");
- return parsed;
-}
 
 type CompositionMasterCsvRow={ingredient_master_entry:string;strength:string;row_number:number};
 function parseCompositionMasterCsv(source:string):CompositionMasterCsvRow[]{
@@ -1922,13 +1891,6 @@ function Distributor360Panel({session,accountId,onClose,onEdit}:{session:AuthSes
   const [catalogueIssues,setCatalogueIssues]=useState<any[]>([]);
   const [catalogueCompanyResults,setCatalogueCompanyResults]=useState<Record<number,any[]>>({});
   const [catalogueProposalBusy,setCatalogueProposalBusy]=useState(false);
-  const [bulkStockFile,setBulkStockFile]=useState<File|null>(null);
-  const [bulkStockRows,setBulkStockRows]=useState<any[]>([]);
-  const [bulkStockBusy,setBulkStockBusy]=useState(false);
-  const [bulkStockMessage,setBulkStockMessage]=useState("");
-  const [bulkStockFilter,setBulkStockFilter]=useState("");
-  const [bulkStockPage,setBulkStockPage]=useState(0);
-  const [bulkStockSelectedOnly,setBulkStockSelectedOnly]=useState(false);
     const [adminServiceDistrict,setAdminServiceDistrict]=useState("");
    const [adminServiceDistricts,setAdminServiceDistricts]=useState<Array<{district_name:string;state_name:string;pincode_count:number}>>([]);
    const [adminServicePinBusy,setAdminServicePinBusy]=useState(false);
