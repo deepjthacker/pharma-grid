@@ -2265,3 +2265,12 @@ body{overflow-x:hidden}
 .catalogue-import-delete-confirm{padding:9px 13px;border:1px solid #a83f38;border-radius:8px;background:#a83f38;color:#fff;font-size:11px;font-weight:700;cursor:pointer}
 .catalogue-import-delete-confirm:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:720px){.catalogue-import-session-actions{width:100%;justify-content:flex-start}.catalogue-import-session-actions button{flex:1}}
+
+
+/* Compact accordion navigation for the admin workspace */
+.admin-nav-group-title{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:0;border-radius:8px;background:transparent;color:#8fa5b6;text-align:left;font-size:10px;font-weight:800;letter-spacing:.075em;text-transform:uppercase;cursor:pointer}
+.admin-nav-group-title:hover{background:rgba(255,255,255,.055);color:#d7e5ed}
+.admin-nav-group-items{display:grid;gap:3px;padding:2px 0 7px}
+.admin-nav-group-title .group-chevron{flex:0 0 auto;transition:transform .18s ease;opacity:.8}
+.admin-nav-group-title .group-chevron.expanded{transform:rotate(180deg)}
+.admin-nav-group{margin-bottom:5px}
