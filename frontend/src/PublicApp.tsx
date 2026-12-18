@@ -23,7 +23,7 @@ function PublicFooter(){
 
 function parseDirectoryPath(path:string){const key=path.split("/").filter(Boolean).join("/").toLowerCase();return DIRECTORY_ITEMS.find((item)=>item[2].split("/").filter(Boolean).join("/")===key)||null;}
 function parsePublicRoute(path:string):PublicRoute|null{
-  const match=path.match(/^\/(products?|companies|divisions|brands|distributors?|compositions|cities)\/([^/]+)\/?$/i);
+  const match=path.match(/^\/(products?|company|companies|divisions|brands|distributors?|compositions|cities)\/([^/]+)\/?$/i);
   if(!match)return null;
   const aliases:Record<string,PublicRoute["kind"]>={product:"product",products:"product",company:"company",companies:"company",division:"division",divisions:"division",brand:"brand",brands:"brand",distributor:"distributor",distributors:"distributor",composition:"composition",compositions:"composition",city:"city",cities:"city"};
   try{return {kind:aliases[match[1].toLowerCase()],slug:decodeURIComponent(match[2])};}catch{return null;}
