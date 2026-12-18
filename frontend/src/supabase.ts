@@ -1530,6 +1530,18 @@ export async function stageDistributorCatalogueImportRows(session:AuthSession,ro
 export async function activateDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
   return apiRequest("rpc/activate_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
 }
+export async function deleteDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
+  const result=await apiRequest("rpc/delete_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
+  const filePath=typeof result==="string"?result:String(result||"");
+  if(!filePath)return {fileDeleted:true};
+  let activeSession=session;
+  if(session.expires_at<=Math.floor(Date.now()/1000)+60){const refreshed=await loadAuthSession();if(!refreshed)throw new Error("Your session has expired. Sign in again.");activeSession=refreshed;}
+  const encoded=filePath.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(`${SUPABASE_URL}/storage/v1/object/distributor-catalogue-imports/${encoded}`,{
+    method:"DELETE",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`}
+  });
+  return {fileDeleted:response.ok};
+}
 export async function fetchDistributorCatalogueImportSessions(session:AuthSession,accountId?:string){
   const filter=accountId?"&account_id=eq."+encodeURIComponent(accountId):"";
   return apiRequest("distributor_catalogue_import_sessions?select=id,account_id,created_by,file_name,file_sha256,file_size_bytes,file_path,total_rows,staged_rows,processed_rows,reviewed_rows,matched_rows,unmatched_rows,status,page_size,last_page,last_processed_row,last_reviewed_row,last_saved_at,last_filter,last_search,worker_last_error,created_at,submitted_at,completed_at&order=created_at.desc&limit=100"+filter,session);
