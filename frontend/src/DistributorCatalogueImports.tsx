@@ -7,7 +7,7 @@ import {
   downloadDistributorCatalogueImportFile, fetchAdminDistributors, fetchDistributorCatalogueImportPage,
   fetchDistributorCatalogueImportSessions, saveDistributorCatalogueImportDecision,
   searchDistributorCatalogueMasterCompanies, searchDistributorCatalogueMasterProducts,
-  setDistributorCatalogueImportProgress, retryDistributorCatalogueImportSession, stageDistributorCatalogueImportRows,
+  setDistributorCatalogueImportProgress, stageDistributorCatalogueImportRows,
   submitDistributorCatalogueImportSession, uploadDistributorCatalogueImportFile
 } from "./supabase";
 import { FileSpreadsheet, RefreshCw, Search, ChevronLeft, ChevronRight, UploadCloud, Save, CheckCircle2 } from "lucide-react";
