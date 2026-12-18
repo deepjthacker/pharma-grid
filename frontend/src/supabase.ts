@@ -342,17 +342,41 @@ export async function withdrawMyDistributorClaim(session:AuthSession,claimId:str
 export async function lookupPostalPincode(pincode:string){
   const pin=pincode.trim();
   if(!/^\d{6}$/.test(pin))throw new Error("Enter a valid six-digit PIN code.");
-  const response=await fetch(SUPABASE_URL+"/rest/v1/postal_pincode_directory?select=pincode,district_name,state_name,mapping_status&pincode=eq."+encodeURIComponent(pin)+"&order=district_name.asc",{
-    method:"GET",
-    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"}
-  });
-  const rows=await response.json().catch(()=>null);
-  if(!response.ok)throw new Error("PIN directory lookup failed (HTTP "+response.status+").");
-  if(!Array.isArray(rows)||rows.length===0)throw new Error("This PIN code is not present in the Pharma Grid PIN directory. Please contact the administrator for verification.");
-  if(rows.length!==1||rows.some((row:any)=>row.mapping_status==="ambiguous"))throw new Error("This PIN code has multiple area mappings. Please contact the administrator to confirm the correct district.");
-  const districtName=String(rows[0].district_name||"").trim();
-  const stateName=String(rows[0].state_name||"").trim();
-  if(!districtName||!stateName)throw new Error("The PIN directory contains incomplete location details.");
+  const url=SUPABASE_URL+"/rest/v1/postal_pincode_directory?select=pincode,district_name,state_name,mapping_status&pincode=eq."+encodeURIComponent(pin)+"&order=district_name.asc&limit=20";
+  let response:Response|null=null;
+  // The complete India PIN reference is stored in Pharma Grid's own database.
+  // Retry one transient gateway/network failure; registration does not depend
+  // on the availability of India Post or a third-party lookup service.
+  for(let attempt=0;attempt<2;attempt++){
+    const controller=new AbortController();
+    const timeout=window.setTimeout(()=>controller.abort(),12000);
+    try{
+      response=await fetch(url,{method:"GET",cache:"no-store",signal:controller.signal,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"}});
+      window.clearTimeout(timeout);
+      if(response.ok||response.status<500)break;
+    }catch{
+      window.clearTimeout(timeout);
+    }
+    if(attempt===0)await new Promise(resolve=>window.setTimeout(resolve,350));
+  }
+  if(!response)throw new Error("The Pharma Grid PIN directory could not be reached after retry. Check your internet connection and retry; no external India Post API is required.");
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok){
+    const detail=payload?.message||payload?.details||payload?.hint;
+    throw new Error("Pharma Grid PIN directory request failed (HTTP "+response.status+"). "+(detail||"Please retry. If this continues, the administrator should check Supabase Data API availability."));
+  }
+  if(!Array.isArray(payload)||payload.length===0)throw new Error("This six-digit PIN is not present in the Pharma Grid postal reference dataset. Ask an administrator to add or correct the postal record.");
+  const locations=[...new Map(payload.map((row:any)=>{
+    const districtName=String(row.district_name||"").trim();
+    const stateName=String(row.state_name||"").trim();
+    return [districtName.toLocaleLowerCase()+"|"+stateName.toLocaleLowerCase(),{districtName,stateName,mappingStatus:String(row.mapping_status||"")}];
+  })).values()];
+  if(locations.length!==1||locations.some((row:any)=>row.mappingStatus==="ambiguous")){
+    throw new Error("This PIN code maps to more than one district or state in the postal reference dataset. It needs administrator review before it can be used.");
+  }
+  const districtName=locations[0].districtName;
+  const stateName=locations[0].stateName;
+  if(!districtName||!stateName)throw new Error("The Pharma Grid postal reference contains incomplete district or state details for this PIN.");
   return {pincode:pin,districtName,stateName};
 }
 async function resolvePostalPincode(pincode:string){
