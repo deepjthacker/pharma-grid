@@ -1434,10 +1434,18 @@ export async function submitAdminDistributorCatalogueProposals(session:AuthSessi
   if(!proposals.length)throw new Error("No new company or product proposals to submit.");
   return apiRequest("rpc/admin_submit_distributor_catalogue_proposals",session,"POST",{p_account_id:accountId,p_proposals:proposals});
 }
-export async function matchAdminDistributorCatalogueRows(session:AuthSession,rows:Array<Record<string,unknown>>,searchAllCompanies=true){
+export async function matchAdminDistributorCatalogueRows(session:AuthSession,rows:Array<Record<string,unknown>>,searchAllCompanies=true,onProgress?:(completed:number,total:number)=>void){
   if(!rows.length)throw new Error("Select rows containing product names.");
-  const result=await apiRequest("rpc/admin_match_distributor_catalogue_rows",session,"POST",{p_rows:rows,p_limit_per_row:15,p_search_all_companies:searchAllCompanies});
-  return Array.isArray(result)?result:[];
+  // Keep each database search request small: matching scans the 70k+ product master.
+  // Sequential chunks avoid PostgREST statement timeouts and database connection spikes.
+  const chunkSize=20;const matched:any[]=[];
+  for(let start=0;start<rows.length;start+=chunkSize){
+    const chunk=rows.slice(start,start+chunkSize);
+    const result=await apiRequest("rpc/admin_match_distributor_catalogue_rows",session,"POST",{p_rows:chunk,p_limit_per_row:15,p_search_all_companies:searchAllCompanies});
+    if(Array.isArray(result))matched.push(...result);
+    onProgress?.(Math.min(start+chunk.length,rows.length),rows.length);
+  }
+  return matched;
 }
 export async function importAdminDistributorCatalogue(session:AuthSession,accountId:string,rows:Array<Record<string,unknown>>){
   if(!accountId)throw new Error("Select a distributor first.");
