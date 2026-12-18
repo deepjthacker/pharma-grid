@@ -3,6 +3,7 @@ import { strFromU8, unzipSync } from "fflate";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
 import { lookupPostalPincode, inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchPublicDirectoryStats, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, linkAdminDistributorshipClaim, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorCatalogue, matchAdminDistributorCatalogueRows, searchAdminCatalogueCompanies, submitAdminDistributorCatalogueProposals, importAdminDistributorCatalogue, fetchAdminDistributorLocations, fetchAdminDistributorshipDirectory, updateAdminDistributorshipDirectory, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, addAdminDistributorServiceDistrict, fetchVerifiedServiceAreaDistricts, addMyDistributorServiceDistrict, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship, fetchAdminDistributorSupportRequests, fetchAdminDashboardSummary, fetchMyDistributorSupportRequests, submitMyDistributorSupportRequest, reviewAdminDistributorSupportRequest, } from "./supabase";
 import { findProductMatches, parseProductIdentity, normalizeProductText } from "./productMatching.mjs";
+import { UniversalImportCentre } from "./UniversalImportCentre";
 import { buildDirectoryCsvBackup, buildDirectoryExcelXml, buildDirectoryJsonBackup } from "./directoryBackup.mjs";
 import type { AuthSession, CatalogueImportRow } from "./supabase";
 import {
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 
 type Workspace = "retailer" | "distributor" | "admin";
-type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "support" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals" | "distributorship-directory";
+type AdminPage = "home" | "reports" | "demand" | "admin-roles" | "support" | "applications" | "all-distributors" | "changes" | "matches" | "directory" | "directory-companies" | "directory-subsidiaries" | "directory-divisions" | "directory-brands" | "products" | "composition" | "imports" | "territories" | "analytics" | "directory-proposals" | "distributorship-directory" | "universal-import";
 type DistributorshipClaim = { id:string; level:"Company"|"Division"|"Brand"|"Product"; company:string; division:string; brand:string; product:string; linkedCompanyId?:string; linkedDivisionId?:string; linkedBrandId?:string; linkedProductId?:string };
 type CsvImportRow = { id:string; parentCompany:string; subsidiaryCompany:string; division:string; brand:string; product:string; duplicate:boolean; duplicateOf?:number; directoryMatch?:string; matchStatus?:string; matchedProduct?:boolean; matchedProductId?:string; matchedCompanyId?:string; matchedDivisionId?:string; matchedBrandId?:string; matchedCompanyName?:string; matchedDivisionName?:string; matchedBrandName?:string; matchedParentCompanyId?:string; matchedSubsidiaryCompanyId?:string; matchedScope?:"company"|"division"|"brand"|""; productCandidates?:any[]; selectedProductId?:string; selectedProductName?:string; productMatchDecision?:"linked"|"new"|""; };
 
@@ -47,7 +48,8 @@ const adminNav: { id: AdminPage; label: string; icon: typeof LayoutDashboard; co
   { id: "directory-brands", label: "Brands", icon:Layers },
   { id: "products", label: "All products", icon: Package },
   { id: "composition", label: "Composition masters", icon: FileSpreadsheet },
-  { id: "imports", label: "Product master import", icon: UploadCloud },
+  { id: "universal-import", label: "Universal Import Centre", icon: UploadCloud },
+  { id: "imports", label: "Legacy product master import", icon: FileSpreadsheet },
   { id: "territories", label: "Delivery Areas", icon: MapPin },
   { id: "analytics", label: "Platform analytics", icon: Activity }
 ];
@@ -57,7 +59,7 @@ const adminNavGroups: { number:string; title:string; items:AdminPage[] }[] = [
   { number:"02", title:"Review Centre", items:["applications","changes","directory-proposals","matches","reports","support"] },
   { number:"03", title:"Directory Management", items:["directory","directory-companies","directory-subsidiaries","directory-divisions","directory-brands","products","composition"] },
   { number:"04", title:"Distributor Management", items:["all-distributors","distributorship-directory","territories"] },
-  { number:"05", title:"Data & Import Centre", items:["imports"] },
+  { number:"05", title:"Data & Import Centre", items:["universal-import","imports"] },
   { number:"06", title:"Analytics & Reports", items:["demand","analytics"] },
   { number:"07", title:"Platform Settings", items:["admin-roles"] }
 ];
@@ -371,6 +373,7 @@ function App() {
 
               {page === "products" && <ProductManagementPage session={session!} onNotice={showNotice}/>}
               {page === "composition" && <CompositionImportPage session={session!} onNotice={showNotice}/>}
+              {page === "universal-import" && <UniversalImportCentre session={session!} onNotice={showNotice}/>}
               {page === "imports" && <ImportPage session={session!} onNotice={showNotice}/>}
               {page === "territories" && <TerritoryPage session={session!} onNotice={showNotice}/>}
               {page === "analytics" && <AnalyticsPage session={session!}/ >}
