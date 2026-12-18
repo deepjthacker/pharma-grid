@@ -1478,3 +1478,6 @@ export async function fetchLegacyCatalogueImportBatch(session:AuthSession,batchI
  if(!rows?.length)throw new Error("The linked product-master transaction batch could not be found.");
  return rows[0];
 }
+export async function importAdminDistributorDistricts(session:AuthSession,accountId:string,batchId:string,rows:Array<Record<string,unknown>>){
+ return apiRequest("rpc/admin_import_distributor_districts",session,"POST",{p_account_id:accountId,p_batch_id:batchId,p_rows:rows});
+}
