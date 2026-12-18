@@ -7,7 +7,7 @@ create unique index if not exists distributor_service_areas_account_district_uni
 drop policy if exists distributor_service_areas_member_insert on public.distributor_service_areas;
 create policy distributor_service_areas_member_insert on public.distributor_service_areas for insert to authenticated
 with check (
- private.is_account_member(account_id)
+ (private.is_account_member(account_id) or exists(select 1 from public.distributor_accounts a where a.id=distributor_service_areas.account_id and a.created_by=auth.uid()))
  and verification_status='self_declared'
  and coverage_scope in ('pincode','district')
  and exists(select 1 from public.distributor_accounts a where a.id=distributor_service_areas.account_id and a.account_status in ('pending','approved'))
@@ -17,6 +17,13 @@ with check (
    (coverage_scope='district' and pincode is null and exists(select 1 from public.postal_pincode_directory pd where lower(trim(pd.district_name))=lower(trim(distributor_service_areas.district_name)) and lower(trim(pd.state_name))=lower(trim(distributor_service_areas.state_name)) and pd.mapping_status='unambiguous'))
  )
 );
+
+drop policy if exists distributor_service_areas_member_select on public.distributor_service_areas;
+create policy distributor_service_areas_member_select on public.distributor_service_areas for select to authenticated
+using (private.is_admin() or private.is_account_member(account_id) or exists(select 1 from public.distributor_accounts a where a.id=distributor_service_areas.account_id and a.created_by=auth.uid()));
+drop policy if exists distributor_service_areas_member_delete on public.distributor_service_areas;
+create policy distributor_service_areas_member_delete on public.distributor_service_areas for delete to authenticated
+using (private.is_account_member(account_id) or exists(select 1 from public.distributor_accounts a where a.id=distributor_service_areas.account_id and a.created_by=auth.uid()));
 
 drop policy if exists postal_pincode_directory_authenticated_read on public.postal_pincode_directory;
 create policy postal_pincode_directory_authenticated_read on public.postal_pincode_directory for select to authenticated using (true);
