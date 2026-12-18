@@ -201,7 +201,11 @@ export async function fetchMyDistributorWorkspace(session:AuthSession){
   for(const result of productResults)coveredProductsByClaim[result.claimId]=result.products;
   const enrichedClaims=accountClaims.map((claim:any)=>({...claim,covered_products:coveredProductsByClaim[claim.id]||[]}));
   const excludedProductIds=await apiRequest("rpc/get_my_distributor_product_exclusions",session,"POST",{p_account_id:accountId}).catch(()=>[]);
-  return {memberships:memberships||[],account,application:(applications||[]).find((x:any)=>x.account_id===accountId)||null,claims:enrichedClaims,excludedProductIds:Array.isArray(excludedProductIds)?excludedProductIds:[],profile:(profiles||[]).find((x:any)=>x.account_id===accountId)||null,serviceAreas:(serviceAreas||[]).filter((x:any)=>x.account_id===accountId),analyticsEvents:analyticsEvents||[]};
+  // Fetch service areas against the selected account directly. The broader IN
+  // query can be affected by membership/ownership visibility during account
+  // onboarding; this exact-account read keeps already-created districts visible.
+  const exactServiceAreas=await apiRequest("distributor_service_areas?select=id,account_id,pincode,district_id,state_id,district_name,state_name,coverage_scope,verification_status,review_note,reviewed_at,created_at&account_id=eq."+encodeURIComponent(accountId)+"&order=created_at.desc",session);
+  return {memberships:memberships||[],account,application:(applications||[]).find((x:any)=>x.account_id===accountId)||null,claims:enrichedClaims,excludedProductIds:Array.isArray(excludedProductIds)?excludedProductIds:[],profile:(profiles||[]).find((x:any)=>x.account_id===accountId)||null,serviceAreas:Array.isArray(exactServiceAreas)?exactServiceAreas:((serviceAreas||[]).filter((x:any)=>x.account_id===accountId)),analyticsEvents:analyticsEvents||[]};
 }
 
 
@@ -397,7 +401,18 @@ export async function fetchVerifiedServiceAreaDistricts(session:AuthSession):Pro
  return Array.isArray(rows)?rows:[];
 }
 export async function addMyDistributorServiceDistrict(session:AuthSession,accountId:string,districtName:string,stateName:string){
- return apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:null,district_name:districtName,state_name:stateName,verification_status:"self_declared",coverage_scope:"district"});
+ const lookup=()=>apiRequest("distributor_service_areas?select=id,account_id,district_name,state_name,coverage_scope,verification_status&account_id=eq."+encodeURIComponent(accountId)+"&coverage_scope=eq.district&district_name=ilike."+encodeURIComponent(districtName)+"&state_name=ilike."+encodeURIComponent(stateName),session);
+ const existing=await lookup();
+ if(Array.isArray(existing)&&existing.length)return {...existing[0],already_exists:true};
+ try{
+  return await apiRequest("distributor_service_areas",session,"POST",{account_id:accountId,pincode:null,district_name:districtName,state_name:stateName,verification_status:"self_declared",coverage_scope:"district"});
+ }catch(error){
+  // Concurrent clicks or a retry after a network timeout can race the unique
+  // district index. Return the existing row instead of surfacing a SQL error.
+  const afterConflict=await lookup().catch(()=>[]);
+  if(Array.isArray(afterConflict)&&afterConflict.length)return {...afterConflict[0],already_exists:true};
+  throw error;
+ }
 }
 export async function removeMyDistributorServiceArea(session:AuthSession,id:string){
   return apiRequest("distributor_service_areas?id=eq."+encodeURIComponent(id),session,"DELETE");
