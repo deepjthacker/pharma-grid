@@ -309,7 +309,7 @@ function App() {
   if (workspace === "admin" && !adminRole) return <AdminAccessPending session={session!} onSignOut={async()=>{await signOut(session);setSession(null);}} />;
 
   return (
-    <div key={workspace+"-"+page} className={workspace === "admin" ? "app-shell admin-theme" : "app-shell light-theme"}>
+    <div key={workspace} className={workspace === "admin" ? "app-shell admin-theme" : "app-shell light-theme"}>
       {workspace === "admin" ? (
         <>
           <aside className={mobileOpen ? "sidebar open" : "sidebar"}>
