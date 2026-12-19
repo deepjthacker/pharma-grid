@@ -2292,3 +2292,17 @@ body{overflow-x:hidden}
 .catalogue-import-manual-result .catalogue-import-result{width:100%;text-align:left}
 .catalogue-import-result:disabled{opacity:.72;cursor:not-allowed}
 .catalogue-import-conflict-note{display:block;padding:2px 5px;color:#8a6124;font-size:10px;line-height:1.45}
+
+
+/* Explicit, audited administrator override for distributor catalogue identity conflicts */
+.catalogue-import-admin-override{justify-self:start;padding:7px 10px;border:1px solid #c78a3b;border-radius:7px;background:#fff7e9;color:#84551c;font-size:10px;font-weight:800;cursor:pointer}
+.catalogue-import-admin-override:hover{background:#ffefd2;border-color:#ad7228}
+.catalogue-import-admin-override:disabled{opacity:.55;cursor:not-allowed}
+.catalogue-import-override-backdrop{position:fixed;inset:0;z-index:1250;display:grid;place-items:center;padding:18px;background:rgba(12,31,48,.52)}
+.catalogue-import-override-dialog{width:min(100%,480px);max-height:min(90vh,720px);overflow:auto;padding:22px;border:1px solid #e4e9ed;border-radius:14px;background:#fff;box-shadow:0 22px 70px rgba(15,41,74,.24)}
+.catalogue-import-override-dialog h3{margin:0 0 13px;color:#17344e;font-size:17px}
+.catalogue-import-override-dialog p{margin:8px 0;color:#647782;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.catalogue-import-override-warning{padding:10px;border:1px solid #ead7b5;border-radius:8px;background:#fffaf1;color:#815a22!important}
+.catalogue-import-override-dialog label{display:grid;gap:6px;margin-top:14px;color:#536b79;font-size:11px;font-weight:700}
+.catalogue-import-override-dialog textarea{width:100%;min-height:78px;padding:9px 10px;border:1px solid #dce6eb;border-radius:8px;background:#fff;color:#29495b;font:inherit;font-weight:400;resize:vertical}
+.catalogue-import-override-dialog>div{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px}
