@@ -83,7 +83,7 @@ const wordTokens=(value:any)=>String(value||"").toLowerCase().normalize("NFKD").
 const productWordScore=(query:any,candidate:any)=>{
   const q=wordTokens(query), n=wordTokens(candidate?.product_name||candidate?.name);
   if(!q.length||!n.length)return 0;
-  const qset=new Set(q),nset=new Set(n);
+  const nset=new Set(n);
   const overlap=q.filter(t=>nset.has(t)).length;
   const coverage=overlap/q.length, precision=overlap/n.length;
   const compactQ=q.join(""),compactN=n.join("");
