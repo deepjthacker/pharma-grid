@@ -2278,3 +2278,11 @@ body{overflow-x:hidden}
 
 .catalogue-import-match-select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #b9d1d8;border-radius:8px;background:#fff;color:#24465b;font-size:11px;font-weight:600}
 .catalogue-import-candidates>small{display:block;color:#778b96;font-size:9px;line-height:1.5}
+
+
+.catalogue-import-candidate.selected{margin:0 -6px;padding:9px 6px;border:1px solid #16856b;border-radius:7px;background:#eef9f5}
+.catalogue-import-selected-label{flex:none;color:#08785f;font-size:9px;letter-spacing:.04em}
+.catalogue-import-selected-match{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid #16856b;border-radius:8px;background:#eef9f5;color:#08785f}
+.catalogue-import-selected-match>span{display:grid;gap:3px;min-width:0}
+.catalogue-import-selected-match b{font-size:11px}
+.catalogue-import-selected-match small{font-size:9px;line-height:1.4;color:#426f63}
