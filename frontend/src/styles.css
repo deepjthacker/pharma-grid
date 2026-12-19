@@ -2274,3 +2274,7 @@ body{overflow-x:hidden}
 .admin-nav-group-title .group-chevron{flex:0 0 auto;transition:transform .18s ease;opacity:.8}
 .admin-nav-group-title .group-chevron.expanded{transform:rotate(180deg)}
 .admin-nav-group{margin-bottom:5px}
+
+
+.catalogue-import-match-select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #b9d1d8;border-radius:8px;background:#fff;color:#24465b;font-size:11px;font-weight:600}
+.catalogue-import-candidates>small{display:block;color:#778b96;font-size:9px;line-height:1.5}
