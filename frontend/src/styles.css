@@ -2286,3 +2286,9 @@ body{overflow-x:hidden}
 .catalogue-import-selected-match>span{display:grid;gap:3px;min-width:0}
 .catalogue-import-selected-match b{font-size:11px}
 .catalogue-import-selected-match small{font-size:9px;line-height:1.4;color:#426f63}
+
+.catalogue-import-manual-result{display:grid;gap:4px;margin-top:6px;padding:7px;border:1px solid #e1e8ec;border-radius:8px;background:#fff}
+.catalogue-import-manual-result.conflict{border-color:#ead7b5;background:#fffaf1}
+.catalogue-import-manual-result .catalogue-import-result{width:100%;text-align:left}
+.catalogue-import-result:disabled{opacity:.72;cursor:not-allowed}
+.catalogue-import-conflict-note{display:block;padding:2px 5px;color:#8a6124;font-size:10px;line-height:1.45}
