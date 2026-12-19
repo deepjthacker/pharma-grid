@@ -1562,6 +1562,9 @@ export async function setDistributorCatalogueImportProgress(session:AuthSession,
 export async function submitDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
   return apiRequest("rpc/submit_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
 }
+export async function adminOverrideDistributorCatalogueImportRow(session:AuthSession,rowId:string,selectedProductId:string,note:string){
+  return apiRequest("rpc/admin_override_distributor_catalogue_import_row",session,"POST",{p_row_id:rowId,p_selected_product_id:selectedProductId,p_note:note});
+}
 export async function adminReviewDistributorCatalogueProposal(session:AuthSession,rowId:string,decision:"approved"|"rejected"|"linked_existing",note="",selectedProductId?:string){
   return apiRequest("rpc/admin_review_distributor_catalogue_proposal",session,"POST",{p_row_id:rowId,p_decision:decision,p_note:note||null,p_selected_product_id:selectedProductId||null});
 }
