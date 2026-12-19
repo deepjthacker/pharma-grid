@@ -1573,8 +1573,12 @@ export async function adminFinalizeDistributorCatalogueImportSession(session:Aut
 }
 export async function searchDistributorCatalogueMasterProducts(session:AuthSession,query:string){
   const term=query.trim();if(term.length<2)return [];
-  const pattern=encodeURIComponent(term.replace(/[(),]/g," "));
-  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,companies(name),subsidiary_companies(name)&is_published=eq.true&name=ilike.*"+pattern+"*&order=name.asc&limit=30",session);
+  // Match each query word independently so punctuation differences such as
+  // "LIV 52" vs "LIV.52" do not hide valid master products.
+  const tokens=[...new Set(term.toLowerCase().split(/[^a-z0-9]+/).filter(token=>token.length>0))].slice(0,6);
+  const filters=tokens.map(token=>`name.ilike.*${token}*`).join(",");
+  const tokenFilter=encodeURIComponent(`(${filters})`);
+  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,companies(name),subsidiary_companies(name)&is_published=eq.true&and="+tokenFilter+"&order=name.asc&limit=30",session);
 }
 export async function searchDistributorCatalogueMasterCompanies(session:AuthSession,query:string){
   const term=query.trim();if(term.length<2)return [];
