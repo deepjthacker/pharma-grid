@@ -79,7 +79,7 @@ function parseRows(matrix:string[][],fileHash:string){
   return rows;
 }
 const candidateCompatible=(row:any,c:any)=>isCatalogueCandidateCompatible(row,c);
-const wordTokens=(value:any)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().split(/\\s+/).filter(Boolean);
+const wordTokens=(value:any)=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().split(/\s+/).filter(Boolean);
 const productWordScore=(query:any,candidate:any)=>{
   const q=wordTokens(query), n=wordTokens(candidate?.product_name||candidate?.name);
   if(!q.length||!n.length)return 0;
