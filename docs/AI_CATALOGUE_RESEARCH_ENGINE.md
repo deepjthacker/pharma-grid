@@ -84,5 +84,5 @@ The research functions use manual redirect handling for source-page fetches, rej
 ## Legal company identity safeguards
 - `company-identity.ts` applies conservative legal-name normalization for punctuation, ampersands and common legal suffixes.
 - An AI-proposed exact match is accepted only when the staged name and supplied candidate name agree after that normalization, in addition to the independent evidence, candidate-ID and confidence gates.
-- Parent, subsidiary, division, brand-owner, manufacturer, marketing-authorization-holder, distributor and CFA roles remain distinct. Similar names alone do not create an alias or hierarchy link.
+- Parent, subsidiary, division, brand-owner, manufacturer, marketing-authorization-holder, distributor and CFA roles remain distinct. A staged relationship-role conflict downgrades the result to review. Similar names alone do not create an alias or hierarchy link.
 - Tests cover common Indian legal suffix variants and ensure distinct entities remain distinct.
