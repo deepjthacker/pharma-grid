@@ -25,7 +25,7 @@ The code is committed to the draft PR branch under `supabase/functions/catalogue
 - The response includes an `evidence_quality` summary with independent-domain count, fetched-domain count, government-domain count, and whether the exact-match evidence gate passed. Government domains are identified separately; their presence is not itself proof that a source supports a claim.
 - The selected canonical ID must be one of the supplied master candidates.
 - Missing critical ingredient, strength/concentration, dosage form, route, or legal manufacturer forces `REVIEW_REQUIRED`.
-- Ingredient, strength, dosage form, route, legal manufacturer, and salt/ester conflicts against the selected candidate block a match.
+- Ingredient, strength, dosage form, route, release type, legal manufacturer, and salt/ester conflicts against the selected candidate block a match. Deterministic normalization covers a deliberately small ingredient-alias dictionary, common dosage-form abbreviations, mass-unit conversion (for example 0.5 g and 500 mg), and simple mass-per-volume concentration conversion (for example 125 mg/5 mL and 25 mg/mL). Unknown ingredient names and unsupported strength formats are not guessed; ambiguous comparisons force review.
 - Distributor/CFA, manufacturer, marketing authorization holder, and division are distinct output fields.
 - FDC and single-ingredient products are not interchangeable.
 - No product, company, or distributor records are written or modified.
