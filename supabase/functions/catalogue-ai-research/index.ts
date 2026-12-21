@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { searchPublicWeb } from "../_shared/web-search.ts";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -61,8 +62,8 @@ Deno.serve(async(req:Request)=>{
   }
   if(!productName)return reply(400,{error:"Candidate product name is required."});
   const masterCandidates=Array.isArray(body.master_candidates)?body.master_candidates.slice(0,12):[];
-  const braveKey=Deno.env.get("BRAVE_SEARCH_API_KEY"),openaiKey=Deno.env.get("OPENAI_API_KEY");
-  if(!braveKey||!openaiKey)return reply(503,{error:"External research is not configured. Add BRAVE_SEARCH_API_KEY and OPENAI_API_KEY as Supabase Edge Function secrets; no keys belong in the browser."});
+  const openaiKey=Deno.env.get("OPENAI_API_KEY");
+  if(!openaiKey)return reply(503,{error:"AI analysis is not configured. Add OPENAI_API_KEY as a Supabase Edge Function secret. Web discovery itself uses a free keyless search provider."});
   const queries=[
     '"'+productName+'" '+companyName+' medicine composition strength',
     '"'+productName+'" official product',
@@ -70,16 +71,12 @@ Deno.serve(async(req:Request)=>{
   ].filter(Boolean);
   const sources:any[]=[];
   for(const q of queries){
-    try{
-      const response=await fetch("https://api.search.brave.com/res/v1/web/search?q="+encodeURIComponent(q)+"&count=6",{headers:{"X-Subscription-Token":braveKey,"Accept":"application/json"}});
-      if(!response.ok)continue;
-      const data=await response.json();
-      for(const item of data.web?.results||[]){
-        const link=clean(item.url,1000);
-        if(link&&!sources.some(s=>s.url===link))sources.push({title:clean(item.title,240),url:link,snippet:clean(item.description,900)});
-      }
-    }catch{}
+    const hits=await searchPublicWeb(q,8);
+    for(const hit of hits){
+      if(!sources.some(source=>source.url===hit.url))sources.push({title:clean(hit.title,240),url:clean(hit.url,1000),snippet:clean(hit.snippet,900),search_provider:hit.provider});
+    }
   }
+  if(!sources.length)return reply(502,{error:"The free public web search providers returned no results. Retry later; no search API key is required."});
   for(const source of sources.slice(0,6)){
     try{
       const parsed=new URL(source.url);
@@ -155,7 +152,7 @@ Deno.serve(async(req:Request)=>{
       session_id:importRow.session_id,
       import_row_id:importRow.id,
       requested_by:userData.user.id,
-      provider:"Brave Search + OpenAI",
+      provider:"Keyless public web search + OpenAI",
       model,
       resolution,
       sources:sources.map((s:any)=>({title:s.title,url:s.url,snippet:s.snippet,fetched:!!s.fetched}))
@@ -163,5 +160,5 @@ Deno.serve(async(req:Request)=>{
     if(storeError)return reply(500,{error:"Research completed but could not be saved to the row history. Retry the research; no catalogue decision was changed."});
     researchRunId=stored.id;
   }
-  return reply(200,{resolution,sources,provider:"Brave Search + OpenAI",model,researched_at:new Date().toISOString(),research_run_id:researchRunId,research_history_saved:!!researchRunId,catalogue_write_performed:false,write_performed:false});
+  return reply(200,{resolution,sources,provider:"Keyless public web search + OpenAI",model,researched_at:new Date().toISOString(),research_run_id:researchRunId,research_history_saved:!!researchRunId,catalogue_write_performed:false,write_performed:false});
 });
