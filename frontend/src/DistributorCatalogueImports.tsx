@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { unzipSync, strFromU8 } from "fflate";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import { createWorker } from "tesseract.js";
 import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 (pdfjsLib as any).GlobalWorkerOptions.workerSrc = pdfjsWorker;
 import type { AuthSession, DistributorCatalogueImportSession } from "./supabase";
@@ -63,24 +64,55 @@ async function pdfMatrix(file:File):Promise<string[][]>{
   const data=new Uint8Array(await file.arrayBuffer());
   const pdf=await (pdfjsLib as any).getDocument({data}).promise;
   const matrix:string[][]=[];
-  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
-    matrix.push(["__SOURCE_PAGE__",String(pageNo)]);
-    const page=await pdf.getPage(pageNo);const content=await page.getTextContent();
-    const items=(content.items||[]).filter((item:any)=>String(item.str||"").trim()).map((item:any)=>({text:String(item.str).trim(),x:Number(item.transform?.[4]||0),y:Number(item.transform?.[5]||0),width:Number(item.width||0)}));
-    const lines:{y:number;items:any[]}[]=[];
-    for(const item of items.sort((a:any,b:any)=>b.y-a.y||a.x-b.x)){let line=lines.find(x=>Math.abs(x.y-item.y)<=3);if(!line){line={y:item.y,items:[]};lines.push(line);}line.items.push(item);}
-    for(const line of lines.sort((a,b)=>b.y-a.y)){const ordered=line.items.sort((a:any,b:any)=>a.x-b.x);const cells:string[]=[];let current="";let previous:any=null;
-      for(const item of ordered){const gap=previous?item.x-(previous.x+previous.width):0;if(previous&&gap>22){cells.push(current.trim());current="";}current+=(current?" ":"")+item.text;previous=item;}
-      if(current.trim())cells.push(current.trim());if(cells.some(Boolean))matrix.push(cells);
+  let extractedRows=0;
+  let ocrWorker:Awaited<ReturnType<typeof createWorker>>|null=null;
+  try{
+    for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+      matrix.push(["__SOURCE_PAGE__",String(pageNo)]);
+      const page=await pdf.getPage(pageNo);const content=await page.getTextContent();
+      const items=(content.items||[]).filter((item:any)=>String(item.str||"").trim()).map((item:any)=>({text:String(item.str).trim(),x:Number(item.transform?.[4]||0),y:Number(item.transform?.[5]||0),width:Number(item.width||0)}));
+      if(items.length<3){
+        if(!ocrWorker)ocrWorker=await createWorker("eng");
+        const viewport=page.getViewport({scale:1.8});
+        const canvas=document.createElement("canvas");
+        const context=canvas.getContext("2d");
+        if(!context)throw new Error("The browser could not create a canvas for scanned-PDF OCR.");
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        await page.render({canvasContext:context,viewport}).promise;
+        const recognized=await ocrWorker.recognize(canvas);
+        const ocrLines=(recognized.data.lines||[]).filter((line:any)=>String(line.text||"").trim()).map((line:any)=>({text:String(line.text).trim(),x:Number(line.bbox?.x0||0),y:Number(line.bbox?.y0||0),right:Number(line.bbox?.x1||0)}));
+        const grouped:{y:number;items:any[]}[]=[];
+        for(const item of ocrLines.sort((a:any,b:any)=>a.y-b.y||a.x-b.x)){
+          let line=grouped.find(x=>Math.abs(x.y-item.y)<=12);
+          if(!line){line={y:item.y,items:[]};grouped.push(line);}
+          line.items.push(item);
+        }
+        for(const line of grouped.sort((a,b)=>a.y-b.y)){
+          const ordered=line.items.sort((a:any,b:any)=>a.x-b.x);const cells:string[]=[];let current="";let previous:any=null;
+          for(const item of ordered){const gap=previous?item.x-previous.right:0;if(previous&&gap>34){cells.push(current.trim());current="";}current+=(current?" ":"")+item.text;previous=item;}
+          if(current.trim())cells.push(current.trim());
+          if(cells.some(Boolean)){matrix.push(cells);extractedRows++;}
+        }
+        canvas.width=0;canvas.height=0;
+        continue;
+      }
+      const lines:{y:number;items:any[]}[]=[];
+      for(const item of items.sort((a:any,b:any)=>b.y-a.y||a.x-b.x)){let line=lines.find(x=>Math.abs(x.y-item.y)<=3);if(!line){line={y:item.y,items:[]};lines.push(line);}line.items.push(item);}
+      for(const line of lines.sort((a,b)=>b.y-a.y)){const ordered=line.items.sort((a:any,b:any)=>a.x-b.x);const cells:string[]=[];let current="";let previous:any=null;
+        for(const item of ordered){const gap=previous?item.x-(previous.x+previous.width):0;if(previous&&gap>22){cells.push(current.trim());current="";}current+=(current?" ":"")+item.text;previous=item;}
+        if(current.trim())cells.push(current.trim());if(cells.some(Boolean)){matrix.push(cells);extractedRows++;}
+      }
     }
+  }finally{
+    if(ocrWorker)await ocrWorker.terminate();
   }
-  if(!matrix.length)throw new Error("No selectable text was found in this PDF. It may be a scanned/image-only document; OCR support is a later extraction stage.");
+  if(!extractedRows)throw new Error("No readable text could be extracted from this PDF, even after OCR. Try a clearer scan or a text-based catalogue.");
   const layout=classifyDistributorPdfMatrix(matrix);
   if(layout==="bulk_stock")return normalizeBulkStockMatrix(matrix);
   if(layout==="company_directory")throw new Error("This PDF is a distributor company directory, not a product catalogue. It has been identified correctly but cannot be imported through Product Catalogue Imports yet. A dedicated company-directory importer is still required.");
   if(layout==="product_catalogue"&&matrix.some(row=>row.filter(cell=>["name","productname"].includes(norm(cell))).length>=2&&row.some(cell=>norm(cell).includes("purpack"))))return normalizeTwoColumnProductCatalogueMatrix(matrix);
   const headerIndex=matrix.findIndex(row=>row.some(cell=>["productname","product","medicinename","name"].includes(norm(cell)))&&row.length>=2);
-  if(headerIndex<0)throw new Error("PDF text was extracted, but a product table header could not be identified. Use a text-based catalogue with column headings such as Product Name, Company, Strength and MRP.");
+  if(headerIndex<0)throw new Error("PDF text/OCR was extracted, but a product table header could not be identified. Use a catalogue with clear column headings such as Product Name, Company, Strength and MRP.");
   return matrix.slice(headerIndex);
 }
 async function sha256(file:File){const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");}
