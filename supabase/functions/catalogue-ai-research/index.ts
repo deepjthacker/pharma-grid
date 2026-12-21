@@ -129,7 +129,7 @@ Deno.serve(async(req:Request)=>{
     resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
     resolution.mismatch_reasons=[...(resolution.mismatch_reasons||[]),...identityIssues];
   }
-  const criticalMissing=!resolution.active_ingredients?.length||!resolution.strength_concentration||!resolution.dosage_form||!resolution.route||!resolution.legal_manufacturer;
+  const criticalMissing=!resolution.active_ingredients?.length||!resolution.strength_concentration||!resolution.salt_ester||!resolution.dosage_form||!resolution.route||!resolution.legal_manufacturer;
   if(criticalMissing&&resolution.match_status!=="NO_MATCH"){
     resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
     resolution.mismatch_reasons=[...(resolution.mismatch_reasons||[]),"Critical product or legal-entity fields remain unverified; automatic matching is blocked."];
