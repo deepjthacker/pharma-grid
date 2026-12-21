@@ -37,7 +37,7 @@ Deno.test("canonicalizes simple concentration units", () => {
 Deno.test("normalizes common dosage form abbreviations", () => {
   assertEquals(normalizeDosageForm("TAB"), "tablet");
   assertEquals(normalizeDosageForm("Capsules"), "capsule");
-  assertEquals(normalizeDosageForm("SR Tablet"), "sr tablet");
+  assertEquals(normalizeDosageForm("SR Tablet"), "tablet");
 });
 
 
