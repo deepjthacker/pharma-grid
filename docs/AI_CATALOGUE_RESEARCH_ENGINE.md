@@ -44,3 +44,10 @@ The full-catalogue runner attaches each research request to its staged import ro
 The table is append-only from the application perspective: authenticated users receive SELECT only, guarded by an administrator-role RLS policy. The Edge Function is the only application writer. Research history is evidence, not an approval, match decision, product creation, or catalogue publication. Deleting an import row/session cascades its attached research history.
 
 The UI reloads the latest research record per staged row after page navigation or refresh. Full-catalogue processing is sequential, can be paused after the current row, and can be resumed: rows with saved research history are skipped on the next run. This is a browser-driven resumable workflow, not yet a server-side background job; the administrator must keep the import page open while processing. The Edge Function response distinguishes `research_history_saved` from `catalogue_write_performed`; no product or distributor catalogue record is changed by research.
+
+
+## PDF and company-directory ingestion
+
+PDF extraction is shared by the distributor catalogue importer and Universal Import Centre. PDF.js extracts selectable text; sparse/image-only pages fall back to browser-side Tesseract.js English OCR. The Universal Import Centre can classify and stage a company-directory PDF under the Company Directory profile. Admins must mark each row as a new entity, link it to an existing company, or skip it before import.
+
+The company-directory importer creates only administrator-approved company rows, leaves them in the unverified state, and does not overwrite existing company master details. Parent/child company relationships are stored in `company_entity_relationships` after all company rows are resolved, so parent rows may occur anywhere in the source file. Division and brand values are stored against the selected company. The migration is `20261221193000_company_directory_import_and_relationships.sql`; it is part of the draft PR and has not been applied to the production Supabase project.
