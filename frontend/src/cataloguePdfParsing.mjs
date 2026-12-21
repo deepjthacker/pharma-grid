@@ -1,7 +1,7 @@
 const norm = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const COMPANY_CODE = /^(.+?)\\s*\\(([A-Z0-9][A-Z0-9-]{0,14})\\)$/i;
-const STOCK_VALUE = /^\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*$/;
-const SERIAL_PRODUCT = /^\\s*([0-9]{1,6})\\s+(.+?)\\s*$/;
+const COMPANY_CODE = /^(.+?)\s*\(([A-Z0-9][A-Z0-9-]{0,14})\)$/i;
+const STOCK_VALUE = /^\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/;
+const SERIAL_PRODUCT = /^\s*([0-9]{1,6})\s+(.+?)\s*$/;
 const cleanRows = matrix => (matrix || []).map(row => (row || []).map(v => String(v ?? "").trim())).filter(row => row.some(Boolean));
 const isTwoColumnProductHeader = row => {
   const cells = (row || []).map(norm);
@@ -29,7 +29,7 @@ export function normalizeBulkStockMatrix(matrix) {
   let company = "", section = "";
   for (const row of rows) {
     if (row[0] === "__SOURCE_PAGE__") { company = ""; section = ""; continue; }
-    const joined = row.join(" ").replace(/\\s+/g," ").trim();
+    const joined = row.join(" ").replace(/\s+/g," ").trim();
     const heading = row.length === 1 ? COMPANY_CODE.exec(row[0]) : null;
     if (heading) { company = heading[1].trim(); section = heading[2].trim(); continue; }
     if (/^(name|product|stock|bulk stock)$/i.test(joined)) continue;
@@ -43,11 +43,11 @@ export function normalizeBulkStockMatrix(matrix) {
 const isSerialCell = cell => SERIAL_PRODUCT.test(String(cell || ""));
 const isLikelyCompanyHeading = cell => {
   const s = String(cell || "").trim();
-  if (!s || s.length > 90 || isSerialCell(s) || /^\\d/.test(s)) return false;
+  if (!s || s.length > 90 || isSerialCell(s) || /^\d/.test(s)) return false;
   const n = norm(s);
   if (!n || ["sr","name","purpack","productlistcompanywisecompress","aakashmedicalagencies"].includes(n)) return false;
   if (/^(page|mob|product list|address|bhuj|ahmedabad)/i.test(s)) return false;
-  return /[A-Za-z]/.test(s) && s === s.toUpperCase() && !/\\b(ML|GM|TAB|CAP|INJ)\\b/i.test(s);
+  return /[A-Za-z]/.test(s) && s === s.toUpperCase() && !/\b(ML|GM|TAB|CAP|INJ)\b/i.test(s);
 };
 export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
   const rows = cleanRows(matrix);
