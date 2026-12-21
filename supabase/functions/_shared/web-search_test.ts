@@ -1,0 +1,53 @@
+import { assertEquals } from "jsr:@std/assert@1";
+import { parseDuckDuckGoResults } from "./web-search.ts";
+
+Deno.test("parses DuckDuckGo HTML result links and snippets", () => {
+  const html = `
+    <div class="result results_links">
+      <div class="result__body">
+        <h2><a class="result__a" href="https://examplepharma.in/about">Example Pharma Limited</a></h2>
+        <a class="result__snippet">Official pharmaceutical manufacturer &amp; exporter.</a>
+      </div>
+    </div>`;
+  assertEquals(parseDuckDuckGoResults(html), [{
+    title: "Example Pharma Limited",
+    url: "https://examplepharma.in/about",
+    snippet: "Official pharmaceutical manufacturer & exporter.",
+    provider: "DuckDuckGo HTML search"
+  }]);
+});
+
+Deno.test("parses DuckDuckGo Lite result-link table entries", () => {
+  const html = `
+    <table>
+      <tr><td><a class="result-link" href="https://examplepharma.in/products">Example Pharma Products</a></td></tr>
+      <tr><td class="result-snippet">Product catalogue and company details.</td></tr>
+    </table>`;
+  const hits = parseDuckDuckGoResults(html, "DuckDuckGo Lite");
+  assertEquals(hits.length, 1);
+  assertEquals(hits[0].title, "Example Pharma Products");
+  assertEquals(hits[0].url, "https://examplepharma.in/products");
+  assertEquals(hits[0].provider, "DuckDuckGo Lite");
+});
+
+Deno.test("unwraps DuckDuckGo redirects and decodes HTML entities", () => {
+  const target = encodeURIComponent("https://examplepharma.in/company?a=1&b=2");
+  const html = '<a class="result__a" href="https://duckduckgo.com/l/?uddg=' + target + '&amp;rut=tracking">Example &amp; Pharma</a>';
+  const hits = parseDuckDuckGoResults(html);
+  assertEquals(hits[0].title, "Example & Pharma");
+  assertEquals(hits[0].url, "https://examplepharma.in/company?a=1&b=2");
+});
+
+Deno.test("rejects non-web and malformed result destinations", () => {
+  const html = `
+    <a class="result__a" href="javascript:alert(1)">Bad Script</a>
+    <a class="result-link" href="data:text/html,hello">Bad Data</a>
+    <a class="result__a" href="https://good.example/path">Good Result</a>`;
+  const hits = parseDuckDuckGoResults(html);
+  assertEquals(hits.length, 1);
+  assertEquals(hits[0].url, "https://good.example/path");
+});
+
+Deno.test("returns an empty list for irrelevant markup", () => {
+  assertEquals(parseDuckDuckGoResults("<html><body>No search results</body></html>"), []);
+});
