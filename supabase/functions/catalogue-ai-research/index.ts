@@ -48,6 +48,14 @@ Deno.serve(async(req:Request)=>{
   let body:any;try{body=await req.json();}catch{return reply(400,{error:"A valid JSON research request is required."});}
   const candidate=body?.candidate||{};
   const productName=clean(candidate.product_name,180),companyName=clean(candidate.company_name,180);
+  const importRowId=clean(body?.import_row_id,64);
+  let importRow:any=null;
+  if(importRowId){
+    const {data,error}=await admin.from("distributor_catalogue_import_rows").select("id,session_id,product_name,company_name").eq("id",importRowId).maybeSingle();
+    if(error||!data)return reply(404,{error:"The staged catalogue row could not be found."});
+    if(clean(data.product_name,180).toLowerCase()!==productName.toLowerCase())return reply(400,{error:"The research product name does not match the staged row."});
+    importRow=data;
+  }
   if(!productName)return reply(400,{error:"Candidate product name is required."});
   const masterCandidates=Array.isArray(body.master_candidates)?body.master_candidates.slice(0,12):[];
   const braveKey=Deno.env.get("BRAVE_SEARCH_API_KEY"),openaiKey=Deno.env.get("OPENAI_API_KEY");
@@ -137,5 +145,20 @@ Deno.serve(async(req:Request)=>{
   if(!masterCandidates.length){resolution.matched_canonical_id=null;if(resolution.match_status!=="NO_MATCH")resolution.match_status="REVIEW_REQUIRED";}
   if(resolution.match_status==="REVIEW_REQUIRED"||resolution.match_status==="NO_MATCH")resolution.matched_canonical_id=null;
   resolution.confidence=Math.max(0,Math.min(1,Number(resolution.confidence)||0));
-  return reply(200,{resolution,sources,provider:"Brave Search + OpenAI",researched_at:new Date().toISOString(),write_performed:false});
+  const model=Deno.env.get("CATALOGUE_RESEARCH_MODEL")||"gpt-4.1-mini";
+  let researchRunId:string|null=null;
+  if(importRow){
+    const {data:stored,error:storeError}=await admin.from("catalogue_ai_research_runs").insert({
+      session_id:importRow.session_id,
+      import_row_id:importRow.id,
+      requested_by:userData.user.id,
+      provider:"Brave Search + OpenAI",
+      model,
+      resolution,
+      sources:sources.map((s:any)=>({title:s.title,url:s.url,snippet:s.snippet,fetched:!!s.fetched}))
+    }).select("id").single();
+    if(storeError)return reply(500,{error:"Research completed but could not be saved to the row history. Retry the research; no catalogue decision was changed."});
+    researchRunId=stored.id;
+  }
+  return reply(200,{resolution,sources,provider:"Brave Search + OpenAI",model,researched_at:new Date().toISOString(),research_run_id:researchRunId,write_performed:false});
 });
