@@ -34,7 +34,7 @@ The code is committed to the draft PR branch under `supabase/functions/catalogue
 ## Current limitations
 - Scanned PDF pages now fall back to browser-side English OCR using Tesseract.js after PDF.js detects sparse or absent selectable text. OCR quality depends on scan clarity; review remains mandatory.
 - Full-catalogue research is browser-driven rather than a durable server-side job queue. A browser close or expired session stops the run; saved row history allows it to resume later.
-- Master candidate retrieval is automated but currently uses product-name token search and a maximum of 30 published products. Legal company-name normalization now handles punctuation, ampersands and common legal suffixes (Pvt Ltd, Private Limited, Ltd, LLP, etc.) for exact-name comparison only. It deliberately does not equate parent companies, subsidiaries, divisions, brand owners or distributors. Broader historical-name/brand-alias resolution and candidate recall remain to be implemented.
+- Master candidate retrieval is automated but currently uses product-name token search and a maximum of 30 published products. Legal company-name normalization handles punctuation, ampersands and common legal suffixes (Pvt Ltd, Private Limited, Ltd, LLP, etc.) for exact-name comparison only. Verified former legal-name aliases are supported in the company-directory research flow; they are not inferred from similar names. Parent companies, subsidiaries, divisions, brand owners and distributors are never collapsed into one legal entity.
 - External research quality depends on the configured search provider, source availability, and model. Human review remains required for ambiguous or conflicting identity.
 - The full-catalogue runner passed GitHub Actions validation on commit `b278b24aed9db001f449ce1b5edff60960997e7d`. The OCR integration is under CI validation on the current branch. A controlled staging invocation is still required after the database migration and provider secrets are configured.
 
@@ -113,3 +113,13 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Administrators can review and correct the operating role in the Companies editor.
 - Company research checks both the staged role and the selected master company's stored role against web-researched evidence. A conflict blocks exact-match acceptance and requires review.
 - The new migration adds the role column and a narrow trigger on imported company rows. It is included in the draft PR only and has not been applied to production.
+
+
+### Product-to-company legal-role safeguards
+
+- Product master candidate lookup now returns the linked company's persisted operating role.
+- The research candidate payload identifies a legal manufacturer only when the linked company is explicitly classified as `manufacturer` or `legal_manufacturer`; a generic company name, brand owner, subsidiary or distributor is not silently relabelled as the manufacturer.
+- A marketing authorization holder is passed as a separate role only when the linked company is explicitly classified as `marketing_authorization_holder`.
+- Product exact-match validation compares legal manufacturer names using conservative legal-suffix normalization. A missing legal-manufacturer role on the selected master candidate forces administrator review rather than relying on a catalogue company heading.
+- If a master candidate has an explicit MAH, researched MAH identity must also agree. Manufacturer and MAH are never assumed to be the same legal entity.
+- This intentionally reduces automatic exact-match recall until company roles are correctly populated. It is preferable to a false cross-company product link.
