@@ -124,7 +124,7 @@ test("a new company heading resets only its own column continuation target",()=>
   ["LEFT PHARMA","RIGHT PHARMA"],
   ["1 LEFT PRODUCT","1X10","1 RIGHT PRODUCT","1X5"],
   ["NEW LEFT PHARMA",""],
-  ["UNPOSITIONED LEFT TEXT","","CONTINUED RIGHT"]
+  ["CONTINUED LEFT","","CONTINUED RIGHT"]
  ];
  const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
  assert.equal(result[1][0],"LEFT PRODUCT");
