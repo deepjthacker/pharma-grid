@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { unzipSync, strFromU8 } from "fflate";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
+(pdfjsLib as any).GlobalWorkerOptions.workerSrc = pdfjsWorker;
 import type { AuthSession, DistributorCatalogueImportSession } from "./supabase";
 import {
   activateDistributorCatalogueImportSession, adminFinalizeDistributorCatalogueImportSession, adminOverrideDistributorCatalogueImportRow,
@@ -52,6 +55,25 @@ function xlsxMatrix(bytes:ArrayBuffer):string[][] {
     }
     return values.map(v=>v||"");
   }).filter(r=>r.some(v=>String(v||"").trim()));
+}
+async function pdfMatrix(file:File):Promise<string[][]>{
+  const data=new Uint8Array(await file.arrayBuffer());
+  const pdf=await (pdfjsLib as any).getDocument({data}).promise;
+  const matrix:string[][]=[];
+  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+    const page=await pdf.getPage(pageNo);const content=await page.getTextContent();
+    const items=(content.items||[]).filter((item:any)=>String(item.str||"").trim()).map((item:any)=>({text:String(item.str).trim(),x:Number(item.transform?.[4]||0),y:Number(item.transform?.[5]||0),width:Number(item.width||0)}));
+    const lines:{y:number;items:any[]}[]=[];
+    for(const item of items.sort((a:any,b:any)=>b.y-a.y||a.x-b.x)){let line=lines.find(x=>Math.abs(x.y-item.y)<=3);if(!line){line={y:item.y,items:[]};lines.push(line);}line.items.push(item);}
+    for(const line of lines.sort((a,b)=>b.y-a.y)){const ordered=line.items.sort((a:any,b:any)=>a.x-b.x);const cells:string[]=[];let current="";let previous:any=null;
+      for(const item of ordered){const gap=previous?item.x-(previous.x+previous.width):0;if(previous&&gap>22){cells.push(current.trim());current="";}current+=(current?" ":"")+item.text;previous=item;}
+      if(current.trim())cells.push(current.trim());if(cells.some(Boolean))matrix.push(cells);
+    }
+  }
+  if(!matrix.length)throw new Error("No selectable text was found in this PDF. It may be a scanned/image-only document; OCR support is a later extraction stage.");
+  const headerIndex=matrix.findIndex(row=>row.some(cell=>["productname","product","medicinename","name"].includes(norm(cell)))&&row.length>=2);
+  if(headerIndex<0)throw new Error("PDF text was extracted, but a product table header could not be identified. Use a text-based catalogue with column headings such as Product Name, Company, Strength and MRP.");
+  return matrix.slice(headerIndex);
 }
 async function sha256(file:File){const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 function parseRows(matrix:string[][],fileHash:string){
@@ -160,8 +182,10 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
     try{
       const fileHash=await sha256(file);const existing=sessions.find(s=>s.account_id===selectedAccount&&s.file_sha256===fileHash);
       if(existing)throw new Error("This exact file already has an import session. Open the existing session to resume it.");
-      const ext=file.name.toLowerCase().endsWith(".xlsx")?"xlsx":"csv";
-      const matrix=ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\uFEFF/,""));
+      const lowerName=file.name.toLowerCase();
+      const ext=lowerName.endsWith(".pdf")?"pdf":lowerName.endsWith(".xlsx")?"xlsx":"csv";
+      if(file.size>20*1024*1024)throw new Error("Maximum PDF/Excel/CSV upload size is 20 MB.");
+      const matrix=ext==="pdf"?await pdfMatrix(file):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\\uFEFF/,""));
       const staged=parseRows(matrix,fileHash);const sessionId=crypto.randomUUID();
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120)||("catalogue."+ext);
       const filePath=selectedAccount+"/"+sessionId+"/"+safeName;
@@ -185,7 +209,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
     setBusy(true);setError("");setMessage("");
     try{
       const blob=await downloadDistributorCatalogueImportFile(session,s.file_path);const restored=new File([blob],s.file_name);
-      const matrix=s.file_name.toLowerCase().endsWith(".xlsx")?xlsxMatrix(await restored.arrayBuffer()):csvMatrix((await restored.text()).replace(/^\uFEFF/,""));
+      const resumeName=s.file_name.toLowerCase();const matrix=resumeName.endsWith(".pdf")?await pdfMatrix(restored):resumeName.endsWith(".xlsx")?xlsxMatrix(await restored.arrayBuffer()):csvMatrix((await restored.text()).replace(/^\\uFEFF/,""));
       const staged=parseRows(matrix,s.file_sha256);
       for(let start=0;start<staged.length;start+=100)await stageDistributorCatalogueImportRows(session,staged.slice(start,start+100).map(r=>({...r,session_id:s.id})));
       const activated=await activateDistributorCatalogueImportSession(session,s.id);await loadSessions();await openSession(activated||s);
@@ -244,7 +268,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
   return <section className="catalogue-import-workspace">
     <div className="catalogue-import-heading"><div><p className="eyebrow">{isAdmin?"ADMINISTRATOR WORKSPACE":"DISTRIBUTOR PORTAL"}</p><h2>Product Catalogue & Imports</h2><p className="muted">Upload once, review in manageable pages, and resume from any device. The original file and each row decision are stored in Pharma Grid.</p></div>{active&&<button className="outline-button" onClick={()=>void pause()} disabled={busy}><Save size={15}/> Save & exit</button>}</div>
     {isAdmin&&<div className="catalogue-import-admin-select"><label>Distributor account<select value={selectedAccount} disabled={adminAccountsLoading} onChange={e=>{setSelectedAccount(e.target.value);setActive(null);}}><option value="">Select distributor</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.legal_business_name} · {a.business_city_name||a.business_state_name||""}</option>)}</select></label></div>}
-    {!active?<><div className="catalogue-import-upload-card"><div><FileSpreadsheet size={22}/><div><b>Start a new import</b><p>CSV or Excel (.xlsx), up to 10,000 product rows. Required: product_name. Company name is optional.</p></div></div><label className="catalogue-import-file">Choose CSV / Excel file<input type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e=>setFile(e.target.files?.[0]||null)}/></label><span className="muted">{file?file.name:"No file selected"}</span><button className="primary-button" disabled={!file||!selectedAccount||busy} onClick={()=>void upload()}>{busy?"Uploading and saving…":<><UploadCloud size={15}/> Upload & create import</>}</button></div>
+    {!active?<><div className="catalogue-import-upload-card"><div><FileSpreadsheet size={22}/><div><b>Start a new import</b><p>PDF, CSV or Excel (.xlsx), up to 10,000 product rows and 20 MB. PDF extraction supports selectable-text catalogues; scanned PDF OCR is a later stage.</p></div></div><label className="catalogue-import-file">Choose PDF / CSV / Excel file<input type="file" accept=".pdf,application/pdf,.csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e=>setFile(e.target.files?.[0]||null)}/></label><span className="muted">{file?file.name:"No file selected"}</span><button className="primary-button" disabled={!file||!selectedAccount||busy} onClick={()=>void upload()}>{busy?"Uploading and saving…":<><UploadCloud size={15}/> Upload & create import</>}</button></div>
       <div className="catalogue-import-history"><div className="catalogue-import-section-heading"><h3>Import sessions</h3><button className="outline-button" onClick={()=>void loadSessions()}><RefreshCw size={14}/> Refresh</button></div>{sessions.length?sessions.map(s=><article key={s.id} className="catalogue-import-session-card"><div><b>{s.file_name}</b><small>{s.total_rows.toLocaleString("en-IN")} rows · {new Date(s.created_at).toLocaleString("en-IN")}</small><small>{isAdmin?(accounts.find(a=>a.id===s.account_id)?.legal_business_name||s.account_id):"Your distributor account"} · {statusLabel(s.status)}</small><div className="catalogue-import-progress"><span><i style={{width:(s.total_rows?Math.min(100,s.processed_rows/s.total_rows*100):0)+"%"}}/></span><small>{s.processed_rows}/{s.total_rows} matched · {s.reviewed_rows} reviewed</small></div>{s.worker_last_error&&<small className="auth-error">{s.worker_last_error}</small>}</div><div className="catalogue-import-session-actions"><button className="outline-button" onClick={()=>s.staged_rows<s.total_rows?void resumeIncomplete(s):void openSession(s)} disabled={busy}>{s.staged_rows<s.total_rows?"Resume upload":s.status==="failed"?"Retry failed chunk":"Open / resume"}</button>{(isAdmin||!["submitted","completed"].includes(s.status))&&<button className="catalogue-import-delete-button" onClick={()=>setConfirmDelete(s)} disabled={busy||deletingSessionId===s.id}><Trash2 size={14}/> Delete</button>}</div></article>):<p className="dashboard-empty">No product catalogue imports have been created yet.</p>}</div>
     </>:<div className="catalogue-import-session-work">
       <div className="catalogue-import-session-title"><div><button className="text-button" onClick={()=>{setActive(null);void loadSessions();}}>← All import sessions</button><button className="outline-button" onClick={()=>{void loadSessions();void loadPage(active,page,pageSize,filter,appliedSearch);}}><RefreshCw size={14}/> Refresh session</button><h3>{active.file_name}</h3><p className="muted">{selectedAccountName} · Created {new Date(active.created_at).toLocaleString("en-IN")}</p></div><span className={"status-pill "+active.status}>{statusLabel(active.status)}</span></div>
