@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
     if (!pending) return json(409, { error: "There is no pending invitation to resend. Refresh the distributor record and check its login status." });
     const resendKey = Deno.env.get("RESEND_API_KEY");
     if (!resendKey) return json(500, { error: "The email delivery service is not configured." });
-    const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
+    const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo } });
     const actionLink = linkData?.properties?.action_link;
     if (linkError || !actionLink) return json(502, { error: "Could not create a fresh activation link. The existing pending account was not changed." });
     const safeName = String(account.legal_business_name || "Distributor").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]!));
