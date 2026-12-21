@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { isSafePublicWebUrl, readTextLimited, searchPublicWeb } from "../_shared/web-search.ts";
 import { assessEvidenceQuality } from "../_shared/evidence-quality.ts";
-import { compareIngredientSets, normalizeDosageForm, normalizeStrength } from "../_shared/pharma-identity.ts";
+import { compareIngredientSets, normalizeDosageForm, normalizeReleaseType, normalizeStrength } from "../_shared/pharma-identity.ts";
 import { sameLegalCompanyName } from "../_shared/company-identity.ts";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -132,13 +132,28 @@ Deno.serve(async(req:Request)=>{
     if(ingredientComparison===false)identityIssues.push("Active ingredient mismatch against selected master candidate; fixed-dose combinations and single-agent identities are distinct.");
     if(ingredientComparison===null)identityIssues.push("Ingredient identity could not be deterministically compared against the selected master candidate.");
     const masterStrength=selectedMaster.strength_concentration||selectedMaster.strength_text;
-    if(masterStrength&&resolution.strength_concentration&&normalizeStrength(masterStrength)!==normalizeStrength(resolution.strength_concentration))identityIssues.push("Strength/concentration mismatch against selected master candidate.");
+    if(!masterStrength||!resolution.strength_concentration){
+      identityIssues.push("Strength/concentration is missing from the selected master candidate or researched identity.");
+    }else if(normalizeStrength(masterStrength)!==normalizeStrength(resolution.strength_concentration)){
+      identityIssues.push("Strength/concentration mismatch against selected master candidate.");
+    }
     const masterForm=selectedMaster.dosage_form;
-    if(masterForm&&resolution.dosage_form&&normalizeDosageForm(masterForm)!==normalizeDosageForm(resolution.dosage_form))identityIssues.push("Dosage form mismatch against selected master candidate.");
-    for(const key of ["route","release_type"] as const){
-      const masterValue=selectedMaster[key];
-      const resolvedValue=resolution[key];
-      if(masterValue&&resolvedValue&&identityValue(masterValue)!==identityValue(resolvedValue))identityIssues.push(key==="route"?"Route mismatch against selected master candidate.":"Release type mismatch against selected master candidate.");
+    if(!masterForm||!resolution.dosage_form){
+      identityIssues.push("Dosage form is missing from the selected master candidate or researched identity.");
+    }else if(normalizeDosageForm(masterForm)!==normalizeDosageForm(resolution.dosage_form)){
+      identityIssues.push("Dosage form mismatch against selected master candidate.");
+    }
+    const masterRoute=identityValue(selectedMaster.route),resolvedRoute=identityValue(resolution.route);
+    if(!masterRoute||!resolvedRoute){
+      identityIssues.push("Route is not explicitly recorded on both the selected master candidate and researched identity.");
+    }else if(masterRoute!==resolvedRoute){
+      identityIssues.push("Route mismatch against selected master candidate.");
+    }
+    const masterRelease=normalizeReleaseType(selectedMaster.release_type),resolvedRelease=normalizeReleaseType(resolution.release_type);
+    if(!masterRelease||!resolvedRelease){
+      identityIssues.push("Release type is not explicitly recorded on both the selected master candidate and researched identity.");
+    }else if(masterRelease!==resolvedRelease){
+      identityIssues.push("Release type mismatch against selected master candidate.");
     }
     // Company display names are not sufficient proof of legal-manufacturer identity:
     // a catalogue's company field may identify a marketer, MAH, brand owner or division.
@@ -166,7 +181,7 @@ Deno.serve(async(req:Request)=>{
     resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
     resolution.mismatch_reasons=[...(resolution.mismatch_reasons||[]),...identityIssues];
   }
-  const criticalMissing=!resolution.active_ingredients?.length||!resolution.strength_concentration||!resolution.salt_ester||!resolution.dosage_form||!resolution.route||!resolution.legal_manufacturer;
+  const criticalMissing=!resolution.active_ingredients?.length||!resolution.strength_concentration||!resolution.salt_ester||!resolution.dosage_form||!resolution.route||!resolution.release_type||!resolution.legal_manufacturer;
   if(criticalMissing&&resolution.match_status!=="NO_MATCH"){
     resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
     resolution.mismatch_reasons=[...(resolution.mismatch_reasons||[]),"Critical product or legal-entity fields remain unverified; automatic matching is blocked."];
