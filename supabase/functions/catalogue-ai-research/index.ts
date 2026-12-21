@@ -8,6 +8,22 @@ import { sameLegalCompanyName } from "../_shared/company-identity.ts";
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const clean=(v:unknown,max=500)=>String(v??"").trim().slice(0,max);
+const readRequestTextLimited=async(req:Request,maxBytes:number):Promise<string|null>=>{
+  if(!req.body)return "";
+  const reader=req.body.getReader();
+  const decoder=new TextDecoder();
+  let total=0,text="";
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.byteLength;
+      if(total>maxBytes){await reader.cancel();return null;}
+      text+=decoder.decode(value,{stream:true});
+    }
+    return text+decoder.decode();
+  }finally{reader.releaseLock();}
+};
 const cleanStringList=(value:unknown,maxItems=12,maxLength=180):string[]=>Array.isArray(value)
   ?value.slice(0,maxItems).map(item=>clean(item,maxLength)).filter(Boolean)
   :typeof value==="string"?[clean(value,maxLength)].filter(Boolean):[];
