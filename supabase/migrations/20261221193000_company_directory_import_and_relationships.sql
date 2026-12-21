@@ -234,7 +234,7 @@ begin
     if v_parent_id is not null then
       for v_division in
         select distinct btrim(value)
-        from jsonb_array_elements_text(coalesce(v_row.mapped_record->'division_names','[]'::jsonb)) as item(value)
+        from jsonb_array_elements_text(case when jsonb_typeof(v_row.mapped_record->'division_names')='array' then v_row.mapped_record->'division_names' else '[]'::jsonb end) as item(value)
         where nullif(btrim(value),'') is not null
       loop
         if not exists(select 1 from public.divisions where company_id=v_parent_id and normalized_name=lower(btrim(v_division))) then
@@ -257,7 +257,7 @@ begin
     if v_parent_id is not null then
       for v_brand in
         select distinct btrim(value)
-        from jsonb_array_elements_text(coalesce(v_row.mapped_record->'brand_names','[]'::jsonb)) as item(value)
+        from jsonb_array_elements_text(case when jsonb_typeof(v_row.mapped_record->'brand_names')='array' then v_row.mapped_record->'brand_names' else '[]'::jsonb end) as item(value)
         where nullif(btrim(value),'') is not null
       loop
         if not exists(select 1 from public.brands where company_id=v_parent_id and normalized_name=lower(btrim(v_brand))) then
