@@ -78,7 +78,7 @@ begin
       update public.universal_import_rows set row_status='failed',review_note='Company/entity name is required.',updated_at=now() where id=v_row.id;
       continue;
     end if;
-    v_norm:=regexp_replace(lower(v_name),'[^a-z0-9]+','','g');
+    v_norm:=lower(btrim(v_name));
     if length(v_norm)<2 then
       update public.universal_import_rows set row_status='failed',review_note='Company/entity name is too short to create a safe identity.',updated_at=now() where id=v_row.id;
       continue;
@@ -122,7 +122,7 @@ begin
     v_parent_name:=nullif(btrim(v_row.mapped_record->>'parent_company'),'');
     v_parent_id:=null;
     if v_parent_name is not null then
-      v_parent_norm:=regexp_replace(lower(v_parent_name),'[^a-z0-9]+','','g');
+      v_parent_norm:=lower(btrim(v_parent_name));
       select id into v_parent_id from public.companies where normalized_name=v_parent_norm limit 1;
       if v_parent_id is null then
         update public.universal_import_rows set review_note='Company imported without a hierarchy link: parent company was not found in the directory.',updated_at=now() where id=v_row.id;
@@ -151,7 +151,7 @@ begin
     v_division:=nullif(btrim(v_row.mapped_record->>'division_name'),'');
     if v_division is not null then
       v_parent_id:=coalesce(v_parent_id,v_company_id);
-      if not exists(select 1 from public.divisions where company_id=v_parent_id and normalized_name=regexp_replace(lower(v_division),'[^a-z0-9]+','','g')) then
+      if not exists(select 1 from public.divisions where company_id=v_parent_id and normalized_name=lower(btrim(v_division))) then
         insert into public.divisions(company_id,name,normalized_name,is_published,verification_status)
         values(v_parent_id,v_division,regexp_replace(lower(v_division),'[^a-z0-9]+','','g'),true,'unverified');
       end if;
@@ -159,7 +159,7 @@ begin
     v_brand:=nullif(btrim(v_row.mapped_record->>'brand_name'),'');
     if v_brand is not null then
       v_parent_id:=coalesce(v_parent_id,v_company_id);
-      if not exists(select 1 from public.brands where company_id=v_parent_id and normalized_name=regexp_replace(lower(v_brand),'[^a-z0-9]+','','g')) then
+      if not exists(select 1 from public.brands where company_id=v_parent_id and normalized_name=lower(btrim(v_brand))) then
         insert into public.brands(company_id,name,normalized_name,is_published,verification_status)
         values(v_parent_id,v_brand,regexp_replace(lower(v_brand),'[^a-z0-9]+','','g'),true,'unverified');
       end if;
