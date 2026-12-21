@@ -86,10 +86,17 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
     }
     for (let i=0;i<serials.length;i++) {
       const current=serials[i], next=serials[i+1], end=next?next.index:row.length;
-      const pack=row.slice(current.index+1,end).filter(Boolean).join(" ").trim();
-      const side=current.index>=2 ? "right" : "left";
+      let pack=row.slice(current.index+1,end).filter(Boolean).join(" ").trim();
+      // When a PDF text layer collapses each half-page into one cell, the
+      // serial, product and pack arrive together. Preserve the correct side
+      // and split only an unambiguous trailing multipack token.
+      const side=row.length<=2 ? (current.index===1?"right":"left") : (current.index>=2?"right":"left");
       const company=side==="right"?rightCompany:leftCompany;
-      const product=current.match[2].trim();
+      let product=current.match[2].trim();
+      if(row.length<=2&&!pack){
+        const packed=product.match(/\s+(\d{1,3}\s*[xX×]\s*\d{1,4}(?:\s*[A-Za-z]{0,8})?)\s*$/);
+        if(packed){pack=packed[1].trim();product=product.slice(0,packed.index).trim();}
+      }
       if (!product) continue;
       output.push([product,company,pack,sourcePage,side]);
       lastProductBySide[side]=output.length-1;
