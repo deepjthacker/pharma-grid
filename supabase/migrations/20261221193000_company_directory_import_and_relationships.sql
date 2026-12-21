@@ -200,11 +200,14 @@ begin
             v_parent_id:=null;
           else
             insert into public.company_entity_relationships(
-              parent_company_id,child_company_id,relationship_type,source_url,created_by
+              parent_company_id,child_company_id,relationship_type,source_url,effective_from,effective_to,created_by
             )
             values(
               v_parent_id,v_company_id,v_relationship,
-              nullif(btrim(v_row.mapped_record->>'source_url'),''),auth.uid()
+              nullif(btrim(v_row.mapped_record->>'source_url'),''),
+              case when v_row.mapped_record->>'effective_from' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' and to_char(to_date(v_row.mapped_record->>'effective_from','YYYY-MM-DD'),'YYYY-MM-DD')=v_row.mapped_record->>'effective_from' then to_date(v_row.mapped_record->>'effective_from','YYYY-MM-DD') end,
+              case when v_row.mapped_record->>'effective_to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' and to_char(to_date(v_row.mapped_record->>'effective_to','YYYY-MM-DD'),'YYYY-MM-DD')=v_row.mapped_record->>'effective_to' then to_date(v_row.mapped_record->>'effective_to','YYYY-MM-DD') end,
+              auth.uid()
             )
             on conflict(parent_company_id,child_company_id,relationship_type) do nothing;
           end if;
