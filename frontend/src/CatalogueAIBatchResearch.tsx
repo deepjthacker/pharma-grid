@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AuthSession } from "./supabase";
+import { rankCatalogueCandidates } from "./catalogueCandidateRanking.mjs";
 import { adminReviewDistributorCatalogueProposal, fetchDistributorCatalogueImportPage, getCatalogueAIResearchHistory, searchDistributorCatalogueMasterProducts } from "./supabase";
 
 type BatchResult = { rowId:string; rowNumber:number; productName:string; companyName:string; status:string; confidence:number; canonicalName:string; reasons:string[]; sources:any[]; candidateCount:number; researchRunId?:string; researchedAt?:string; matchedCanonicalId?:string|null; error?:string };
@@ -49,22 +50,7 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
     const base={rowId:String(row.id),rowNumber:Number(row.row_number||0),productName:String(row.product_name||""),companyName:String(row.company_name||"")};
     try{
       const found=await searchDistributorCatalogueMasterProducts(session,base.productName);
-      const candidates=(found||[]).map((x:any)=>{const company=x.companies||null;const companyRole=String(company?.company_type||"");const companyName=company?.name||x.subsidiary_companies?.name||"";const verifiedRoles=(x.product_company_roles||[]).filter((r:any)=>r.verification_status==="verified");const roleRows=(role:string)=>verifiedRoles.filter((r:any)=>r.role===role);const roleNames=(role:string)=>roleRows(role).map((r:any)=>r.companies?.name).filter(Boolean);const primaryRoleName=(role:string)=>{const rows=roleRows(role);const primary=rows.filter((r:any)=>r.is_primary);const unique=[...new Set(rows.map((r:any)=>r.companies?.name).filter(Boolean))];if(primary.length===1)return primary[0].companies?.name||null;return unique.length===1?unique[0]:null;};return {id:x.id,product_name:x.name,company_name:companyName,company_type:companyRole,legal_manufacturer:primaryRoleName("legal_manufacturer"),marketing_authorization_holder:primaryRoleName("marketing_authorization_holder"),marketers:roleNames("marketer"),brand_owners:roleNames("brand_owner"),division_owners:roleNames("division_owner"),verified_company_roles:verifiedRoles.map((r:any)=>({role:r.role,company_name:r.companies?.name||"",is_primary:r.is_primary,division:r.divisions?.name||null,brand:r.brands?.name||null})),strength_concentration:x.strength_text||[x.strength_value,x.strength_unit].filter(Boolean).join(" "),dosage_form:x.dosage_form,release_type:x.release_type,route:x.route,salt_ester:x.salt_ester,composition:x.composition,active_ingredients:x.composition,product_variant:x.product_variant};});
-      // Rank the wider retrieval set before the Edge Function's 12-candidate safety cap.
-      // Exact product-name and source-company alignment outrank broad token overlap.
-      const normalizeCandidateText=(value:any)=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-      const queryName=normalizeCandidateText(base.productName);
-      const queryTokens=[...new Set(queryName.split(/\s+/).filter((token:string)=>token.length>1))];
-      const queryCompany=normalizeCandidateText(base.companyName);
-      const rankedCandidates=candidates.map((candidate:any,index:number)=>{
-        const name=normalizeCandidateText(candidate.product_name);
-        const nameTokens=new Set(name.split(/\s+/).filter(Boolean));
-        const overlap=queryTokens.filter((token:string)=>nameTokens.has(token)).length;
-        const company=normalizeCandidateText(candidate.company_name);
-        const companyAligned=!!queryCompany&&!!company&&queryCompany===company;
-        const score=(name===queryName?1000:0)+(queryTokens.length?overlap/queryTokens.length*100:0)+(companyAligned?250:0);
-        return {candidate,index,score};
-      }).sort((a:any,b:any)=>b.score-a.score||a.index-b.index).slice(0,12).map((item:any)=>item.candidate);
+      const candidates=(found||[]).map((x:any)=>{const company=x.companies||null;const companyRole=String(company?.company_type||"");const companyName=company?.name||x.subsidiary_companies?.name||"";const verifiedRoles=(x.product_company_roles||[]).filter((r:any)=>r.verification_status==="verified");const roleRows=(role:string)=>verifiedRoles.filter((r:any)=>r.role===role);const roleNames=(role:string)=>roleRows(role).map((r:any)=>r.companies?.name).filter(Boolean);const primaryRoleName=(role:string)=>{const rows=roleRows(role);const primary=rows.filter((r:any)=>r.is_primary);const unique=[...new Set(rows.map((r:any)=>r.companies?.name).filter(Boolean))];if(primary.length===1)return primary[0].companies?.name||null;return unique.length===1?unique[0]:null;};return {id:x.id,product_name:x.name,company_name:companyName,company_type:companyRole,legal_manufacturer:primaryRoleName("legal_manufacturer"),marketing_authorization_holder:primaryRoleName("marketing_authorization_holder"),marketers:roleNames("marketer"),brand_owners:roleNames("brand_owner"),division_owners:roleNames("division_owner"),verified_company_roles:verifiedRoles.map((r:any)=>({role:r.role,company_name:r.companies?.name||"",is_primary:r.is_primary,division:r.divisions?.name||null,brand:r.brands?.name||null})),strength_concentration:x.strength_text||[x.strength_value,x.strength_unit].filter(Boolean).join(" "),dosage_form:x.dosage_form,release_type:x.release_type,route:x.route,salt_ester:x.salt_ester,composition:x.compositi      const rankedCandidates=rankCatalogueCandidates(candidates,base.productName,base.companyName,12);
       const response=await fetch(API_URL,{method:"POST",headers:{apikey:PUBLIC_API_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({import_row_id:base.rowId,candidate:{product_name:base.productName,company_name:base.companyName,strength:row.strength||"",dosage_form:row.dosage_form||"",composition:row.composition||"",release_type:row.release_type||"",route:row.route||"",salt_ester:row.salt_ester||"",pack_size:row.pack_size||""},master_candidates:rankedCandidates})});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||"AI research request failed.");
