@@ -47,7 +47,7 @@ export function ProductCompanyRoleManager({session,isAdmin}:{session:AuthSession
   const findCompanies=async()=>{
     if(!session||companyQuery.trim().length<2)return;
     setBusy(true);setMessage("");
-    try{const data=await searchAdminCatalogueCompanies(session,companyQuery);setCompanies(data||[]);}
+    try{const data=await searchAdminCatalogueCompanies(session,companyQuery);setCompanies((data||[]).filter((company:any)=>company.entity_type==="company"));}
     catch(e){setMessage(e instanceof Error?e.message:"Company search failed.");}
     finally{setBusy(false);}
   };
