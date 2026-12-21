@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { isSafePublicWebUrl, searchPublicWeb } from "../_shared/web-search.ts";
+import { isSafePublicWebUrl, readTextLimited, searchPublicWeb } from "../_shared/web-search.ts";
 import { assessEvidenceQuality } from "../_shared/evidence-quality.ts";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -86,7 +86,7 @@ Deno.serve(async(req:Request)=>{
       if(!page.ok)continue;
       const type=page.headers.get("content-type")||"";
       if(!type.includes("text/html")&&!type.includes("text/plain"))continue;
-      const html=(await page.text()).slice(0,180000);
+      const html=(await readTextLimited(page,180000));
       const textContent=html.replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\s+/g," ").trim().slice(0,6500);
       source.page_text=textContent;
       source.fetched=true;
@@ -109,7 +109,7 @@ Deno.serve(async(req:Request)=>{
       "Confidence must reflect evidence quality and conflicts. Include source URLs for every supported field in field_evidence. Do not cite a source that was not supplied."
     ]
   };
-  const ai=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+openaiKey,"Content-Type":"application/json"},body:JSON.stringify({model:Deno.env.get("CATALOGUE_RESEARCH_MODEL")||"gpt-4.1-mini",temperature:0,response_format:{type:"json_schema",json_schema:schema},messages:[{role:"system",content:"You are a pharmaceutical master-data entity resolution engine. Return only the requested schema. Be conservative; never guess."},{role:"user",content:JSON.stringify(prompt)}]})});
+  const ai=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+openaiKey,"Content-Type":"application/json"},signal:AbortSignal.timeout(45000),body:JSON.stringify({model:Deno.env.get("CATALOGUE_RESEARCH_MODEL")||"gpt-4.1-mini",temperature:0,response_format:{type:"json_schema",json_schema:schema},messages:[{role:"system",content:"You are a pharmaceutical master-data entity resolution engine. Return only the requested schema. Be conservative; never guess."},{role:"user",content:JSON.stringify(prompt)}]})});
   if(!ai.ok)return reply(502,{error:"The AI research provider rejected the request. Check the configured model and API account."});
   const result=await ai.json();
   let resolution:any;try{resolution=JSON.parse(result.choices?.[0]?.message?.content||"{}");}catch{return reply(502,{error:"The AI provider returned an invalid structured result."});}
