@@ -79,3 +79,28 @@ test("recognizes two-column headers when PDF text extraction merges adjacent lab
  assert.equal(hasTwoColumnProductHeader(header),true);
  assert.equal(classifyDistributorPdfMatrix([header,["1 PRODUCT A","1X10","1 PRODUCT B","1X10"]]),"product_catalogue");
 });
+
+test("joins wrapped product-name fragments only when their left/right column positions are retained",()=>{
+ const matrix=[
+  ["Sr.","Name","Pur Pack Sr.","Name","Pur Pack"],
+  ["__SOURCE_PAGE__","106"],
+  ["LEFT PHARMA","RIGHT PHARMA"],
+  ["1 LONG PRODUCT","1X10","1 SECOND PRODUCT","1X5"],
+  ["CONTINUED LEFT","","CONTINUED RIGHT"]
+ ];
+ const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
+ assert.deepEqual(result[1],["LONG PRODUCT CONTINUED LEFT","LEFT PHARMA","1X10","106","left"]);
+ assert.deepEqual(result[2],["SECOND PRODUCT CONTINUED RIGHT","RIGHT PHARMA","1X5","106","right"]);
+});
+test("does not attach an unpositioned single-cell continuation to an arbitrary product",()=>{
+ const matrix=[
+  ["Sr.","Name","Pur Pack Sr.","Name","Pur Pack"],
+  ["__SOURCE_PAGE__","107"],
+  ["LEFT PHARMA","RIGHT PHARMA"],
+  ["1 PRODUCT A","1X10","1 PRODUCT B","1X5"],
+  ["UNPOSITIONED CONTINUATION"]
+ ];
+ const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
+ assert.equal(result[1][0],"PRODUCT A");
+ assert.equal(result[2][0],"PRODUCT B");
+});
