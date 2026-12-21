@@ -185,7 +185,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
       const lowerName=file.name.toLowerCase();
       const ext=lowerName.endsWith(".pdf")?"pdf":lowerName.endsWith(".xlsx")?"xlsx":"csv";
       if(file.size>20*1024*1024)throw new Error("Maximum PDF/Excel/CSV upload size is 20 MB.");
-      const matrix=ext==="pdf"?await pdfMatrix(file):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\\uFEFF/,""));
+      const matrix=ext==="pdf"?await pdfMatrix(file):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\uFEFF/,""));
       const staged=parseRows(matrix,fileHash);const sessionId=crypto.randomUUID();
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120)||("catalogue."+ext);
       const filePath=selectedAccount+"/"+sessionId+"/"+safeName;
@@ -209,7 +209,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
     setBusy(true);setError("");setMessage("");
     try{
       const blob=await downloadDistributorCatalogueImportFile(session,s.file_path);const restored=new File([blob],s.file_name);
-      const resumeName=s.file_name.toLowerCase();const matrix=resumeName.endsWith(".pdf")?await pdfMatrix(restored):resumeName.endsWith(".xlsx")?xlsxMatrix(await restored.arrayBuffer()):csvMatrix((await restored.text()).replace(/^\\uFEFF/,""));
+      const resumeName=s.file_name.toLowerCase();const matrix=resumeName.endsWith(".pdf")?await pdfMatrix(restored):resumeName.endsWith(".xlsx")?xlsxMatrix(await restored.arrayBuffer()):csvMatrix((await restored.text()).replace(/^\uFEFF/,""));
       const staged=parseRows(matrix,s.file_sha256);
       for(let start=0;start<staged.length;start+=100)await stageDistributorCatalogueImportRows(session,staged.slice(start,start+100).map(r=>({...r,session_id:s.id})));
       const activated=await activateDistributorCatalogueImportSession(session,s.id);await loadSessions();await openSession(activated||s);
