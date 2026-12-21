@@ -1,16 +1,22 @@
 import { useState } from "react";
 import type { AuthSession } from "./supabase";
+import { searchDistributorCatalogueMasterProducts } from "./supabase";
 
 type ResearchResult = {resolution:any;sources:any[];researched_at:string;write_performed:boolean};
 export function CatalogueAIResearch({session,isAdmin}:{session:AuthSession|null;isAdmin:boolean}){
   const [product,setProduct]=useState("");const [company,setCompany]=useState("");const [strength,setStrength]=useState("");const [form,setForm]=useState("");const [composition,setComposition]=useState("");const [route,setRoute]=useState("");const [release,setRelease]=useState("");const [master,setMaster]=useState("[]");
-  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [result,setResult]=useState<ResearchResult|null>(null);
+  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [result,setResult]=useState<ResearchResult|null>(null);const [candidateCount,setCandidateCount]=useState(0);
   if(!isAdmin)return null;
   const run=async()=>{
     if(!session){setError("Administrator session is required.");return;}
     let candidates:any[]=[];try{candidates=JSON.parse(master||"[]");if(!Array.isArray(candidates))throw new Error();}catch{setError("Master candidates must be a valid JSON array.");return;}
-    setBusy(true);setError("");setResult(null);
+    setBusy(true);setError("");setResult(null);setCandidateCount(0);
     try{
+      if(!candidates.length){
+        const found=await searchDistributorCatalogueMasterProducts(session,product);
+        candidates=(found||[]).map((x:any)=>({id:x.id,product_name:x.name,company_name:x.companies?.name||x.subsidiary_companies?.name||"",legal_manufacturer:x.companies?.name||x.subsidiary_companies?.name||"",strength_concentration:x.strength_text||[x.strength_value,x.strength_unit].filter(Boolean).join(" "),dosage_form:x.dosage_form,release_type:x.release_type,composition:x.composition,active_ingredients:x.composition,product_variant:x.product_variant}));
+      }
+      setCandidateCount(candidates.length);
       const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/functions/v1/catalogue-ai-research",{method:"POST",headers:{apikey:"sb_publishable_1XroH7k81CLV3ysQ-gpYvw_nmUWs3AC",Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({candidate:{product_name:product,company_name:company,strength,dosage_form:form,composition,route,release_type:release},master_candidates:candidates})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||"AI research failed.");setResult(data);
     }catch(e){setError(e instanceof Error?e.message:"AI research failed.");}finally{setBusy(false);}
@@ -27,12 +33,12 @@ export function CatalogueAIResearch({session,isAdmin}:{session:AuthSession|null;
       <label>Route<input value={route} onChange={e=>setRoute(e.target.value)} placeholder="Oral / topical / IV"/></label>
       <label>Release type<input value={release} onChange={e=>setRelease(e.target.value)} placeholder="Immediate / SR / ER"/></label>
     </div>
-    <label style={{display:"block",marginTop:12}}>Existing master candidates (JSON array; optional)<textarea value={master} onChange={e=>setMaster(e.target.value)} rows={3} style={{width:"100%",fontFamily:"monospace"}} placeholder='[{"id":"...","product_name":"...","company_name":"..."}]'/></label>
+    <label style={{display:"block",marginTop:12}}>Existing master candidates override (JSON array; leave [] to search Pharma Grid automatically)<textarea value={master} onChange={e=>setMaster(e.target.value)} rows={3} style={{width:"100%",fontFamily:"monospace"}} placeholder='[{"id":"...","product_name":"...","company_name":"..."}]'/></label>
     <button className="primary-button" disabled={busy||!product.trim()} onClick={()=>void run()} style={{marginTop:12}}>{busy?"Researching official and supporting websites…":"Search web & resolve identity"}</button>
     {error&&<p className="auth-error" role="alert">{error}</p>}
     {r&&<div style={{marginTop:18,borderTop:"1px solid #e2e8f0",paddingTop:16}}>
       <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><h4 style={{margin:0}}>Research decision</h4><span className={"status-pill "+String(r.match_status||"").toLowerCase()}>{r.match_status}</span></div>
-      <p><b>Canonical product:</b> {r.canonical_product_name||"Unverified"} · <b>Confidence:</b> {Math.round((r.confidence||0)*100)}%</p>
+      <p><b>Master candidates checked:</b> {candidateCount} · <b>Canonical product:</b> {r.canonical_product_name||"Unverified"} · <b>Confidence:</b> {Math.round((r.confidence||0)*100)}%</p>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
         {Object.entries({Ingredients:(r.active_ingredients||[]).join("; "),Strength:r.strength_concentration,Form:r.dosage_form,Route:r.route,Release:r.release_type,Salt:r.salt_ester,"Legal manufacturer":r.legal_manufacturer,"Marketing authorization holder":r.marketing_authorization_holder,"Subsidiary / division":r.subsidiary_division,"Distributor / CFA":r.distributor_cfa}).map(([k,v])=><div key={k} style={{padding:9,background:"#f7f9fb",borderRadius:8}}><small className="muted">{k}</small><div>{String(v||"Not verified")}</div></div>)}
       </div>
