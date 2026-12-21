@@ -1,7 +1,7 @@
 const norm = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-const COMPANY_CODE = /^(.+?)\\s*\\(([A-Z0-9][A-Z0-9-]{0,14})\\)$/i;
-const STOCK_VALUE = /^\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*$/;
+const COMPANY_CODE = /^(.+?)\s*\(([A-Z0-9][A-Z0-9-]{0,14})\)$/i;
+const STOCK_VALUE = /^\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/;
 
 export function classifyDistributorPdfMatrix(matrix) {
   const rows = (matrix || []).map(row => (row || []).map(v => String(v ?? "").trim()).filter(Boolean)).filter(row => row.length);
@@ -21,7 +21,7 @@ export function normalizeBulkStockMatrix(matrix) {
   let company = "";
   let section = "";
   for (const row of rows) {
-    const joined = row.join(" ").replace(/\\s+/g, " ").trim();
+    const joined = row.join(" ").replace(/\s+/g, " ").trim();
     const heading = COMPANY_CODE.exec(joined);
     if (heading) {
       company = heading[1].trim();
@@ -36,13 +36,13 @@ export function normalizeBulkStockMatrix(matrix) {
       stock = row[row.length - 1].replace(/,/g, "");
       product = row.slice(0, -1).join(" ").trim();
     } else {
-      const inline = joined.match(/^(.+?)\\s{2,}([0-9][0-9,]*(?:\\.[0-9]+)?)$/);
+      const inline = joined.match(/^(.+?)\s{2,}([0-9][0-9,]*(?:\.[0-9]+)?)$/);
       if (inline) {
         product = inline[1].trim();
         stock = inline[2].replace(/,/g, "");
       }
     }
-    if (!product || !stock || !/^\\d+(?:\\.\\d+)?$/.test(stock)) continue;
+    if (!product || !stock || !/^\d+(?:\.\d+)?$/.test(stock)) continue;
     output.push([product, company, stock, section]);
   }
   if (output.length === 1) throw new Error("A bulk-stock layout was detected, but no product/stock rows could be paired reliably. The PDF needs a layout-specific extraction review.");
