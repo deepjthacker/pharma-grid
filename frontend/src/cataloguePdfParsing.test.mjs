@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyDistributorPdfMatrix, normalizeBulkStockMatrix, normalizeTwoColumnProductCatalogueMatrix } from "./cataloguePdfParsing.mjs";
+import { classifyDistributorPdfMatrix, hasTwoColumnProductHeader, normalizeBulkStockMatrix, normalizeTwoColumnProductCatalogueMatrix } from "./cataloguePdfParsing.mjs";
 
 test("detects distributor bulk-stock PDF sections", () => {
  const matrix=[["BULK STOCK"],["Name","Stock"],["CIPLA LTD (M90)"],["DUOLIN RESPULES(3ML)","33085"],["OPTINEURON INJ 3ML","17902"],["BIOLOGICAL E. LIMITED (040)"],["BETT AMPOULES INJ","9144"]];
@@ -72,4 +72,10 @@ test("keeps missing company and pack unresolved instead of borrowing the opposit
  const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
  assert.deepEqual(result[1],["LEFT PRODUCT","LEFT PHARMA","1X10","105","left"]);
  assert.deepEqual(result[2],["RIGHT PRODUCT","","","105","right"]);
+});
+
+test("recognizes two-column headers when PDF text extraction merges adjacent labels",()=>{
+ const header=["Sr. Name","Pur Pack","Sr. Name","Pur Pack"];
+ assert.equal(hasTwoColumnProductHeader(header),true);
+ assert.equal(classifyDistributorPdfMatrix([header,["1 PRODUCT A","1X10","1 PRODUCT B","1X10"]]),"product_catalogue");
 });
