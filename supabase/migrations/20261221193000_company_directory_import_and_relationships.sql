@@ -115,7 +115,7 @@ begin
         insert into public.companies(
           name,normalized_name,is_published,verification_status,publication_hold,
           official_website_url,headquarters_city,headquarters_state,headquarters_country,
-          official_contact_phone,official_contact_email,official_source_url
+          official_contact_phone,official_contact_email,official_source_url,company_description
         )
         values(
           v_name,v_norm,true,'unverified',false,
@@ -125,7 +125,8 @@ begin
           nullif(btrim(v_row.mapped_record->>'headquarters_country'),''),
           nullif(btrim(v_row.mapped_record->>'official_contact_phone'),''),
           nullif(btrim(v_row.mapped_record->>'official_contact_email'),''),
-          nullif(btrim(v_row.mapped_record->>'source_url'),'')
+          nullif(btrim(v_row.mapped_record->>'source_url'),''),
+          nullif(btrim(v_row.mapped_record->>'company_description'),'')
         )
         on conflict(normalized_name) do nothing
         returning id into v_company_id;
