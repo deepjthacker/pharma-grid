@@ -103,3 +103,13 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Research role-conflict checks compare the staged `company_type` only. A subsidiary can itself be a legal manufacturer; being a subsidiary is not treated as a contradictory operating role.
 - The company-directory administrator import retains both source fields in the staged record for review.
 - Company alias records are included in the full administrator directory backup; the backup tolerates the alias table being absent until the migration is applied.
+
+
+### Persisted company operating roles
+
+- Company records now have a controlled `company_type` operating-role field, distinct from `company_entity_relationships.relationship_type`.
+- Supported roles include manufacturer, legal manufacturer, marketing authorization holder (MAH), parent company, subsidiary, distributor, CFA, division, brand owner and unknown.
+- Universal company-directory imports persist a supplied operating role only when the target company role is still unknown. Existing verified/manual roles are not overwritten by an import.
+- Administrators can review and correct the operating role in the Companies editor.
+- Company research checks both the staged role and the selected master company's stored role against web-researched evidence. A conflict blocks exact-match acceptance and requires review.
+- The new migration adds the role column and a narrow trigger on imported company rows. It is included in the draft PR only and has not been applied to production.
