@@ -1588,6 +1588,12 @@ export async function searchDistributorCatalogueMasterProducts(session:AuthSessi
   const tokenFilter=encodeURIComponent(`(${filters})`);
   return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,companies(name),subsidiary_companies(name)&is_published=eq.true&and="+tokenFilter+"&order=name.asc&limit=30",session);
 }
+export async function getCatalogueAIResearchHistory(session:AuthSession,rowIds:string[]){
+  const ids=[...new Set(rowIds)].filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0,100);
+  if(!ids.length)return [];
+  const filter=encodeURIComponent("("+ids.join(",")+")");
+  return apiRequest("catalogue_ai_research_runs?select=id,session_id,import_row_id,provider,model,resolution,sources,created_at&import_row_id=in."+filter+"&order=created_at.desc&limit=300",session);
+}
 export async function searchDistributorCatalogueMasterCompanies(session:AuthSession,query:string){
   const term=query.trim();if(term.length<2)return [];
   const pattern=encodeURIComponent(term.replace(/[(),]/g," "));
