@@ -2308,3 +2308,10 @@ body{overflow-x:hidden}
 .catalogue-import-override-dialog label{display:grid;gap:6px;margin-top:14px;color:#536b79;font-size:11px;font-weight:700}
 .catalogue-import-override-dialog textarea{width:100%;min-height:78px;padding:9px 10px;border:1px solid #dce6eb;border-radius:8px;background:#fff;color:#29495b;font:inherit;font-weight:400;resize:vertical}
 .catalogue-import-override-dialog>div{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px}
+
+.directory-entity-relationships{margin-top:16px;padding:16px;background:#fff;border:1px solid #dce7eb;border-radius:14px}
+.directory-entity-relationships h3{margin:0 0 6px;color:#0f294a}
+.directory-relationship-list{display:grid;gap:8px;margin-top:12px}
+.directory-relationship-list>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #edf1f4;border-radius:9px}
+.directory-relationship-list>div>span{color:#25969e;font-weight:700}
+.directory-relationship-list small{margin-left:auto;color:#718194;text-transform:capitalize}
