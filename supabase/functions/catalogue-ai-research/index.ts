@@ -111,11 +111,12 @@ Deno.serve(async(req:Request)=>{
   const identityIssues:string[]=[];
   if(resolution.matched_canonical_id&&!selectedMaster)identityIssues.push("The proposed canonical ID is not present in the supplied master candidates.");
   if(selectedMaster){
-    const masterIngredients=(selectedMaster.active_ingredients||selectedMaster.composition||[]).map((v:any)=>identityValue(v));
+    const rawMasterIngredients=selectedMaster.active_ingredients||selectedMaster.composition||[];
+    const masterIngredients=(Array.isArray(rawMasterIngredients)?rawMasterIngredients:String(rawMasterIngredients).split(/[+,;]/)).map((v:any)=>identityValue(v)).filter(Boolean);
     const aiIngredients=(resolution.active_ingredients||[]).map((v:any)=>identityValue(v));
     if(masterIngredients.length&&aiIngredients.length&&masterIngredients.sort().join("|")!==aiIngredients.sort().join("|"))identityIssues.push("Active ingredient mismatch against selected master candidate; FDC and single-agent identities are distinct.");
     for(const [key,label] of [["strength_concentration","strength/concentration"],["dosage_form","dosage form"],["route","route"]] as const){
-      const masterValue=selectedMaster[key]||selectedMaster.strength_text||selectedMaster.dosage_form;
+      const masterValue=key==="strength_concentration"?(selectedMaster.strength_concentration||selectedMaster.strength_text):(selectedMaster[key]);
       if(key==="strength_concentration"&&masterValue&&resolution[key]&&identityValue(masterValue)!==identityValue(resolution[key]))identityIssues.push("Strength/concentration mismatch against selected master candidate.");
       else if(key!=="strength_concentration"&&masterValue&&resolution[key]&&identityValue(masterValue)!==identityValue(resolution[key]))identityIssues.push(label+" mismatch against selected master candidate.");
     }
