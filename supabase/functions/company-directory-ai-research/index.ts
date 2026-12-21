@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { isSafePublicWebUrl, readTextLimited, searchPublicWeb } from "../_shared/web-search.ts";
 import { assessEvidenceQuality } from "../_shared/evidence-quality.ts";
-import { companyRoleConflict, sameLegalCompanyName } from "../_shared/company-identity.ts";
+import { companyRoleConflict, normalizeLegalCompanyName, sameLegalCompanyName } from "../_shared/company-identity.ts";
 import { resolveVerifiedFormerLegalNameAlias } from "../_shared/company-alias-resolution.ts";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -61,7 +61,7 @@ Deno.serve(async(req:Request)=>{
   if(!stagedName||stagedName.toLowerCase()!==companyName.toLowerCase())return reply(400,{error:"The requested company name does not match the staged row."});
 
   const candidateIds=Array.isArray(body?.company_candidate_ids)?[...new Set(body.company_candidate_ids.map((v:unknown)=>clean(v,64).toLowerCase()).filter((v:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)))].slice(0,20):[];
-  const stagedNormalizedName=clean(stagedName,180).normalize("NFKC").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").replace(/\\s+/g," ").trim().replace(/\\s+(private limited|pvt ltd|pvt limited|private ltd|limited|ltd|llp|llc|inc|incorporated|corporation|corp|company|co)$/,"").trim();
+  const stagedNormalizedName=normalizeLegalCompanyName(stagedName);
   const {data:aliasRows,error:aliasError}=await admin.from("company_name_aliases")
     .select("company_id,alias_name,alias_type,verification_status")
     .eq("normalized_name",stagedNormalizedName)
