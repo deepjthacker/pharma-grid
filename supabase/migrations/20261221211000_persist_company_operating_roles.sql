@@ -48,9 +48,7 @@ begin
   if new.row_status='imported'
      and new.imported_entity_type='company'
      and new.imported_entity_id is not null
-     and (tg_op='INSERT' or old.row_status is distinct from new.row_status
-          or old.imported_entity_type is distinct from new.imported_entity_type
-          or old.imported_entity_id is distinct from new.imported_entity_id) then
+     then
     v_role:=private.normalize_company_operating_role(new.mapped_record->>'company_type');
     if v_role<>'unknown' then
       update public.companies
