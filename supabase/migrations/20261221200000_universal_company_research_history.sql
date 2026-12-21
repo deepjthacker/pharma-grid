@@ -59,7 +59,9 @@ begin
     'official_contact_phone',nullif(btrim(v_research.resolution->>'official_contact_phone'),''),
     'parent_company',nullif(btrim(v_research.resolution->>'parent_company_name'),''),
     'division_name',nullif(btrim(v_research.resolution->'division_names'->>0),''),
+    'division_names',coalesce(v_research.resolution->'division_names','[]'::jsonb),
     'brand_name',nullif(btrim(v_research.resolution->'brand_names'->>0),''),
+    'brand_names',coalesce(v_research.resolution->'brand_names','[]'::jsonb),
     'source_url',nullif(btrim(v_research.resolution->'field_evidence'->0->>'source_url'),'')
   ));
 
