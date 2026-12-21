@@ -86,3 +86,12 @@ The research functions use manual redirect handling for source-page fetches, rej
 - An AI-proposed exact match is accepted only when the staged name and supplied candidate name agree after that normalization, in addition to the independent evidence, candidate-ID and confidence gates.
 - Parent, subsidiary, division, brand-owner, manufacturer, marketing-authorization-holder, distributor and CFA roles remain distinct. A staged relationship-role conflict downgrades the result to review. Similar names alone do not create an alias or hierarchy link.
 - Tests cover common Indian legal suffix variants and ensure distinct entities remain distinct.
+
+
+### Verified company legal-name aliases
+
+- Added `company_name_aliases` for audited former legal names, trading names and known aliases.
+- Only an administrator-verified `former_legal_name` alias can participate in exact legal-entity matching. Trading names and generic aliases remain research clues, not legal-identity proof.
+- Alias collisions are intentionally allowed in storage so the resolver can return an ambiguous/review result instead of selecting one company.
+- Alias verification requires an evidence URL and records the verifying administrator and timestamp. Parent, subsidiary, division and brand relationships remain separate hierarchy records and are never converted into aliases.
+- The migration is part of the draft PR and has not been applied to the live Supabase project.
