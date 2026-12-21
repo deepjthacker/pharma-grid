@@ -72,8 +72,8 @@ Deno.serve(async(req:Request)=>{
   for(const source of sources.slice(0,6)){
     try{
       const parsed=new URL(source.url);
-      if(!["http:","https:"].includes(parsed.protocol)||parsed.hostname==="localhost"||parsed.hostname.endsWith(".local")||/^(127\.|10\.|192\.168\.|169\.254\.)/.test(parsed.hostname))continue;
-      const page=await fetch(parsed.toString(),{headers:{"User-Agent":"PharmaGridResearchBot/1.0 (+https://pharmagrid.online)","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(6500),redirect:"follow"});
+      if(!["http:","https:"].includes(parsed.protocol)||parsed.hostname==="localhost"||parsed.hostname.endsWith(".local")||parsed.hostname==="::1"||parsed.hostname.startsWith("fc")||parsed.hostname.startsWith("fd")||/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(parsed.hostname))continue;
+      const page=await fetch(parsed.toString(),{headers:{"User-Agent":"PharmaGridResearchBot/1.0 (+https://pharmagrid.online)","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(6500),redirect:"manual"});
       if(!page.ok)continue;
       const type=page.headers.get("content-type")||"";
       if(!type.includes("text/html")&&!type.includes("text/plain"))continue;
