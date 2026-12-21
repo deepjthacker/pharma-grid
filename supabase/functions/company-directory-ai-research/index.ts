@@ -72,9 +72,9 @@ Deno.serve(async(req:Request)=>{
   const allCandidateIds=[...new Set([...candidateIds,...(aliasResolution.status==="matched"?[aliasResolution.company_id]:[])])];
   let candidates:any[]=[];
   if(allCandidateIds.length){
-    const {data,error}=await admin.from("companies").select("id,name,normalized_name,verification_status").in("id",allCandidateIds);
+    const {data,error}=await admin.from("companies").select("id,name,normalized_name,verification_status,company_type").in("id",allCandidateIds);
     if(error)return reply(500,{error:"Could not load the supplied company candidates."});
-    candidates=(data||[]).map(item=>({id:item.id,name:item.name,verification_status:item.verification_status}));
+    candidates=(data||[]).map(item=>({id:item.id,name:item.name,verification_status:item.verification_status,company_type:item.company_type}));
   }
 
   const openaiKey=Deno.env.get("OPENAI_API_KEY");
@@ -142,6 +142,7 @@ Deno.serve(async(req:Request)=>{
   if(resolution.match_status==="EXACT_MATCH"&&aliasResolution.status==="ambiguous")issues.push("The staged name matches verified former legal-name aliases for multiple companies. Administrator review is required.");
   if(resolution.match_status==="EXACT_MATCH"&&selected&&sameLegalCompanyName(stagedName,selected.name)!==true&&!(aliasResolution.status==="matched"&&aliasResolution.company_id===selected.id))issues.push("The selected candidate name does not match the staged legal entity or its uniquely verified former legal name. Parent, subsidiary, division and brand names are not treated as aliases.");
   if(companyRoleConflict(row.mapped_record?.company_type,resolution.company_type)===true)issues.push("The researched company operating role conflicts with the staged company type; manufacturer, marketing authorization holder, parent, subsidiary, distributor, CFA, division and brand-owner roles must remain distinct. Hierarchy relationship types are evaluated separately.");
+  if(selected&&companyRoleConflict(selected.company_type,resolution.company_type)===true)issues.push("The researched operating role conflicts with the selected company master record role. Confirm whether this is a different legal entity or correct the master role before accepting an exact match.");
   if(resolution.match_status==="EXACT_MATCH"&&!evidenceQuality.passes_exact_match_gate&&evidenceQuality.reason)issues.push(evidenceQuality.reason);
   if(resolution.match_status==="EXACT_MATCH"&&Number(resolution.confidence||0)<0.98)issues.push("Company identity confidence is below the strict exact-match threshold.");
   if(resolution.match_status==="EXACT_MATCH"&&!(resolution.field_evidence||[]).length)issues.push("An exact company match requires field-level source evidence.");
