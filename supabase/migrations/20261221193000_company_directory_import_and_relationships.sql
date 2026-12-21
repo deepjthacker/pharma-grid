@@ -231,6 +231,18 @@ begin
         values(v_parent_id,v_division,lower(btrim(v_division)),true,'unverified');
       end if;
     end if;
+    if v_parent_id is not null then
+      for v_division in
+        select distinct btrim(value)
+        from jsonb_array_elements_text(coalesce(v_row.mapped_record->'division_names','[]'::jsonb)) as item(value)
+        where nullif(btrim(value),'') is not null
+      loop
+        if not exists(select 1 from public.divisions where company_id=v_parent_id and normalized_name=lower(btrim(v_division))) then
+          insert into public.divisions(company_id,name,normalized_name,is_published,verification_status)
+          values(v_parent_id,v_division,lower(btrim(v_division)),true,'unverified');
+        end if;
+      end loop;
+    end if;
 
     v_brand:=nullif(btrim(v_row.mapped_record->>'brand_name'),'');
     if v_brand is not null and v_parent_id is not null then
@@ -241,6 +253,18 @@ begin
         insert into public.brands(company_id,name,normalized_name,is_published,verification_status)
         values(v_parent_id,v_brand,lower(btrim(v_brand)),true,'unverified');
       end if;
+    end if;
+    if v_parent_id is not null then
+      for v_brand in
+        select distinct btrim(value)
+        from jsonb_array_elements_text(coalesce(v_row.mapped_record->'brand_names','[]'::jsonb)) as item(value)
+        where nullif(btrim(value),'') is not null
+      loop
+        if not exists(select 1 from public.brands where company_id=v_parent_id and normalized_name=lower(btrim(v_brand))) then
+          insert into public.brands(company_id,name,normalized_name,is_published,verification_status)
+          values(v_parent_id,v_brand,lower(btrim(v_brand)),true,'unverified');
+        end if;
+      end loop;
     end if;
   end loop;
 
