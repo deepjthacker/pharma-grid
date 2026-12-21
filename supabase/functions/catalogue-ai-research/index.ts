@@ -160,5 +160,5 @@ Deno.serve(async(req:Request)=>{
     if(storeError)return reply(500,{error:"Research completed but could not be saved to the row history. Retry the research; no catalogue decision was changed."});
     researchRunId=stored.id;
   }
-  return reply(200,{resolution,sources,provider:"Brave Search + OpenAI",model,researched_at:new Date().toISOString(),research_run_id:researchRunId,write_performed:false});
+  return reply(200,{resolution,sources,provider:"Brave Search + OpenAI",model,researched_at:new Date().toISOString(),research_run_id:researchRunId,research_history_saved:!!researchRunId,catalogue_write_performed:false,write_performed:false});
 });
