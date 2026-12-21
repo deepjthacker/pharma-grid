@@ -1,8 +1,8 @@
 const norm = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-const COMPANY_CODE = /^(.+?)\\s*\\(([A-Z0-9][A-Z0-9-]{0,14})\\)$/i;
-const STOCK_VALUE = /^\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*$/;
-const SERIAL_PRODUCT = /^\\s*([0-9]{1,6})\\s+(.+?)\\s*$/;
+const COMPANY_CODE = /^(.+?)\s*\(([A-Z0-9][A-Z0-9-]{0,14})\)$/i;
+const STOCK_VALUE = /^\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/;
+const SERIAL_PRODUCT = /^\s*([0-9]{1,6})\s+(.+?)\s*$/;
 
 const cleanRows = matrix => (matrix || [])
   .map(row => (row || []).map(v => String(v ?? "").trim()).filter(Boolean))
@@ -39,7 +39,7 @@ export function normalizeBulkStockMatrix(matrix) {
   let company = "";
   let section = "";
   for (const row of rows) {
-    const joined = row.join(" ").replace(/\\s+/g, " ").trim();
+    const joined = row.join(" ").replace(/\s+/g, " ").trim();
     const heading = row.length === 1 ? COMPANY_CODE.exec(row[0]) : null;
     if (heading) {
       company = heading[1].trim();
