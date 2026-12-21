@@ -69,7 +69,21 @@ Deno.serve(async(req:Request)=>{
       }
     }catch{}
   }
-  if(!sources.length)return reply(502,{error:"Web search returned no usable sources. Check the search API key or retry with a more specific product name."});
+  for(const source of sources.slice(0,6)){
+    try{
+      const parsed=new URL(source.url);
+      if(!["http:","https:"].includes(parsed.protocol)||parsed.hostname==="localhost"||parsed.hostname.endsWith(".local")||/^(127\\.|10\\.|192\\.168\\.|169\\.254\\.)/.test(parsed.hostname))continue;
+      const page=await fetch(parsed.toString(),{headers:{"User-Agent":"PharmaGridResearchBot/1.0 (+https://pharmagrid.online)","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(6500),redirect:"follow"});
+      if(!page.ok)continue;
+      const type=page.headers.get("content-type")||"";
+      if(!type.includes("text/html")&&!type.includes("text/plain"))continue;
+      const html=(await page.text()).slice(0,180000);
+      const textContent=html.replace(/<script[\\s\\S]*?<\\/script>/gi," ").replace(/<style[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\\s+/g," ").trim().slice(0,6500);
+      source.page_text=textContent;
+      source.fetched=true;
+    }catch{source.fetched=false;}
+  }
+    if(!sources.length)return reply(502,{error:"Web search returned no usable sources. Check the search API key or retry with a more specific product name."});
   const prompt={
     candidate:{product_name:productName,company_name:companyName,strength:clean(candidate.strength,120),dosage_form:clean(candidate.dosage_form,100),composition:clean(candidate.composition,300),release_type:clean(candidate.release_type,100),pack_size:clean(candidate.pack_size,100),route:clean(candidate.route,80)},
     master_candidates:masterCandidates,
