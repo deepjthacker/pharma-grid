@@ -21,6 +21,8 @@ The code is committed to the draft PR branch under `supabase/functions/catalogue
 - Only users with `user_roles.role = admin` can invoke research.
 - Search results and retrieved web pages are treated as untrusted evidence.
 - Search sources and fetched page text are passed to the model; evidence URLs are filtered to URLs actually returned by search.
+- Exact product and company matches must cite at least two independent registrable domains, include at least one successfully fetched source, and support at least two field-evidence entries. Multiple pages or subdomains of the same organization count as one source domain.
+- The response includes an `evidence_quality` summary with independent-domain count, fetched-domain count, government-domain count, and whether the exact-match evidence gate passed. Government domains are identified separately; their presence is not itself proof that a source supports a claim.
 - The selected canonical ID must be one of the supplied master candidates.
 - Missing critical ingredient, strength/concentration, dosage form, route, or legal manufacturer forces `REVIEW_REQUIRED`.
 - Ingredient, strength, dosage form, route, legal manufacturer, and salt/ester conflicts against the selected candidate block a match.
@@ -57,7 +59,7 @@ The company-directory importer creates only administrator-approved company rows,
 
 The Company Directory review workspace now has row-level web research through `company-directory-ai-research`. It searches for official legal identity, website, headquarters, contacts, parent company, subsidiaries, divisions and brands. Results and field-level source evidence are saved in `universal_import_company_research_runs`.
 
-The company research function is administrator-only and shares the same keyless public-web discovery layer and `OPENAI_API_KEY` with product research. Exact company matching requires an existing database candidate, field-level evidence and confidence of at least 98%. Distributor, CFA, division, brand-owner and unknown entity roles cannot be automatically linked to a legal company candidate. Research never writes to the company master.
+The company research function is administrator-only and shares the same keyless public-web discovery layer and `OPENAI_API_KEY` with product research. Exact company matching requires an existing database candidate, field-level evidence, confidence of at least 98%, and the shared independent-source evidence gate. Distributor, CFA, division, brand-owner and unknown entity roles cannot be automatically linked to a legal company candidate. Research never writes to the company master.
 
 An administrator may explicitly apply researched fields to the staged row for review, then separately mark it as a new company or link it to an existing company. The staging update is not a master-data write. The history table migration is `20261221200000_universal_company_research_history.sql`.
 
@@ -72,3 +74,4 @@ The search module normalizes results into title, URL, snippet and provider field
 
 
 The keyless DuckDuckGo adapter submits browser-like form requests to the Lite endpoint first and the HTML endpoint second. It parses both Lite `.result-link` and HTML `.result__a` layouts, unwraps DuckDuckGo redirect URLs, rejects non-HTTP(S) destinations, and detects common bot-check pages. Parser fixtures run as Deno tests in CI. This improves compatibility but does not guarantee the public provider will accept every server IP or request; rate limits and markup changes remain possible.
+\n\n## Independent-source evidence quality\n\nThe shared `supabase/functions/_shared/evidence-quality.ts` module evaluates evidence URLs against the retrieved source set. It collapses common second-level public suffixes (including `.co.in` and `.gov.in`) to avoid counting subdomains as separate publishers, counts successfully fetched independent domains, and separately reports government and model-labelled official/regulatory domains. Both research functions downgrade an AI-proposed `EXACT_MATCH` to `REVIEW_REQUIRED` unless at least two independent domains are cited, at least one source was fetched successfully, and at least two evidence entries are present. These checks validate source diversity and retrieval—not the truth of a claim—so administrator review remains necessary. Tests are in `evidence-quality_test.ts` and run alongside web-search parser tests in CI.\n
