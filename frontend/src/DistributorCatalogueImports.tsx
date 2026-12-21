@@ -17,7 +17,7 @@ import {
 } from "./supabase";
 import { FileSpreadsheet, RefreshCw, Search, ChevronLeft, ChevronRight, UploadCloud, Save, CheckCircle2, Trash2 } from "lucide-react";
 import { isCatalogueCandidateCompatible } from "./productMatching.mjs";
-import { classifyDistributorPdfMatrix, normalizeBulkStockMatrix, normalizeTwoColumnProductCatalogueMatrix } from "./cataloguePdfParsing.mjs";
+import { extractDistributorPdfMatrix } from "./cataloguePdfDocument";
 import { CatalogueAIResearch } from "./CatalogueAIResearch";
 import { CatalogueAIBatchResearch } from "./CatalogueAIBatchResearch";
 
@@ -60,61 +60,7 @@ function xlsxMatrix(bytes:ArrayBuffer):string[][] {
     return values.map(v=>v||"");
   }).filter(r=>r.some(v=>String(v||"").trim()));
 }
-async function pdfMatrix(file:File):Promise<string[][]>{
-  const data=new Uint8Array(await file.arrayBuffer());
-  const pdf=await (pdfjsLib as any).getDocument({data}).promise;
-  const matrix:string[][]=[];
-  let extractedRows=0;
-  let ocrWorker:Awaited<ReturnType<typeof createWorker>>|null=null;
-  try{
-    for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
-      matrix.push(["__SOURCE_PAGE__",String(pageNo)]);
-      const page=await pdf.getPage(pageNo);const content=await page.getTextContent();
-      const items=(content.items||[]).filter((item:any)=>String(item.str||"").trim()).map((item:any)=>({text:String(item.str).trim(),x:Number(item.transform?.[4]||0),y:Number(item.transform?.[5]||0),width:Number(item.width||0)}));
-      if(items.length<8||items.reduce((sum:number,item:any)=>sum+String(item.text||"").length,0)<100){
-        if(!ocrWorker)ocrWorker=await createWorker("eng");
-        const viewport=page.getViewport({scale:1.8});
-        const canvas=document.createElement("canvas");
-        const context=canvas.getContext("2d");
-        if(!context)throw new Error("The browser could not create a canvas for scanned-PDF OCR.");
-        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-        await page.render({canvasContext:context,viewport}).promise;
-        const recognized=await ocrWorker.recognize(canvas,{}, {blocks:true});
-        const ocrLines=(recognized.data.blocks||[]).flatMap((block:any)=>block.paragraphs||[]).flatMap((paragraph:any)=>paragraph.lines||[]).filter((line:any)=>String(line.text||"").trim()).map((line:any)=>({text:String(line.text).trim(),x:Number(line.bbox?.x0||0),y:Number(line.bbox?.y0||0),right:Number(line.bbox?.x1||0)}));
-        const grouped:{y:number;items:any[]}[]=[];
-        for(const item of ocrLines.sort((a:any,b:any)=>a.y-b.y||a.x-b.x)){
-          let line=grouped.find(x=>Math.abs(x.y-item.y)<=12);
-          if(!line){line={y:item.y,items:[]};grouped.push(line);}
-          line.items.push(item);
-        }
-        for(const line of grouped.sort((a,b)=>a.y-b.y)){
-          const ordered=line.items.sort((a:any,b:any)=>a.x-b.x);const cells:string[]=[];let current="";let previous:any=null;
-          for(const item of ordered){const gap=previous?item.x-previous.right:0;if(previous&&gap>34){cells.push(current.trim());current="";}current+=(current?" ":"")+item.text;previous=item;}
-          if(current.trim())cells.push(current.trim());
-          if(cells.some(Boolean)){matrix.push(cells);extractedRows++;}
-        }
-        canvas.width=0;canvas.height=0;
-        continue;
-      }
-      const lines:{y:number;items:any[]}[]=[];
-      for(const item of items.sort((a:any,b:any)=>b.y-a.y||a.x-b.x)){let line=lines.find(x=>Math.abs(x.y-item.y)<=3);if(!line){line={y:item.y,items:[]};lines.push(line);}line.items.push(item);}
-      for(const line of lines.sort((a,b)=>b.y-a.y)){const ordered=line.items.sort((a:any,b:any)=>a.x-b.x);const cells:string[]=[];let current="";let previous:any=null;
-        for(const item of ordered){const gap=previous?item.x-(previous.x+previous.width):0;if(previous&&gap>22){cells.push(current.trim());current="";}current+=(current?" ":"")+item.text;previous=item;}
-        if(current.trim())cells.push(current.trim());if(cells.some(Boolean)){matrix.push(cells);extractedRows++;}
-      }
-    }
-  }finally{
-    if(ocrWorker)await ocrWorker.terminate();
-  }
-  if(!extractedRows)throw new Error("No readable text could be extracted from this PDF, even after OCR. Try a clearer scan or a text-based catalogue.");
-  const layout=classifyDistributorPdfMatrix(matrix);
-  if(layout==="bulk_stock")return normalizeBulkStockMatrix(matrix);
-  if(layout==="company_directory")throw new Error("This PDF is a distributor company directory, not a product catalogue. It has been identified correctly but cannot be imported through Product Catalogue Imports yet. A dedicated company-directory importer is still required.");
-  if(layout==="product_catalogue"&&matrix.some(row=>row.filter(cell=>["name","productname"].includes(norm(cell))).length>=2&&row.some(cell=>norm(cell).includes("purpack"))))return normalizeTwoColumnProductCatalogueMatrix(matrix);
-  const headerIndex=matrix.findIndex(row=>row.some(cell=>["productname","product","medicinename","name"].includes(norm(cell)))&&row.length>=2);
-  if(headerIndex<0)throw new Error("PDF text/OCR was extracted, but a product table header could not be identified. Use a catalogue with clear column headings such as Product Name, Company, Strength and MRP.");
-  return matrix.slice(headerIndex);
-}
+
 async function sha256(file:File){const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 function parseRows(matrix:string[][],fileHash:string){
   if(matrix.length<2)throw new Error("The file must contain a header and at least one product row.");
@@ -226,7 +172,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
       const ext=lowerName.endsWith(".pdf")?"pdf":lowerName.endsWith(".xlsx")?"xlsx":"csv";
       if(file.size>20*1024*1024)throw new Error("Maximum PDF/Excel/CSV upload size is 20 MB.");
       if(ext==="pdf")setMessage("Extracting PDF text; scanned pages will use browser OCR. Large catalogues may take several minutes.");
-      const matrix=ext==="pdf"?await pdfMatrix(file):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\uFEFF/,""));
+      const matrix=ext==="pdf"?await extractDistributorPdfMatrix(file):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\uFEFF/,""));
       const staged=parseRows(matrix,fileHash);const sessionId=crypto.randomUUID();
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120)||("catalogue."+ext);
       const filePath=selectedAccount+"/"+sessionId+"/"+safeName;
@@ -250,7 +196,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
     setBusy(true);setError("");setMessage("");
     try{
       const blob=await downloadDistributorCatalogueImportFile(session,s.file_path);const restored=new File([blob],s.file_name);
-      const resumeName=s.file_name.toLowerCase();const matrix=resumeName.endsWith(".pdf")?await pdfMatrix(restored):resumeName.endsWith(".xlsx")?xlsxMatrix(await restored.arrayBuffer()):csvMatrix((await restored.text()).replace(/^\uFEFF/,""));
+      const resumeName=s.file_name.toLowerCase();const matrix=resumeName.endsWith(".pdf")?await extractDistributorPdfMatrix(restored):resumeName.endsWith(".xlsx")?xlsxMatrix(await restored.arrayBuffer()):csvMatrix((await restored.text()).replace(/^\uFEFF/,""));
       const staged=parseRows(matrix,s.file_sha256);
       for(let start=0;start<staged.length;start+=100)await stageDistributorCatalogueImportRows(session,staged.slice(start,start+100).map(r=>({...r,session_id:s.id})));
       const activated=await activateDistributorCatalogueImportSession(session,s.id);await loadSessions();await openSession(activated||s);
