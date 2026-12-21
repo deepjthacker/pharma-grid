@@ -133,3 +133,12 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Research must explicitly identify release type. Unknown release identity cannot pass an exact match.
 - For salt/ester identity, the model must return `none` only when reliable evidence confirms that no salt/ester applies; null means unknown and forces review.
 - This intentionally exposes gaps in existing master product metadata instead of silently treating missing fields as equivalent.
+
+
+### Persisted route and salt/ester fields
+
+- Added nullable `route` and `salt_ester` fields to both `products` and `distributor_catalogue_import_rows` in migration `20261221213000_product_route_and_salt_identity.sql`.
+- Catalogue imports can now capture explicit route and salt/ester columns; the batch research runner passes them into the model request and compares master candidate values.
+- The single-product research workbench includes a salt/ester input and passes route/salt data independently.
+- Existing product rows are intentionally left NULL. NULL means unknown and cannot be treated as equivalent to another route or salt identity.
+- This migration is in the draft PR only; it has not been applied to production.
