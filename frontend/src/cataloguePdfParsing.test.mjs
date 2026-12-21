@@ -58,6 +58,6 @@ test("assigns a single company heading in a collapsed two-cell row to the right 
   ["1 LEFT PRODUCT","1X10","1 RIGHT PRODUCT","1X10"]
  ];
  const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
- assert.equal(result[1][1],"RIGHT PHARMA");
- assert.equal(result[1][4],"right");
+ assert.equal(result[2][1],"RIGHT PHARMA");
+ assert.equal(result[2][4],"right");
 });
