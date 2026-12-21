@@ -168,7 +168,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
       const ext=lowerName.endsWith(".pdf")?"pdf":lowerName.endsWith(".xlsx")?"xlsx":"csv";
       if(file.size>20*1024*1024)throw new Error("Maximum PDF/Excel/CSV upload size is 20 MB.");
       if(ext==="pdf")setMessage("Extracting PDF text; scanned pages will use browser OCR. Large catalogues may take several minutes.");
-      const matrix=ext==="pdf"?await extractDistributorPdfMatrix(file):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\uFEFF/,""));
+      const matrix=ext==="pdf"?await extractDistributorPdfMatrix(file,{onProgress:(page,total,usedOcr)=>setMessage("Extracting PDF page "+page.toLocaleString("en-IN")+" of "+total.toLocaleString("en-IN")+(usedOcr?" · OCR":" · selectable text"))}):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\uFEFF/,""));
       const staged=parseRows(matrix,fileHash);const sessionId=crypto.randomUUID();
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120)||("catalogue."+ext);
       const filePath=selectedAccount+"/"+sessionId+"/"+safeName;
