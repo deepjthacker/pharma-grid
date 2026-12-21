@@ -12,7 +12,7 @@ export function classifyCompanyRoles(input={}){
 }
 export function comparePharmaIdentity(candidate={},master={}){
  const reasons=[];
- const ingredients=x=>(x.active_ingredients||[]).map(v=>String(v).toLowerCase().replace(/\\s+/g," ").trim()).sort();
+ const ingredients=x=>(x.active_ingredients||[]).map(v=>String(v).toLowerCase().replace(/\s+/g," ").trim()).sort();
  if(!ingredients(candidate).length||!ingredients(master).length)reasons.push("Active ingredient identity is missing.");
  else if(ingredients(candidate).join("|")!==ingredients(master).join("|"))reasons.push("Active ingredient mismatch; fixed-dose combinations and single-agent products are distinct.");
  for(const key of ["strength_concentration","dosage_form","route","legal_manufacturer"]){
