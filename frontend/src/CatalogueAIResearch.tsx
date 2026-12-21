@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { AuthSession } from "./supabase";
 import { searchDistributorCatalogueMasterProducts } from "./supabase";
+import { ProductCompanyRoleManager } from "./ProductCompanyRoleManager";
 
 type ResearchResult = {resolution:any;sources:any[];researched_at:string;write_performed:boolean};
 export function CatalogueAIResearch({session,isAdmin}:{session:AuthSession|null;isAdmin:boolean}){
@@ -48,5 +49,6 @@ export function CatalogueAIResearch({session,isAdmin}:{session:AuthSession|null;
       <h4>Web sources searched</h4><ul>{result.sources.map((x:any,i:number)=><li key={i}><a href={x.url} target="_blank" rel="noreferrer">{x.title||x.url}</a><small> — {x.snippet}</small></li>)}</ul>
       <p className="muted">Researched {new Date(result.researched_at).toLocaleString()} · No database records changed.</p>
     </div>}
+    <ProductCompanyRoleManager session={session} isAdmin={isAdmin}/>
   </section>;
 }
