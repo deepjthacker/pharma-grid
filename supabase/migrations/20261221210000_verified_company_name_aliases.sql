@@ -9,7 +9,7 @@ create table if not exists public.company_name_aliases (
   verification_status text not null default 'unverified' check (verification_status in ('unverified','verified','rejected')),
   verified_by uuid references auth.users(id) on delete set null,
   verified_at timestamptz,
-  created_by uuid references auth.users(id) on delete set null,
+  created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint company_name_aliases_verified_audit check (
@@ -24,6 +24,8 @@ create index if not exists company_name_aliases_normalized_verified_idx
   where verification_status = 'verified';
 create index if not exists company_name_aliases_company_idx
   on public.company_name_aliases(company_id);
+create unique index if not exists company_name_aliases_company_normalized_type_idx
+  on public.company_name_aliases(company_id,normalized_name,alias_type);
 
 alter table public.company_name_aliases enable row level security;
 revoke all on public.company_name_aliases from public, anon, authenticated;
