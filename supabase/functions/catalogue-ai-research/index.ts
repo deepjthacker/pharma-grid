@@ -8,6 +8,21 @@ import { sameLegalCompanyName } from "../_shared/company-identity.ts";
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const clean=(v:unknown,max=500)=>String(v??"").trim().slice(0,max);
+const cleanStringList=(value:unknown,maxItems=12,maxLength=180):string[]=>Array.isArray(value)
+  ?value.slice(0,maxItems).map(item=>clean(item,maxLength)).filter(Boolean)
+  :typeof value==="string"?[clean(value,maxLength)].filter(Boolean):[];
+const sanitizeMasterCandidate=(value:unknown):Record<string,unknown>=>{
+  const item=value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
+  const result:Record<string,unknown>={};
+  for(const key of ["id","canonical_id"])if(typeof item[key]==="string")result[key]=clean(item[key],80);
+  for(const key of ["product_name","name","company_name","strength_concentration","strength_text","dosage_form","route","release_type","salt_ester","legal_manufacturer","marketing_authorization_holder"]){
+    if(item[key]!==undefined&&item[key]!==null)result[key]=clean(item[key],180);
+  }
+  for(const key of ["active_ingredients","composition","marketers","brand_owners"]){
+    if(item[key]!==undefined)result[key]=cleanStringList(item[key]);
+  }
+  return result;
+};
 const schema={
   name:"pharma_catalogue_entity_resolution",
   strict:true,
@@ -66,7 +81,7 @@ Deno.serve(async(req:Request)=>{
     importRow=data;
   }
   if(!productName)return reply(400,{error:"Candidate product name is required."});
-  const masterCandidates=Array.isArray(body.master_candidates)?body.master_candidates.slice(0,12):[];
+  const masterCandidates=Array.isArray(body.master_candidates)?body.master_candidates.slice(0,12).map(sanitizeMasterCandidate):[];
   const openaiKey=Deno.env.get("OPENAI_API_KEY");
   if(!openaiKey)return reply(503,{error:"AI analysis is not configured. Add OPENAI_API_KEY as a Supabase Edge Function secret. Web discovery itself uses a free keyless search provider."});
   const queries=[
