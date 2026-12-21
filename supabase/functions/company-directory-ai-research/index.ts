@@ -66,7 +66,7 @@ Deno.serve(async(req:Request)=>{
     .select("company_id,alias_name,alias_type,verification_status")
     .eq("normalized_name",stagedNormalizedName)
     .eq("verification_status","verified")
-    .limit(25);
+    .limit(1000);
   if(aliasError)return reply(500,{error:"Could not check verified company legal-name aliases. Apply the company-alias migration before enabling this research function."});
   const aliasResolution=resolveVerifiedFormerLegalNameAlias(stagedName,aliasRows||[]);
   const allCandidateIds=[...new Set([...candidateIds,...(aliasResolution.status==="matched"?[aliasResolution.company_id]:[])])];
