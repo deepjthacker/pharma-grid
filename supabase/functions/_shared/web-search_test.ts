@@ -76,3 +76,9 @@ Deno.test("blocks credentials and non-web schemes", () => {
   assertEquals(isSafePublicWebUrl("https://user:pass@example.com/"), false);
   assertEquals(isSafePublicWebUrl("file:///etc/passwd"), false);
 });
+
+Deno.test("limits untrusted response body reads", async () => {
+  const response = new Response("0123456789");
+  const text = await (await import("./web-search.ts")).readTextLimited(response, 4);
+  assertEquals(text, "0123");
+});
