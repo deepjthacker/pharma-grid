@@ -9,6 +9,15 @@ on:
       - "supabase/migrations/**"
       - "docs/AI_CATALOGUE_RESEARCH_ENGINE.md"
       - ".github/workflows/catalogue-engine-ci.yml"
+  push:
+    branches: [feature/catalogue-pdf-intelligence]
+    paths:
+      - "frontend/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "docs/AI_CATALOGUE_RESEARCH_ENGINE.md"
+      - ".github/workflows/catalogue-engine-ci.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
