@@ -2,17 +2,17 @@ export type WebSearchHit = { title: string; url: string; snippet: string; provid
 
 const decodeHtml = (value: string) => value
   .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
-  .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
   .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 
-const stripMarkup = (value: string) => decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim());
+const stripMarkup = (value: string) => decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
 
 function extractDuckDuckGoResults(html: string, provider: string): WebSearchHit[] {
   const hits: WebSearchHit[] = [];
-  const anchors = html.match(/<a\\b[^>]*class=["'][^"']*result__a[^"']*["'][^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+  const anchors = html.match(/<a\b[^>]*class=["'][^"']*result__a[^"']*["'][^>]*>[\s\S]*?<\/a>/gi) || [];
   for (const anchor of anchors) {
-    const href = anchor.match(/\\bhref=["']([^"']+)["']/i)?.[1];
-    const title = stripMarkup(anchor.replace(/^<a\\b[^>]*>/i, "").replace(/<\\/a>$/i, ""));
+    const href = anchor.match(/\bhref=["']([^"']+)["']/i)?.[1];
+    const title = stripMarkup(anchor.replace(/^<a\b[^>]*>/i, "").replace(/<\/a>$/i, ""));
     if (!href || !title) continue;
     let url = decodeHtml(href);
     try {
@@ -21,9 +21,10 @@ function extractDuckDuckGoResults(html: string, provider: string): WebSearchHit[
       if (redirected) url = redirected;
       const finalUrl = new URL(url);
       if (!["http:", "https:"].includes(finalUrl.protocol)) continue;
-      const parentStart = Math.max(0, html.lastIndexOf("result__body", html.indexOf(anchor)));
-      const context = html.slice(parentStart, Math.min(html.length, html.indexOf(anchor) + anchor.length + 1800));
-      const snippetMatch = context.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
+      const anchorIndex = html.indexOf(anchor);
+      const parentStart = Math.max(0, html.lastIndexOf("result__body", anchorIndex));
+      const context = html.slice(parentStart, Math.min(html.length, anchorIndex + anchor.length + 1800));
+      const snippetMatch = context.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i);
       hits.push({ title: title.slice(0, 240), url: finalUrl.toString(), snippet: snippetMatch ? stripMarkup(snippetMatch[1]).slice(0, 900) : "", provider });
     } catch { /* Ignore malformed or non-web result links. */ }
   }
@@ -56,7 +57,7 @@ async function searchSearXNG(query: string): Promise<WebSearchHit[]> {
   try {
     const base = new URL(configured);
     if (!["https:", "http:"].includes(base.protocol)) return [];
-    const endpoint = base.pathname.endsWith("/search") ? base : new URL("search", base.toString().replace(/\\/?$/, "/"));
+    const endpoint = base.pathname.endsWith("/search") ? base : new URL("search", base.toString().replace(/\/?$/, "/"));
     endpoint.searchParams.set("q", query);
     endpoint.searchParams.set("format", "json");
     const response = await fetch(endpoint, { headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(8000) });
