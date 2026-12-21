@@ -57,20 +57,30 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
   if (headerIndex < 0) throw new Error("The two-column product-list header could not be identified.");
   const output = [["Product Name","Company Name","Pack Size","Source Page","Source Column"]];
   let leftCompany = "", rightCompany = "", sourcePage = "";
+  const lastProductBySide:Record<string,number> = {left:-1,right:-1};
   for (const row of rows.slice(headerIndex + 1)) {
-    if (row[0] === "__SOURCE_PAGE__") { sourcePage = String(row[1] || ""); leftCompany = ""; rightCompany = ""; continue; }
+    if (row[0] === "__SOURCE_PAGE__") { sourcePage = String(row[1] || ""); leftCompany = ""; rightCompany = ""; lastProductBySide.left=-1; lastProductBySide.right=-1; continue; }
     const serials = row.map((cell,index) => ({index,match:SERIAL_PRODUCT.exec(String(cell || ""))})).filter(x=>x.match);
     if (!serials.length) {
       const labels = row.filter(isLikelyCompanyHeading);
-      if (labels.length >= 2) { leftCompany = labels[0]; rightCompany = labels[1]; }
+      if (labels.length >= 2) { leftCompany = labels[0]; rightCompany = labels[1]; lastProductBySide.left=-1; lastProductBySide.right=-1; }
       else if (labels.length === 1) {
-        // A single heading is ambiguous in a two-column page: do not copy it
-        // across both sides. Preserve it on the side indicated by its cell slot.
         const at = row.findIndex(cell => isLikelyCompanyHeading(cell));
-        // Some PDF text layers collapse each half-page into one cell (two cells total),
-        // while others expose Sr./Name/Pack as separate cells (four or more).
         const rightSide = row.length <= 2 ? at >= 1 : at >= 2;
-        if (rightSide) rightCompany = labels[0]; else leftCompany = labels[0];
+        if (rightSide) { rightCompany = labels[0]; lastProductBySide.right=-1; }
+        else { leftCompany = labels[0]; lastProductBySide.left=-1; }
+      } else {
+        // Merge wrapped text only when the extracted row preserves both column
+        // positions. A one-cell continuation has no reliable side coordinate.
+        if (row.length >= 2) {
+          for (let cellIndex=0;cellIndex<row.length;cellIndex++) {
+            const continuation=String(row[cellIndex]||"").trim();
+            if (!continuation || isLikelyCompanyHeading(continuation)) continue;
+            const side=cellIndex>=2?"right":"left";
+            const target=lastProductBySide[side];
+            if (target>0 && output[target][0] && !SERIAL_PRODUCT.test(continuation)) output[target][0]+=" "+continuation;
+          }
+        }
       }
       continue;
     }
@@ -82,6 +92,7 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
       const product=current.match[2].trim();
       if (!product) continue;
       output.push([product,company,pack,sourcePage,side]);
+      lastProductBySide[side]=output.length-1;
     }
   }
   if (output.length===1) throw new Error("The two-column product list was detected, but no numbered product rows could be extracted.");
