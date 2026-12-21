@@ -26,5 +26,5 @@ test("does not misclassify a product catalogue that includes a company column", 
 });
 
 test("does not infer company context without a coded company heading", () => {
-  assert.throws(() => normalizeBulkStockMatrix([["Name", "Stock"], ["PRODUCT A", "123"]]), /no product\/stock rows/i);
+  assert.throws(() => normalizeBulkStockMatrix([["Name", "Stock"], ["PRODUCT A", "123"]]), /no product rows/i);
 });
