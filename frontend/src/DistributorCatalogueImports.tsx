@@ -22,7 +22,8 @@ const aliases:Record<string,string[]> = {
   product_name:["productname","product","name","medicinename"],
   company_name:["companyname","company","manufacturer","manufacturername"],
   strength:["strength","strengthtext"], dosage_form:["dosageform","form"],
-  release_type:["releasetype","release","releaseform"], composition:["composition","ingredients","activeingredients"],
+  release_type:["releasetype","release","releaseform"], route:["route","routeofadministration","administrationroute"],
+  salt_ester:["saltester","salt","ester"], composition:["composition","ingredients","activeingredients"],
   product_variant:["productvariant","variant"], pack_size:["packsize","pack","packdescription"],
   mrp:["mrp","maximumretailprice"], scheme:["scheme","offerscheme","offer"]
 };
@@ -70,10 +71,10 @@ function parseRows(matrix:string[][],fileHash:string){
     const product_name=get("product_name");
     return {row_number:index+2,row_hash:fileHash+":"+String(index+2),original_record:{...original,normalized_fields:{
       product_name,company_name:get("company_name"),strength:get("strength"),dosage_form:get("dosage_form"),
-      release_type:get("release_type"),composition:get("composition"),product_variant:get("product_variant"),
+      release_type:get("release_type"),route:get("route"),salt_ester:get("salt_ester"),composition:get("composition"),product_variant:get("product_variant"),
       pack_size:get("pack_size"),mrp:get("mrp"),scheme:get("scheme")
     }},product_name,company_name:get("company_name")||null,strength:get("strength")||null,
-      dosage_form:get("dosage_form")||null,release_type:get("release_type")||null,composition:get("composition")||null,
+      dosage_form:get("dosage_form")||null,release_type:get("release_type")||null,route:get("route")||null,salt_ester:get("salt_ester")||null,composition:get("composition")||null,
       product_variant:get("product_variant")||null,pack_size:get("pack_size")||null,
       mrp:get("mrp")?Number(get("mrp").replace(/[^0-9.]/g,""))||null:null,scheme:get("scheme")||null};
   });
