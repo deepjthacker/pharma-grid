@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { unzipSync, strFromU8 } from "fflate";
-import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
-import { createWorker } from "tesseract.js";
-import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
-(pdfjsLib as any).GlobalWorkerOptions.workerSrc = pdfjsWorker;
 import type { AuthSession, DistributorCatalogueImportSession } from "./supabase";
 import {
   activateDistributorCatalogueImportSession, adminFinalizeDistributorCatalogueImportSession, adminOverrideDistributorCatalogueImportRow,
