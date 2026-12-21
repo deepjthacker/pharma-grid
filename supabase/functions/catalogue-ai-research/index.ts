@@ -174,8 +174,11 @@ Deno.serve(async(req:Request)=>{
       identityIssues.push("The selected master candidate has a marketing authorization holder, but research did not resolve it.");
     }
     const masterSalt=identityValue(selectedMaster.salt_ester),resolvedSalt=identityValue(resolution.salt_ester);
-    if(masterSalt&&resolvedSalt&&masterSalt!==resolvedSalt)identityIssues.push("Salt/ester mismatch against selected master candidate; equivalence is not assumed.");
-    else if(masterSalt&&!resolvedSalt)identityIssues.push("The selected master candidate has a salt/ester identity that research did not resolve.");
+    if(!masterSalt||!resolvedSalt){
+      identityIssues.push("Salt/ester identity is not explicitly recorded on both the selected master candidate and researched identity; use none only when confirmed not applicable.");
+    }else if(masterSalt!==resolvedSalt){
+      identityIssues.push("Salt/ester mismatch against selected master candidate; equivalence is not assumed.");
+    }
   }
   if(identityIssues.length){
     resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
