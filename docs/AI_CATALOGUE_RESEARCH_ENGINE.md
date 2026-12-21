@@ -131,7 +131,7 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Explicit aliases include IR, SR, ER/XR, CR, MR, DR, PR and enteric-coated/gastro-resistant terminology. SR and ER remain distinct.
 - Exact-match validation now requires strength/concentration, dosage form, route and release type on both the selected master candidate and researched identity. Missing candidate-side identity is a review condition, not a wildcard.
 - Research must explicitly identify release type. Unknown release identity cannot pass an exact match.
-- For salt/ester identity, the model must return `none` only when reliable evidence confirms that no salt/ester applies; null means unknown and forces review.
+- For salt/ester identity, both the selected master candidate and researched identity must contain an explicit value. Use `none` only when reliable evidence confirms that no salt/ester applies; null means unknown and forces review.
 - This intentionally exposes gaps in existing master product metadata instead of silently treating missing fields as equivalent.
 
 
