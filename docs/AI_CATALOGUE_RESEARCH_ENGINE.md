@@ -30,11 +30,11 @@ The code is committed to the draft PR branch under `supabase/functions/catalogue
 - Provider credentials are never returned to the browser.
 
 ## Current limitations
-- OCR for scanned PDFs is not included in the PDF extraction pipeline yet; current PDF support requires selectable text.
+- Scanned PDF pages now fall back to browser-side English OCR using Tesseract.js after PDF.js detects sparse or absent selectable text. OCR quality depends on scan clarity; review remains mandatory.
 - Full-catalogue research is browser-driven rather than a durable server-side job queue. A browser close or expired session stops the run; saved row history allows it to resume later.
 - Master candidate retrieval is automated but currently uses product-name token search and a maximum of 30 published products. Company aliases, ingredient expansion, brand hierarchy, and broader candidate recall remain to be implemented.
 - External research quality depends on the configured search provider, source availability, and model. Human review remains required for ambiguous or conflicting identity.
-- The current development-branch implementation passed GitHub Actions validation on commit `b278b24aed9db001f449ce1b5edff60960997e7d`. A controlled staging invocation is still required after the database migration and provider secrets are configured.
+- The full-catalogue runner passed GitHub Actions validation on commit `b278b24aed9db001f449ce1b5edff60960997e7d`. The OCR integration is under CI validation on the current branch. A controlled staging invocation is still required after the database migration and provider secrets are configured.
 
 
 ## Persistent administrator research history
