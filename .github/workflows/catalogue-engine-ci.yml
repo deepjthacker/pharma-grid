@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "frontend/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "docs/AI_CATALOGUE_RESEARCH_ENGINE.md"
       - ".github/workflows/catalogue-engine-ci.yml"
 
 permissions:
@@ -24,6 +27,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck Supabase Edge Functions
+        run: deno check supabase/functions/catalogue-ai-research/index.ts supabase/functions/company-directory-ai-research/index.ts
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm install
