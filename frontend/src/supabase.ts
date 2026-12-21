@@ -1007,6 +1007,9 @@ export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgre
 
 
 export type DirectoryEntityTable="companies"|"subsidiary_companies"|"divisions"|"brands";
+export async function fetchAdminCompanyEntityRelationships(session:AuthSession){
+ return apiRequest("company_entity_relationships?select=id,parent_company_id,child_company_id,relationship_type,source_url,verification_status,is_published,effective_from,effective_to,created_at&order=created_at.desc&limit=1000",session);
+}
 export async function fetchAdminDirectoryEntities(session:AuthSession,table:DirectoryEntityTable,query=""){
   const params=["select=*","limit=1000","order=name.asc"];
   if(query.trim()){
