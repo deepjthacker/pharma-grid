@@ -104,6 +104,30 @@ Deno.serve(async(req:Request)=>{
   if(!ai.ok)return reply(502,{error:"The AI research provider rejected the request. Check the configured model and API account."});
   const result=await ai.json();
   let resolution:any;try{resolution=JSON.parse(result.choices?.[0]?.message?.content||"{}");}catch{return reply(502,{error:"The AI provider returned an invalid structured result."});}
+  const allowedUrls=new Set(sources.map((s:any)=>s.url));
+  resolution.field_evidence=(resolution.field_evidence||[]).filter((item:any)=>allowedUrls.has(item.source_url));
+  const selectedMaster=masterCandidates.find((item:any)=>String(item.id||item.canonical_id||"")===String(resolution.matched_canonical_id||""));
+  const identityValue=(v:any)=>String(v??"").toLowerCase().replace(/\\s+/g," ").trim();
+  const identityIssues:string[]=[];
+  if(resolution.matched_canonical_id&&!selectedMaster)identityIssues.push("The proposed canonical ID is not present in the supplied master candidates.");
+  if(selectedMaster){
+    const masterIngredients=(selectedMaster.active_ingredients||selectedMaster.composition||[]).map((v:any)=>identityValue(v));
+    const aiIngredients=(resolution.active_ingredients||[]).map((v:any)=>identityValue(v));
+    if(masterIngredients.length&&aiIngredients.length&&masterIngredients.sort().join("|")!==aiIngredients.sort().join("|"))identityIssues.push("Active ingredient mismatch against selected master candidate; FDC and single-agent identities are distinct.");
+    for(const [key,label] of [["strength_concentration","strength/concentration"],["dosage_form","dosage form"],["route","route"]] as const){
+      const masterValue=selectedMaster[key]||selectedMaster.strength_text||selectedMaster.dosage_form;
+      if(key==="strength_concentration"&&masterValue&&resolution[key]&&identityValue(masterValue)!==identityValue(resolution[key]))identityIssues.push("Strength/concentration mismatch against selected master candidate.");
+      else if(key!=="strength_concentration"&&masterValue&&resolution[key]&&identityValue(masterValue)!==identityValue(resolution[key]))identityIssues.push(label+" mismatch against selected master candidate.");
+    }
+    const masterCompany=identityValue(selectedMaster.legal_manufacturer||selectedMaster.company_name);
+    if(masterCompany&&resolution.legal_manufacturer&&masterCompany!==identityValue(resolution.legal_manufacturer))identityIssues.push("Legal manufacturer mismatch against selected master candidate.");
+    const masterSalt=identityValue(selectedMaster.salt_ester),resolvedSalt=identityValue(resolution.salt_ester);
+    if(masterSalt&&resolvedSalt&&masterSalt!==resolvedSalt)identityIssues.push("Salt/ester mismatch against selected master candidate; equivalence is not assumed.");
+  }
+  if(identityIssues.length){
+    resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
+    resolution.mismatch_reasons=[...(resolution.mismatch_reasons||[]),...identityIssues];
+  }
   const criticalMissing=!resolution.active_ingredients?.length||!resolution.strength_concentration||!resolution.dosage_form||!resolution.route||!resolution.legal_manufacturer;
   if(criticalMissing&&resolution.match_status!=="NO_MATCH"){
     resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
