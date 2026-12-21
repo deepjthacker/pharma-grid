@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { isSafePublicWebUrl, readTextLimited, searchPublicWeb } from "../_shared/web-search.ts";
 import { assessEvidenceQuality } from "../_shared/evidence-quality.ts";
 import { compareIngredientSets, normalizeDosageForm, normalizeStrength } from "../_shared/pharma-identity.ts";
+import { sameLegalCompanyName } from "../_shared/company-identity.ts";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -139,10 +140,27 @@ Deno.serve(async(req:Request)=>{
       const resolvedValue=resolution[key];
       if(masterValue&&resolvedValue&&identityValue(masterValue)!==identityValue(resolvedValue))identityIssues.push(key==="route"?"Route mismatch against selected master candidate.":"Release type mismatch against selected master candidate.");
     }
-    const masterCompany=identityValue(selectedMaster.legal_manufacturer||selectedMaster.company_name);
-    if(masterCompany&&resolution.legal_manufacturer&&masterCompany!==identityValue(resolution.legal_manufacturer))identityIssues.push("Legal manufacturer mismatch against selected master candidate.");
+    // Company display names are not sufficient proof of legal-manufacturer identity:
+    // a catalogue's company field may identify a marketer, MAH, brand owner or division.
+    const masterLegalManufacturer=clean(selectedMaster.legal_manufacturer,180);
+    if(!masterLegalManufacturer){
+      identityIssues.push("The selected master candidate has no separately verified legal-manufacturer field; a generic company/brand name cannot prove manufacturer identity.");
+    }else if(!resolution.legal_manufacturer){
+      identityIssues.push("The researched legal manufacturer is missing.");
+    }else if(sameLegalCompanyName(masterLegalManufacturer,resolution.legal_manufacturer)!==true){
+      identityIssues.push("Legal manufacturer does not match the selected master candidate after conservative legal-name normalization.");
+    }
+    // MAH is a separate legal role. Compare it only with an explicitly stored MAH;
+    // never infer that the manufacturer and MAH are the same company.
+    const masterMah=clean(selectedMaster.marketing_authorization_holder,180);
+    if(masterMah&&resolution.marketing_authorization_holder&&sameLegalCompanyName(masterMah,resolution.marketing_authorization_holder)!==true){
+      identityIssues.push("Marketing authorization holder mismatch against selected master candidate.");
+    }else if(masterMah&&!resolution.marketing_authorization_holder){
+      identityIssues.push("The selected master candidate has a marketing authorization holder, but research did not resolve it.");
+    }
     const masterSalt=identityValue(selectedMaster.salt_ester),resolvedSalt=identityValue(resolution.salt_ester);
     if(masterSalt&&resolvedSalt&&masterSalt!==resolvedSalt)identityIssues.push("Salt/ester mismatch against selected master candidate; equivalence is not assumed.");
+    else if(masterSalt&&!resolvedSalt)identityIssues.push("The selected master candidate has a salt/ester identity that research did not resolve.");
   }
   if(identityIssues.length){
     resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
