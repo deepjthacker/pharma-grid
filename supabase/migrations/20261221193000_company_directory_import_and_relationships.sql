@@ -28,6 +28,11 @@ drop policy if exists company_entity_relationships_admin_select on public.compan
 create policy company_entity_relationships_admin_select
   on public.company_entity_relationships for select to authenticated
   using ((select private.is_admin()));
+grant update on public.company_entity_relationships to authenticated;
+drop policy if exists company_entity_relationships_admin_update on public.company_entity_relationships;
+create policy company_entity_relationships_admin_update
+  on public.company_entity_relationships for update to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
 
 create or replace function public.admin_import_company_directory_batch(p_batch_id uuid)
 returns jsonb
