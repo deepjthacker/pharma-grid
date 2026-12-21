@@ -11,6 +11,7 @@ Deno.test("normalizes only explicit ingredient aliases", () => {
   assertEquals(normalizeIngredient(" Acetaminophen "), "paracetamol");
   assertEquals(normalizeIngredient("PARACETAMOL"), "paracetamol");
   assertEquals(normalizeIngredient("Methylcobalamin"), "methylcobalamin");
+  assertEquals(normalizeIngredient("Paracetamol IP 500 mg"), "paracetamol");
   assertEquals(normalizeIngredientSet(["Paracetamol", "acetaminophen"]), ["paracetamol"]);
 });
 
