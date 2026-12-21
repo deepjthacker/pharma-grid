@@ -58,12 +58,12 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
   };
   const runRows=async(targetRows:StagedRow[],totalRows=targetRows.length)=>{
     setBusy(true);setError("");stopRef.current=false;setProgress({done:0,total:totalRows,skipped:0});
-    const completed:BatchResult[]=[];let done=0,skipped=0;
+    let done=0,skipped=0;
     try{
       for(const row of targetRows){
         if(stopRef.current)break;
         const result=await researchOne(row);
-        completed.push(result);done++;
+        done++;
         setResults(previous=>[...previous.filter(item=>item.rowId!==result.rowId),result].slice(-100));
         setProgress({done,total:totalRows,skipped});
       }
