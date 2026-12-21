@@ -1498,6 +1498,11 @@ export async function completeUniversalImportBatch(session:AuthSession,batchId:s
 export async function importAdminCompanyDirectoryBatch(session:AuthSession,batchId:string){
  return apiRequest("rpc/admin_import_company_directory_batch",session,"POST",{p_batch_id:batchId});
 }
+export async function getUniversalCompanyResearchHistory(session:AuthSession,rowIds:string[]){
+ const ids=[...new Set(rowIds)].filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0,100);
+ if(!ids.length)return [];
+ return apiRequest("universal_import_company_research_runs?select=id,batch_id,import_row_id,resolution,sources,created_at&import_row_id=in."+encodeURIComponent("("+ids.join(",")+")")+"&order=created_at.desc&limit=300",session);
+}
 export async function fetchLegacyCatalogueImportBatch(session:AuthSession,batchId:string){
  const rows=await apiRequest("admin_catalogue_import_batches?select=id,status,total_rows,staged_rows,imported_rows,skipped_rows,completed_at&id=eq."+encodeURIComponent(batchId)+"&limit=1",session);
  if(!rows?.length)throw new Error("The linked product-master transaction batch could not be found.");
