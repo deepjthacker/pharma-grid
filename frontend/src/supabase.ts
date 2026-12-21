@@ -952,7 +952,7 @@ export async function findCatalogueProductMatches(session:AuthSession,rows:{row_
 
 
 export const ADMIN_DIRECTORY_BACKUP_TABLES = [
-  "companies","subsidiary_companies","divisions","brands","products","product_aliases",
+  "companies","subsidiary_companies","company_entity_relationships","divisions","brands","products","product_aliases",
   "product_identity_attributes","product_pack_configurations","product_pack_variants",
   "active_ingredients","ingredient_strengths","ingredient_synonyms","product_ingredients",
   "distributor_accounts","distributor_public_profiles","distributor_memberships","distributor_applications",
@@ -963,7 +963,7 @@ export const ADMIN_DIRECTORY_BACKUP_TABLES = [
 
 const ADMIN_DIRECTORY_BACKUP_PRIMARY_KEYS:Record<string,string>={
   active_ingredients:"id",admin_catalogue_import_batches:"id",admin_catalogue_import_rows:"id",audit_events:"id",
-  brands:"id",companies:"id",distributor_accounts:"id",distributor_applications:"id",distributor_memberships:"id",
+  brands:"id",companies:"id",company_entity_relationships:"id",distributor_accounts:"id",distributor_applications:"id",distributor_memberships:"id",
   distributor_public_profiles:"account_id",distributorship_claims:"id",divisions:"id",import_batches:"id",
   import_staged_rows:"id",ingredient_strengths:"id",ingredient_synonyms:"id",location_cities:"id",
   location_districts:"id",location_pincodes:"pincode",location_states:"id",product_aliases:"id",
@@ -986,7 +986,7 @@ export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgre
       headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,Prefer:"count=exact",Range:"0-0"}
     });
     const countData=await countResponse.json().catch(()=>null);
-    if(!countResponse.ok)throw new Error("Backup stopped at "+table+" while checking its record count: "+(countData?.message||countData?.details||"database request failed"));
+    if(!countResponse.ok){if(table==="company_entity_relationships"&&(countData?.code==="PGRST205"||countData?.code==="42P01")){backup[table]=[];continue;}throw new Error("Backup stopped at "+table+" while checking its record count: "+(countData?.message||countData?.details||"database request failed"));}
     const contentRange=countResponse.headers.get("content-range")||"";
     const expectedText=contentRange.split("/").pop()||"";
     const expected=expectedText==="*" ? NaN : Number(expectedText);
