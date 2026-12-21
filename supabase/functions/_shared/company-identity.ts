@@ -40,3 +40,31 @@ export function sameLegalCompanyName(left: unknown, right: unknown): boolean | n
   if (!a || !b) return null;
   return a === b;
 }
+
+const ROLE_ALIASES: Record<string, string> = {
+  manufacturer: "legal_manufacturer",
+  "legal manufacturer": "legal_manufacturer",
+  "marketing authorization holder": "marketing_authorization_holder",
+  mah: "marketing_authorization_holder",
+  parent: "parent_company",
+  "parent company": "parent_company",
+  subsidiary: "subsidiary",
+  distributor: "distributor",
+  cfa: "cfa",
+  "carrying and forwarding agent": "cfa",
+  division: "division",
+  brand: "brand_owner",
+  "brand owner": "brand_owner",
+};
+
+export function normalizeCompanyRole(value: unknown): string | null {
+  const key = String(value ?? "").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  return ROLE_ALIASES[key] || null;
+}
+
+export function companyRoleConflict(stagedRole: unknown, researchedRole: unknown): boolean | null {
+  const staged = normalizeCompanyRole(stagedRole);
+  const researched = normalizeCompanyRole(researchedRole);
+  if (!staged || !researched) return null;
+  return staged !== researched;
+}
