@@ -54,6 +54,9 @@ Deno.serve(async(req:Request)=>{
     const {data,error}=await admin.from("distributor_catalogue_import_rows").select("id,session_id,product_name,company_name").eq("id",importRowId).maybeSingle();
     if(error||!data)return reply(404,{error:"The staged catalogue row could not be found."});
     if(clean(data.product_name,180).toLowerCase()!==productName.toLowerCase())return reply(400,{error:"The research product name does not match the staged row."});
+    const stagedCompany=clean(data.company_name,180);
+    if(stagedCompany&&companyName&&stagedCompany.toLowerCase()!==companyName.toLowerCase())return reply(400,{error:"The research company name does not match the staged row."});
+    if(stagedCompany&&!companyName)candidate.company_name=stagedCompany;
     importRow=data;
   }
   if(!productName)return reply(400,{error:"Candidate product name is required."});
