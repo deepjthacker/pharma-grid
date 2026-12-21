@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { isSafePublicWebUrl, searchPublicWeb } from "../_shared/web-search.ts";
+import { assessEvidenceQuality } from "../_shared/evidence-quality.ts";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -114,6 +115,11 @@ Deno.serve(async(req:Request)=>{
   let resolution:any;try{resolution=JSON.parse(result.choices?.[0]?.message?.content||"{}");}catch{return reply(502,{error:"The AI provider returned an invalid structured result."});}
   const allowedUrls=new Set(sources.map((s:any)=>s.url));
   resolution.field_evidence=(resolution.field_evidence||[]).filter((item:any)=>allowedUrls.has(item.source_url));
+  const evidenceQuality=assessEvidenceQuality(sources,resolution.field_evidence);
+  if(resolution.match_status==="EXACT_MATCH"&&!evidenceQuality.passes_exact_match_gate){
+    resolution.match_status="REVIEW_REQUIRED";resolution.matched_canonical_id=null;
+    resolution.mismatch_reasons=[...(resolution.mismatch_reasons||[]),evidenceQuality.reason];
+  }
   const selectedMaster=masterCandidates.find((item:any)=>String(item.id||item.canonical_id||"")===String(resolution.matched_canonical_id||""));
   const identityValue=(v:any)=>String(v??"").toLowerCase().replace(/\s+/g," ").trim();
   const identityIssues:string[]=[];
@@ -160,5 +166,5 @@ Deno.serve(async(req:Request)=>{
     if(storeError)return reply(500,{error:"Research completed but could not be saved to the row history. Retry the research; no catalogue decision was changed."});
     researchRunId=stored.id;
   }
-  return reply(200,{resolution,sources,provider:"Keyless public web search + OpenAI",model,researched_at:new Date().toISOString(),research_run_id:researchRunId,research_history_saved:!!researchRunId,catalogue_write_performed:false,write_performed:false});
+  return reply(200,{resolution,evidence_quality:evidenceQuality,sources,provider:"Keyless public web search + OpenAI",model,researched_at:new Date().toISOString(),research_run_id:researchRunId,research_history_saved:!!researchRunId,catalogue_write_performed:false,write_performed:false});
 });
