@@ -57,7 +57,7 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
   if (headerIndex < 0) throw new Error("The two-column product-list header could not be identified.");
   const output = [["Product Name","Company Name","Pack Size","Source Page","Source Column"]];
   let leftCompany = "", rightCompany = "", sourcePage = "";
-  const lastProductBySide:Record<string,number> = {left:-1,right:-1};
+  const lastProductBySide = {left:-1,right:-1};
   for (const row of rows.slice(headerIndex + 1)) {
     if (row[0] === "__SOURCE_PAGE__") { sourcePage = String(row[1] || ""); leftCompany = ""; rightCompany = ""; lastProductBySide.left=-1; lastProductBySide.right=-1; continue; }
     const serials = row.map((cell,index) => ({index,match:SERIAL_PRODUCT.exec(String(cell || ""))})).filter(x=>x.match);
