@@ -8,8 +8,8 @@ The Admin Product Catalogue & Imports workspace contains both a single-product r
 ## Required server-side secrets
 Configure these as Supabase Edge Function secrets for project `kbpxncgwevpyynyfqaxo`:
 
-- `BRAVE_SEARCH_API_KEY` — Brave Search API subscription key.
 - `OPENAI_API_KEY` — OpenAI API key for structured resolution.
+- `SEARXNG_URL` — optional URL for a self-hosted SearXNG `/search` endpoint. If omitted, the engine uses DuckDuckGo's public HTML search endpoints without a search API key. `BRAVE_SEARCH_API_KEY` is optional and used only as a fallback if configured.
 - `CATALOGUE_RESEARCH_MODEL` — optional model override; defaults to `gpt-4.1-mini`.
 
 Supabase-provided `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are used for JWT verification and administrator-role checks. Never put provider keys in frontend source, GitHub commits, or browser storage.
@@ -57,8 +57,15 @@ The company-directory importer creates only administrator-approved company rows,
 
 The Company Directory review workspace now has row-level web research through `company-directory-ai-research`. It searches for official legal identity, website, headquarters, contacts, parent company, subsidiaries, divisions and brands. Results and field-level source evidence are saved in `universal_import_company_research_runs`.
 
-The company research function is administrator-only and shares the `BRAVE_SEARCH_API_KEY` and `OPENAI_API_KEY` secrets with product research. Exact company matching requires an existing database candidate, field-level evidence and confidence of at least 98%. Distributor, CFA, division, brand-owner and unknown entity roles cannot be automatically linked to a legal company candidate. Research never writes to the company master.
+The company research function is administrator-only and shares the same keyless public-web discovery layer and `OPENAI_API_KEY` with product research. Exact company matching requires an existing database candidate, field-level evidence and confidence of at least 98%. Distributor, CFA, division, brand-owner and unknown entity roles cannot be automatically linked to a legal company candidate. Research never writes to the company master.
 
 An administrator may explicitly apply researched fields to the staged row for review, then separately mark it as a new company or link it to an existing company. The staging update is not a master-data write. The history table migration is `20261221200000_universal_company_research_history.sql`.
 
 The GitHub validation workflow now typechecks both Supabase Edge Functions with Deno in addition to frontend tests, TypeScript checks and the production build.
+
+
+## Keyless public web discovery
+
+Both research functions now use the shared `supabase/functions/_shared/web-search.ts` module. Search discovery does not require a Brave subscription or any search API key: it first uses an optional self-hosted SearXNG endpoint when `SEARXNG_URL` is configured, then DuckDuckGo's public HTML search endpoints. A configured `BRAVE_SEARCH_API_KEY` is only an optional fallback; it is not required.
+
+The search module normalizes results into title, URL, snippet and provider fields, deduplicates URLs, and passes the results through the existing direct-page fetch and evidence-validation flow. Public HTML search endpoints are best-effort: they may rate-limit, block automated traffic, change their markup, or return no results. A self-hosted SearXNG instance can provide a more controlled discovery endpoint, but requires hosting. OpenAI remains a separate requirement for structured AI analysis; removing the search API key does not make the AI model call free.
