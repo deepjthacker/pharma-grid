@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { isSafePublicWebUrl, readTextLimited, searchPublicWeb } from "../_shared/web-search.ts";
 import { assessEvidenceQuality } from "../_shared/evidence-quality.ts";
-import { sameLegalCompanyName } from "../_shared/company-identity.ts";
+import { companyRoleConflict, sameLegalCompanyName } from "../_shared/company-identity.ts";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -126,6 +126,7 @@ Deno.serve(async(req:Request)=>{
   if(resolution.matched_company_id&&!selected)issues.push("The proposed company ID is not in the verified candidate list.");
   if(resolution.match_status==="EXACT_MATCH"&&!selected)issues.push("An exact match requires a supplied existing company candidate.");
   if(resolution.match_status==="EXACT_MATCH"&&selected&&sameLegalCompanyName(stagedName,selected.name)!==true)issues.push("The selected candidate name does not match the staged legal entity after conservative legal-suffix normalization. Parent, subsidiary, division and brand names are not treated as aliases.");
+  if(companyRoleConflict(row.mapped_record?.relationship_type,resolution.company_type)===true)issues.push("The researched entity role conflicts with the staged relationship type; manufacturer, marketer, parent, subsidiary, distributor, CFA, division and brand-owner roles must remain distinct.");
   if(resolution.match_status==="EXACT_MATCH"&&!evidenceQuality.passes_exact_match_gate&&evidenceQuality.reason)issues.push(evidenceQuality.reason);
   if(resolution.match_status==="EXACT_MATCH"&&Number(resolution.confidence||0)<0.98)issues.push("Company identity confidence is below the strict exact-match threshold.");
   if(resolution.match_status==="EXACT_MATCH"&&!(resolution.field_evidence||[]).length)issues.push("An exact company match requires field-level source evidence.");
