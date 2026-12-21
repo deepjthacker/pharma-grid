@@ -809,7 +809,8 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const [companies,setCompanies]=useState<Row[]>([]);
   const [divisions,setDivisions]=useState<Row[]>([]);
   const [subsidiaries,setSubsidiaries]=useState<Row[]>([]);
-  const [companyRelationships,setCompanyRelationships]=useState<any[]>([]);\n  const [companyAliases,setCompanyAliases]=useState<any[]>([]);\n  const [aliasName,setAliasName]=useState("");\n  const [aliasType,setAliasType]=useState<"former_legal_name"|"trading_name"|"known_alias">("former_legal_name");\n  const [aliasSource,setAliasSource]=useState("");\n  const [aliasBusy,setAliasBusy]=useState(false);
+  const [companyRelationships,setCompanyRelationships]=useState<any[]>([]);
+  const [companyAliases,setCompanyAliases]=useState<any[]>([]);\n  const [aliasName,setAliasName]=useState("");\n  const [aliasType,setAliasType]=useState<"former_legal_name"|"trading_name"|"known_alias">("former_legal_name");\n  const [aliasSource,setAliasSource]=useState("");\n  const [aliasBusy,setAliasBusy]=useState(false);
   const [query,setQuery]=useState("");
   const [selected,setSelected]=useState<Row|null>(null);
   const [name,setName]=useState("");
@@ -844,8 +845,15 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     finally{setBusy(false);}
   };
   useEffect(()=>{void load();},[session,kind]);
+  const loadAliases=async(companyId:string)=>{
+    if(kind!=="companies"||!companyId){setCompanyAliases([]);return;}
+    try{const result=await fetchAdminCompanyNameAliases(session,companyId);setCompanyAliases(Array.isArray(result)?result:[]);}
+    catch{setCompanyAliases([]);}
+  };
   const edit=(row:Row|null)=>{
-    setSelected(row);setName(row?.name||"");setStatus(row?.verification_status||"unverified");setPublished(Boolean(row?.is_published));
+    setSelected(row);setName(row?.name||"");
+    setAliasName("");setAliasSource("");setAliasType("former_legal_name");
+    void loadAliases(row?.id||"");setStatus(row?.verification_status||"unverified");setPublished(Boolean(row?.is_published));
     setParentId(kind==="subsidiary_companies"?(row?.parent_company_id||""):kind==="divisions"?(row?.subsidiary_company_id||""):(row?.division_id||""));
     setCompanyId(row?.company_id||"");
     setOfficialWebsite((row as any)?.official_website_url||"");
