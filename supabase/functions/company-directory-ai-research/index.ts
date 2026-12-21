@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { isSafePublicWebUrl, searchPublicWeb } from "../_shared/web-search.ts";
+import { assessEvidenceQuality } from "../_shared/evidence-quality.ts";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -117,11 +118,13 @@ Deno.serve(async(req:Request)=>{
   let resolution:any;try{resolution=JSON.parse(aiResult.choices?.[0]?.message?.content||"{}");}catch{return reply(502,{error:"The AI provider returned an invalid structured company result."});}
   const allowedUrls=new Set(sources.map(source=>source.url));
   resolution.field_evidence=(resolution.field_evidence||[]).filter((item:any)=>allowedUrls.has(item.source_url));
+  const evidenceQuality=assessEvidenceQuality(sources,resolution.field_evidence);
   const selected=candidates.find(item=>String(item.id).toLowerCase()===String(resolution.matched_company_id||"").toLowerCase());
   if(selected)resolution.matched_company_id=selected.id;
   const issues:string[]=[];
   if(resolution.matched_company_id&&!selected)issues.push("The proposed company ID is not in the verified candidate list.");
   if(resolution.match_status==="EXACT_MATCH"&&!selected)issues.push("An exact match requires a supplied existing company candidate.");
+  if(resolution.match_status==="EXACT_MATCH"&&!evidenceQuality.passes_exact_match_gate)issues.push(evidenceQuality.reason);
   if(resolution.match_status==="EXACT_MATCH"&&Number(resolution.confidence||0)<0.98)issues.push("Company identity confidence is below the strict exact-match threshold.");
   if(resolution.match_status==="EXACT_MATCH"&&!(resolution.field_evidence||[]).length)issues.push("An exact company match requires field-level source evidence.");
   if(["distributor","cfa","division","brand_owner","unknown"].includes(String(resolution.company_type||""))&&resolution.matched_company_id)issues.push("This entity role must not be linked as a legal company without administrator review.");
@@ -134,5 +137,5 @@ Deno.serve(async(req:Request)=>{
     batch_id:row.batch_id,import_row_id:row.id,requested_by:userData.user.id,provider:"openai+keyless-web-search",model,resolution,sources
   }).select("id,created_at").single();
   if(saveError)return reply(500,{error:"Research completed but could not be saved to company-directory history."});
-  return reply(200,{research_run_id:saved.id,researched_at:saved.created_at,resolution,sources,company_master_write_performed:false,write_performed:false});
+  return reply(200,{research_run_id:saved.id,researched_at:saved.created_at,resolution,evidence_quality:evidenceQuality,sources,company_master_write_performed:false,write_performed:false});
 });
