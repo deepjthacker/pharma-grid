@@ -61,3 +61,15 @@ test("assigns a single company heading in a collapsed two-cell row to the right 
  assert.equal(result[2][1],"RIGHT PHARMA");
  assert.equal(result[2][4],"right");
 });
+
+test("keeps missing company and pack unresolved instead of borrowing the opposite column",()=>{
+ const matrix=[
+  ["Sr.","Name","Pur Pack Sr.","Name","Pur Pack"],
+  ["__SOURCE_PAGE__","105"],
+  ["LEFT PHARMA"],
+  ["1 LEFT PRODUCT","1X10","1 RIGHT PRODUCT",""]
+ ];
+ const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
+ assert.deepEqual(result[1],["LEFT PRODUCT","LEFT PHARMA","1X10","105","left"]);
+ assert.deepEqual(result[2],["RIGHT PRODUCT","","","105","right"]);
+});
