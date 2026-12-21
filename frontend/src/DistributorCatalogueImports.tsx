@@ -16,7 +16,7 @@ import {
 } from "./supabase";
 import { FileSpreadsheet, RefreshCw, Search, ChevronLeft, ChevronRight, UploadCloud, Save, CheckCircle2, Trash2 } from "lucide-react";
 import { isCatalogueCandidateCompatible } from "./productMatching.mjs";
-import { classifyDistributorPdfMatrix, normalizeBulkStockMatrix } from "./cataloguePdfParsing.mjs";
+import { classifyDistributorPdfMatrix, normalizeBulkStockMatrix, normalizeTwoColumnProductCatalogueMatrix } from "./cataloguePdfParsing.mjs";
 
 type ImportRow = Record<string, any>;
 const aliases:Record<string,string[]> = {
@@ -75,6 +75,7 @@ async function pdfMatrix(file:File):Promise<string[][]>{
   const layout=classifyDistributorPdfMatrix(matrix);
   if(layout==="bulk_stock")return normalizeBulkStockMatrix(matrix);
   if(layout==="company_directory")throw new Error("This PDF is a distributor company directory, not a product catalogue. It has been identified correctly but cannot be imported through Product Catalogue Imports yet. A dedicated company-directory importer is still required.");
+  if(layout==="product_catalogue"&&matrix.some(row=>row.filter(cell=>["name","productname"].includes(norm(cell))).length>=2&&row.some(cell=>norm(cell).includes("purpack"))))return normalizeTwoColumnProductCatalogueMatrix(matrix);
   const headerIndex=matrix.findIndex(row=>row.some(cell=>["productname","product","medicinename","name"].includes(norm(cell)))&&row.length>=2);
   if(headerIndex<0)throw new Error("PDF text was extracted, but a product table header could not be identified. Use a text-based catalogue with column headings such as Product Name, Company, Strength and MRP.");
   return matrix.slice(headerIndex);
