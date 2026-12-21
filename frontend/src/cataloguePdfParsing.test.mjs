@@ -17,10 +17,14 @@ test("normalizes bulk stock rows and carries company headings forward", () => {
   ]);
 });
 
-test("identifies company-directory PDFs separately from product catalogues", () => {
+test("identifies company-directory PDFs using company, address and city headers", () => {
   assert.equal(classifyDistributorPdfMatrix([["Company Name", "Address", "City"], ["CIPLA LTD", "Mumbai", "MUMBAI"]]), "company_directory");
 });
 
-test("does not infer a company from unlabelled product rows", () => {
+test("does not misclassify a product catalogue that includes a company column", () => {
+  assert.equal(classifyDistributorPdfMatrix([["Product Name", "Company", "MRP"], ["DUOLIN RESPULES", "CIPLA LTD", "120"]]), "product_catalogue");
+});
+
+test("does not infer company context without a coded company heading", () => {
   assert.throws(() => normalizeBulkStockMatrix([["Name", "Stock"], ["PRODUCT A", "123"]]), /no product\/stock rows/i);
 });
