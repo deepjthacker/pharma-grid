@@ -142,3 +142,15 @@ The research functions use manual redirect handling for source-page fetches, rej
 - The single-product research workbench includes a salt/ester input and passes route/salt data independently.
 - Existing product rows are intentionally left NULL. NULL means unknown and cannot be treated as equivalent to another route or salt identity.
 - This migration is in the draft PR only; it has not been applied to production.
+
+
+### Product-level legal and commercial company-role registry
+
+- Added `product_company_roles`, an evidence-backed relation between a product and a legal company. Supported roles are legal manufacturer, marketing authorization holder (MAH), marketer, brand owner, division owner, contract manufacturer and packager.
+- Each relationship stores its own source URL, evidence note, optional division/brand scope, effective dates, primary-role flag and verification audit.
+- The same product can therefore have different companies as manufacturer, MAH, marketer and brand owner. The existing `products.company_id` association is not silently reinterpreted or overwritten.
+- Only administrators can read or maintain these role records. The admin upsert RPC validates that selected divisions and brands belong to the selected company.
+- New role relationships are always created as `unverified`. Verification is a separate administrator action; a verified primary role is unique per product and role.
+- Product candidate search now retrieves the role registry. Only verified role rows are passed to AI research. Ambiguous multiple legal manufacturers or MAHs without a unique primary are passed as unresolved, not arbitrarily selected.
+- Research separately resolves legal manufacturer, MAH, marketer and brand owner. Conflicts against already verified marketer/brand-owner relationships force review.
+- AI research does not write, create, verify or change product-company role records. All updates remain explicit administrator actions.
