@@ -7,13 +7,13 @@ test("detects distributor bulk-stock PDF sections", () => {
   assert.equal(classifyDistributorPdfMatrix(matrix), "bulk_stock");
 });
 
-test("normalizes bulk stock rows and carries company headings forward", () => {
+test("extracts product/company only and discards stock quantities", () => {
   const matrix = [["BULK STOCK"], ["Name", "Stock"], ["CIPLA LTD (M90)"], ["DUOLIN RESPULES(3ML)", "33,085"], ["OPTINEURON INJ 3ML", "17902"], ["BIOLOGICAL E. LIMITED (040)"], ["BETT AMPOULES INJ", "9144"]];
   assert.deepEqual(normalizeBulkStockMatrix(matrix), [
-    ["Product Name", "Company Name", "Stock Quantity", "Source Section"],
-    ["DUOLIN RESPULES(3ML)", "CIPLA LTD", "33085", "M90"],
-    ["OPTINEURON INJ 3ML", "CIPLA LTD", "17902", "M90"],
-    ["BETT AMPOULES INJ", "BIOLOGICAL E. LIMITED", "9144", "040"]
+    ["Product Name", "Company Name", "Source Section"],
+    ["DUOLIN RESPULES(3ML)", "CIPLA LTD", "M90"],
+    ["OPTINEURON INJ 3ML", "CIPLA LTD", "M90"],
+    ["BETT AMPOULES INJ", "BIOLOGICAL E. LIMITED", "040"]
   ]);
 });
 
