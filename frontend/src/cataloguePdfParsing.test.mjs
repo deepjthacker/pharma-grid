@@ -144,3 +144,15 @@ test("wrapped product continuation never crosses a page boundary",()=>{
  assert.equal(result[1][0],"LEFT PRODUCT");
  assert.equal(result[2][0],"RIGHT PRODUCT");
 });
+
+test("preserves the source page marker when the catalogue header appears after it",()=>{
+ const matrix=[
+  ["__SOURCE_PAGE__","1"],
+  ["Sr.","Name","Pur Pack Sr.","Name","Pur Pack"],
+  ["LEFT PHARMA","RIGHT PHARMA"],
+  ["1 LEFT PRODUCT","1X10","1 RIGHT PRODUCT","1X5"]
+ ];
+ const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
+ assert.equal(result[1][3],"1");
+ assert.equal(result[2][3],"1");
+});
