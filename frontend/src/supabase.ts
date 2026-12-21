@@ -96,6 +96,14 @@ export async function inviteAdminDistributor(session:AuthSession,accountId:strin
   if(!response.ok)throw new Error(data.error||"Could not send the distributor invitation.");
   return data;
 }
+export async function resendAdminDistributorInvitation(session:AuthSession,accountId:string){
+  const activeSession=session.expires_at<=Math.floor(Date.now()/1000)+60?await loadAuthSession():session;
+  if(!activeSession)throw new Error("Your administrator session has expired. Sign in again.");
+  const response=await fetch(`${SUPABASE_URL}/functions/v1/invite-distributor`,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({account_id:accountId,action:"resend"})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Could not resend the distributor invitation.");
+  return data;
+}
 export async function acceptDistributorInvitation(session:AuthSession){
   const response=await fetch(`${SUPABASE_URL}/functions/v1/invite-distributor`,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({action:"accept"})});
   const data=await response.json().catch(()=>({}));
