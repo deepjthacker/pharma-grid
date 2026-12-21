@@ -3,11 +3,13 @@ const COMPANY_CODE = /^(.+?)\s*\(([A-Z0-9][A-Z0-9-]{0,14})\)$/i;
 const STOCK_VALUE = /^\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/;
 const SERIAL_PRODUCT = /^\s*([0-9]{1,6})\s+(.+?)\s*$/;
 const cleanRows = matrix => (matrix || []).map(row => (row || []).map(v => String(v ?? "").trim())).filter(row => row.some(Boolean));
-const isTwoColumnProductHeader = row => {
+export const hasTwoColumnProductHeader = row => {
   const cells = (row || []).map(norm);
-  return cells.filter(v => v === "name" || v === "productname").length >= 2 &&
-    cells.some(v => v === "sr" || v === "srno" || v === "serialno") &&
-    cells.some(v => v.includes("purpack") || v === "pack" || v === "packsize");
+  const compact = norm(cells.join(" "));
+  const repeatedName = (compact.match(/name/g) || []).length >= 2;
+  const hasSerial = cells.some(v => v === "sr" || v === "srno" || v === "serialno") || compact.includes("srname");
+  const hasPack = cells.some(v => v.includes("purpack") || v === "pack" || v === "packsize") || compact.includes("purpack");
+  return (cells.filter(v => v === "name" || v === "productname").length >= 2 || repeatedName) && hasSerial && hasPack;
 };
 export function classifyDistributorPdfMatrix(matrix) {
   const rows = cleanRows(matrix);
@@ -20,7 +22,7 @@ export function classifyDistributorPdfMatrix(matrix) {
   const stockPairs = rows.filter(row => row.length >= 2 && STOCK_VALUE.test(row[row.length - 1])).length;
   if (codedHeadings >= 1 && stockPairs >= 3) return "bulk_stock";
   if (!hasProductHeader && hasCompanyHeader && hasAddressHeader && hasCityHeader) return "company_directory";
-  if (hasProductHeader || rows.some(isTwoColumnProductHeader)) return "product_catalogue";
+  if (hasProductHeader || rows.some(hasTwoColumnProductHeader)) return "product_catalogue";
   return "unknown";
 }
 export function normalizeBulkStockMatrix(matrix) {
@@ -51,7 +53,7 @@ const isLikelyCompanyHeading = cell => {
 };
 export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
   const rows = cleanRows(matrix);
-  const headerIndex = rows.findIndex(isTwoColumnProductHeader);
+  const headerIndex = rows.findIndex(hasTwoColumnProductHeader);
   if (headerIndex < 0) throw new Error("The two-column product-list header could not be identified.");
   const output = [["Product Name","Company Name","Pack Size","Source Page","Source Column"]];
   let leftCompany = "", rightCompany = "", sourcePage = "";
