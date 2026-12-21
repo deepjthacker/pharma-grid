@@ -216,15 +216,13 @@ begin
             )
             on conflict(parent_company_id,child_company_id,relationship_type) do nothing;
           end if;
-        else
-          v_parent_id:=null;
         end if;
       end if;
     end if;
 
-    v_division:=nullif(btrim(v_row.mapped_record->>'division_name'),'');
-    if v_division is not null then
-      v_parent_id:=coalesce(v_parent_id,v_company_id);
+    v_division:nullif(btrim(v_row.mapped_record->>'division_name'),'');
+    if v_parent_name is null then v_parent_id:=v_company_id; end if;
+    if v_division is not null and v_parent_id is not null then
       if not exists(
         select 1 from public.divisions
         where company_id=v_parent_id and normalized_name=lower(btrim(v_division))
@@ -235,8 +233,7 @@ begin
     end if;
 
     v_brand:=nullif(btrim(v_row.mapped_record->>'brand_name'),'');
-    if v_brand is not null then
-      v_parent_id:=coalesce(v_parent_id,v_company_id);
+    if v_brand is not null and v_parent_id is not null then
       if not exists(
         select 1 from public.brands
         where company_id=v_parent_id and normalized_name=lower(btrim(v_brand))
