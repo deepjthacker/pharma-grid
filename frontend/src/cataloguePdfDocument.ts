@@ -1,7 +1,7 @@
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 import { createWorker } from "tesseract.js";
-import { classifyDistributorPdfMatrix, normalizeBulkStockMatrix, normalizeTwoColumnProductCatalogueMatrix } from "./cataloguePdfParsing.mjs";
+import { classifyDistributorPdfMatrix, hasTwoColumnProductHeader, normalizeBulkStockMatrix, normalizeTwoColumnProductCatalogueMatrix } from "./cataloguePdfParsing.mjs";
 
 (pdfjsLib as any).GlobalWorkerOptions.workerSrc = pdfjsWorker;
 const norm=(value:any)=>String(value??"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
@@ -59,7 +59,7 @@ export async function extractDistributorPdfMatrix(file:File,options:{allowCompan
   const layout=classifyDistributorPdfMatrix(matrix);
   if(layout==="bulk_stock")return normalizeBulkStockMatrix(matrix);
   if(layout==="company_directory"){if(!options.allowCompanyDirectory)throw new Error("This PDF is a distributor company directory, not a product catalogue. Select Company Directory in the Universal Import Centre.");const directoryHeader=matrix.findIndex(row=>row.some(cell=>["companyname","company","entityname"].includes(norm(cell))));if(directoryHeader<0)throw new Error("The company-directory PDF was identified, but its company-name header could not be located.");return matrix.slice(directoryHeader).filter(row=>row[0]!=="__SOURCE_PAGE__");}
-  if(layout==="product_catalogue"&&matrix.some(row=>row.filter(cell=>["name","productname"].includes(norm(cell))).length>=2&&row.some(cell=>norm(cell).includes("purpack"))))return normalizeTwoColumnProductCatalogueMatrix(matrix);
+  if(layout==="product_catalogue"&&matrix.some(hasTwoColumnProductHeader))return normalizeTwoColumnProductCatalogueMatrix(matrix);
   const headerIndex=matrix.findIndex(row=>row.some(cell=>["productname","product","medicinename","name"].includes(norm(cell)))&&row.length>=2);
   if(headerIndex<0)throw new Error("PDF text/OCR was extracted, but a product table header could not be identified. Use a catalogue with clear column headings such as Product Name, Company, Strength and MRP.");
   return matrix.slice(headerIndex);
