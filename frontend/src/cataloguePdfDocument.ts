@@ -17,7 +17,8 @@ export async function extractDistributorPdfMatrix(file:File,options:{allowCompan
       matrix.push(["__SOURCE_PAGE__",String(pageNo)]);
       const page=await pdf.getPage(pageNo);const content=await page.getTextContent();
       const items=(content.items||[]).filter((item:any)=>String(item.str||"").trim()).map((item:any)=>({text:String(item.str).trim(),x:Number(item.transform?.[4]||0),y:Number(item.transform?.[5]||0),width:Number(item.width||0)}));
-      if(items.length<8||items.reduce((sum:number,item:any)=>sum+String(item.text||"").length,0)<100){
+      const usedOcr=items.length<8||items.reduce((sum:number,item:any)=>sum+String(item.text||"").length,0)<100;
+      if(usedOcr){
         if(!ocrWorker)ocrWorker=await createWorker("eng");
         const viewport=page.getViewport({scale:1.8});
         const canvas=document.createElement("canvas");
@@ -40,6 +41,7 @@ export async function extractDistributorPdfMatrix(file:File,options:{allowCompan
           if(cells.some(Boolean)){matrix.push(cells);extractedRows++;}
         }
         canvas.width=0;canvas.height=0;
+        options.onProgress?.(pageNo,pdf.numPages,true);
         continue;
       }
       const lines:{y:number;items:any[]}[]=[];
@@ -48,6 +50,7 @@ export async function extractDistributorPdfMatrix(file:File,options:{allowCompan
         for(const item of ordered){const gap=previous?item.x-(previous.x+previous.width):0;if(previous&&gap>22){cells.push(current.trim());current="";}current+=(current?" ":"")+item.text;previous=item;}
         if(current.trim())cells.push(current.trim());if(cells.some(Boolean)){matrix.push(cells);extractedRows++;}
       }
+      options.onProgress?.(pageNo,pdf.numPages,false);
     }
   }finally{
     if(ocrWorker)await ocrWorker.terminate();
