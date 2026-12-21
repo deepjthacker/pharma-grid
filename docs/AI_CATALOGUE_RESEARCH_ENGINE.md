@@ -95,3 +95,11 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Alias collisions are intentionally allowed in storage so the resolver can return an ambiguous/review result instead of selecting one company.
 - Alias verification requires an evidence URL and records the verifying administrator and timestamp. Parent, subsidiary, division and brand relationships remain separate hierarchy records and are never converted into aliases.
 - The migration is part of the draft PR and has not been applied to the live Supabase project.
+
+
+### Company role versus hierarchy relationship
+
+- Company-directory intake now maps `company_type` (operating role) separately from `relationship_type` (parent/subsidiary/acquisition/division/brand hierarchy link).
+- Research role-conflict checks compare the staged `company_type` only. A subsidiary can itself be a legal manufacturer; being a subsidiary is not treated as a contradictory operating role.
+- The company-directory administrator import retains both source fields in the staged record for review.
+- Company alias records are included in the full administrator directory backup; the backup tolerates the alias table being absent until the migration is applied.
