@@ -1622,7 +1622,7 @@ export async function searchDistributorCatalogueMasterProducts(session:AuthSessi
   const tokens=[...new Set(term.toLowerCase().split(/[^a-z0-9]+/).filter(token=>token.length>0))].slice(0,6);
   const filters=tokens.map(token=>`name.ilike.*${token}*`).join(",");
   const tokenFilter=encodeURIComponent(`(${filters})`);
-  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,route,salt_ester,composition,product_variant,companies(name,company_type),subsidiary_companies(name)&is_published=eq.true&and="+tokenFilter+"&order=name.asc&limit=30",session);
+  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,route,salt_ester,composition,product_variant,companies(name,company_type),subsidiary_companies(name),product_company_roles(id,company_id,role,is_primary,verification_status,division_id,brand_id,companies(name),divisions(name),brands(name))&is_published=eq.true&and="+tokenFilter+"&order=name.asc&limit=30",session);
 }
 export async function getCatalogueAIResearchHistory(session:AuthSession,rowIds:string[]){
   const ids=[...new Set(rowIds)].filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0,100);
@@ -1638,4 +1638,20 @@ export async function searchDistributorCatalogueMasterCompanies(session:AuthSess
 
 export async function retryDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
   return apiRequest("rpc/retry_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
+}
+
+
+export async function fetchAdminProductCompanyRoles(session:AuthSession,productId:string){
+  if(!productId) return [];
+  return apiRequest("product_company_roles?select=id,product_id,company_id,role,division_id,brand_id,is_primary,source_url,evidence_note,verification_status,effective_from,effective_to,verified_by,verified_at,companies(name),divisions(name),brands(name)&product_id=eq."+encodeURIComponent(productId)+"&order=role.asc,created_at.asc",session);
+}
+export async function upsertAdminProductCompanyRole(session:AuthSession,payload:{productId:string;companyId:string;role:string;sourceUrl:string;evidenceNote?:string;divisionId?:string|null;brandId?:string|null;isPrimary?:boolean;effectiveFrom?:string|null;effectiveTo?:string|null}){
+  return apiRequest("rpc/admin_upsert_product_company_role",session,"POST",{
+    p_product_id:payload.productId,p_company_id:payload.companyId,p_role:payload.role,p_source_url:payload.sourceUrl,
+    p_evidence_note:payload.evidenceNote||null,p_division_id:payload.divisionId||null,p_brand_id:payload.brandId||null,
+    p_is_primary:!!payload.isPrimary,p_effective_from:payload.effectiveFrom||null,p_effective_to:payload.effectiveTo||null
+  });
+}
+export async function setAdminProductCompanyRoleVerification(session:AuthSession,roleId:string,status:"verified"|"rejected"|"unverified"|"pending"){
+  return apiRequest("rpc/admin_set_product_company_role_verification",session,"POST",{p_role_id:roleId,p_status:status});
 }
