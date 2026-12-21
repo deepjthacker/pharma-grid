@@ -4,7 +4,7 @@ import { createWorker } from "tesseract.js";
 import { classifyDistributorPdfMatrix, normalizeBulkStockMatrix, normalizeTwoColumnProductCatalogueMatrix } from "./cataloguePdfParsing.mjs";
 
 (pdfjsLib as any).GlobalWorkerOptions.workerSrc = pdfjsWorker;
-const norm=(value:any)=>String(value??"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+const norm=(value:any)=>String(value??"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
 
 export async function extractDistributorPdfMatrix(file:File,options:{allowCompanyDirectory?:boolean}={}):Promise<string[][]>{
   const data=new Uint8Array(await file.arrayBuffer());
