@@ -174,3 +174,10 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Scanned pages use OCR only when selectable text is insufficient. OCR output is still staged for review and is not treated as verified product/company identity.
 - A real 233-page Aakash Medical Agencies product-list PDF and a 2-page Medident Agency company-list PDF are available as reference inputs. The extracted text confirms the two-column Aakash layout and the separate company-directory layout. The Library provides extracted text but not authorized raw PDF bytes for local browser-parser execution, so end-to-end PDF.js/OCR behavior against those exact files remains unverified.
 - Regression tests cover independent company columns, collapsed right-column headings, page-boundary resets, and unresolved company/pack fields.
+
+
+### Research request input limits
+
+- The catalogue research Edge Function rejects request bodies larger than 200 KB, including when the declared content length is absent or inaccurate.
+- Master candidates are capped at 12 and reduced to an explicit field allowlist with bounded string and array lengths before they enter the model prompt. This prevents unrelated client-supplied fields or oversized candidate payloads from expanding the prompt or being treated as trusted context.
+- The browser remains an untrusted caller: the function independently validates administrator identity and confirms the staged row's product/company identity before saving research history.
