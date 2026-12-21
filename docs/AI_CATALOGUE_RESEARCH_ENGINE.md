@@ -160,3 +160,14 @@ The research functions use manual redirect handling for source-page fetches, rej
 
 - Full CI passed on commit `540a78dfc34e3e43e53b27bcd6c492b0ed7b4b50` (run #191): Edge Function type-check, Deno tests, frontend tests and production build all succeeded.
 - The product-company role registry, administrator UI and company operating-role migration were committed after that checkpoint. They require a fresh validation run on the latest branch head before the PR can be considered validated.
+
+### PDF catalogue extraction and source-context safeguards
+
+- PDF ingestion distinguishes bulk-stock lists, two-column product catalogues and company directories before staging rows. A company directory is routed to the company-directory import path instead of being interpreted as a product catalogue.
+- Two-column catalogue extraction maintains independent left/right company context, product pack text, source page and source column. A company heading on one side is never copied to the other side.
+- If the company label is absent, the staged company remains blank for administrator review. Missing pack text also remains blank; neither field is inferred from the adjacent column.
+- Company headings in collapsed two-cell PDF text layers are assigned to the right column when they occur in the second cell; layouts with separate serial/name/pack cells retain the corresponding right-column position.
+- Page boundaries reset company context so a heading from one page cannot silently populate products on the next page.
+- Scanned pages use OCR only when selectable text is insufficient. OCR output is still staged for review and is not treated as verified product/company identity.
+- A real 233-page Aakash Medical Agencies product-list PDF and a 2-page Medident Agency company-list PDF are available as reference inputs. The extracted text confirms the two-column Aakash layout and the separate company-directory layout. The Library provides extracted text but not authorized raw PDF bytes for local browser-parser execution, so end-to-end PDF.js/OCR behavior against those exact files remains unverified.
+- Regression tests cover independent company columns, collapsed right-column headings, page-boundary resets, and unresolved company/pack fields.
