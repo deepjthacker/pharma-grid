@@ -6,12 +6,15 @@ const STOCK_VALUE = /^\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/;
 export function classifyDistributorPdfMatrix(matrix) {
   const rows = (matrix || []).map(row => (row || []).map(v => String(v ?? "").trim()).filter(Boolean)).filter(row => row.length);
   const flat = rows.flat().map(norm);
-  const companyDirectory = flat.includes("companyname") || flat.includes("company");
+  const hasProductHeader = flat.some(v => ["productname", "product", "medicinename"].includes(v));
+  const hasCompanyHeader = flat.includes("companyname") || flat.includes("company");
+  const hasAddressHeader = flat.some(v => ["address", "companyaddress", "registeredaddress"].includes(v));
+  const hasCityHeader = flat.some(v => ["city", "town", "location"].includes(v));
   const codedHeadings = rows.filter(row => COMPANY_CODE.test(row.join(" "))).length;
   const stockPairs = rows.filter(row => row.length >= 2 && STOCK_VALUE.test(row[row.length - 1])).length;
   if (codedHeadings >= 1 && stockPairs >= 3) return "bulk_stock";
-  if (companyDirectory) return "company_directory";
-  if (flat.some(v => ["productname", "product", "medicinename"].includes(v))) return "product_catalogue";
+  if (!hasProductHeader && hasCompanyHeader && hasAddressHeader && hasCityHeader) return "company_directory";
+  if (hasProductHeader) return "product_catalogue";
   return "unknown";
 }
 
