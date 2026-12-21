@@ -24,6 +24,8 @@ const schema={
       product_variant:{type:["string","null"]},
       legal_manufacturer:{type:["string","null"]},
       marketing_authorization_holder:{type:["string","null"]},
+      marketer:{type:["string","null"]},
+      brand_owner:{type:["string","null"]},
       subsidiary_division:{type:["string","null"]},
       distributor_cfa:{type:["string","null"]},
       match_status:{type:"string",enum:["EXACT_MATCH","VARIANT_MATCH","DIVISION_ROLLUP","NO_MATCH","REVIEW_REQUIRED"]},
@@ -33,7 +35,7 @@ const schema={
       evidence_tokens:{type:"array",items:{type:"string"}},
       field_evidence:{type:"array",items:{type:"object",additionalProperties:false,properties:{field:{type:"string"},value:{type:"string"},source_url:{type:"string"},source_title:{type:"string"},source_type:{type:"string"}},required:["field","value","source_url","source_title","source_type"]}}
     },
-    required:["canonical_product_name","active_ingredients","strength_concentration","dosage_form","route","release_type","salt_ester","product_variant","legal_manufacturer","marketing_authorization_holder","subsidiary_division","distributor_cfa","match_status","matched_canonical_id","confidence","mismatch_reasons","evidence_tokens","field_evidence"]
+    required:["canonical_product_name","active_ingredients","strength_concentration","dosage_form","route","release_type","salt_ester","product_variant","legal_manufacturer","marketing_authorization_holder","marketer","brand_owner","subsidiary_division","distributor_cfa","match_status","matched_canonical_id","confidence","mismatch_reasons","evidence_tokens","field_evidence"]
   }
 };
 
@@ -104,7 +106,7 @@ Deno.serve(async(req:Request)=>{
       "Prefer official manufacturer websites, regulatory sources and official product inserts; label third-party evidence accordingly.",
       "Never infer missing salt, strength, form, route or legal entity. For salt_ester, return the literal \"none\" only when authoritative evidence confirms the active ingredient is not a salt or ester; return null when unknown. If critical product identity fields are absent or contradictory, match_status must be REVIEW_REQUIRED.",
       "FDCs are distinct from single-ingredient products. Do not equate different salts or esters unless a reliable source explicitly establishes equivalence.",
-      "Keep legal manufacturer, marketing authorization holder, subsidiary/division and distributor/CFA as separate roles. Never merge a distributor with a manufacturer.",
+      "Keep legal manufacturer, marketing authorization holder (MAH), marketer, brand owner, subsidiary/division and distributor/CFA as separate roles. Never merge a distributor with a manufacturer or assume the marketer is the MAH or manufacturer. Return marketer and brand_owner independently when evidence supports them.",
       "Normalize Indian abbreviations such as TAB, CAP, SYP, INJ, SUSP, SR, ER and OD only when the underlying meaning is supported.",
       "Compare only against supplied master_candidates. Do not invent canonical IDs. If no safe candidate exists, matched_canonical_id must be null.",
       "EXACT_MATCH requires all critical product identity attributes and company identity to align. VARIANT_MATCH is only for a confirmed distinct pack/variant of the same underlying product. DIVISION_ROLLUP is for a confirmed division relationship, not a product equivalence.",
@@ -172,6 +174,15 @@ Deno.serve(async(req:Request)=>{
       identityIssues.push("Marketing authorization holder mismatch against selected master candidate.");
     }else if(masterMah&&!resolution.marketing_authorization_holder){
       identityIssues.push("The selected master candidate has a marketing authorization holder, but research did not resolve it.");
+    }
+    for(const [field,label] of [["marketers","marketer"],["brand_owners","brand owner"]] as const){
+      const known=Array.isArray(selectedMaster[field])?selectedMaster[field].filter(Boolean).map((v:any)=>clean(v,180)):[];
+      const researched=clean(resolution[label==="marketer"?"marketer":"brand_owner"],180);
+      if(known.length&&!researched){
+        identityIssues.push("The selected master candidate has a verified "+label+" but research did not resolve it.");
+      }else if(known.length&&researched&&!known.some((name:string)=>sameLegalCompanyName(name,researched)===true)){
+        identityIssues.push("The researched "+label+" does not match the selected master candidate.");
+      }
     }
     const masterSalt=identityValue(selectedMaster.salt_ester),resolvedSalt=identityValue(resolution.salt_ester);
     if(!masterSalt||!resolvedSalt){
