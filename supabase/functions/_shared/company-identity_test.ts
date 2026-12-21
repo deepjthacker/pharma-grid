@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { normalizeLegalCompanyName, sameLegalCompanyName } from "./company-identity.ts";
+import { companyRoleConflict, normalizeCompanyRole, normalizeLegalCompanyName, sameLegalCompanyName } from "./company-identity.ts";
 
 Deno.test("normalizes Indian legal suffixes without changing core company identity", () => {
   assertEquals(
@@ -29,4 +29,13 @@ Deno.test("normalizes punctuation and ampersands but preserves meaningful words"
     sameLegalCompanyName("Sun Pharma", "Sun Pharmaceutical"),
     false,
   );
+});
+
+Deno.test("keeps company operating roles distinct", () => {
+  assertEquals(normalizeCompanyRole("Manufacturer"), "legal_manufacturer");
+  assertEquals(normalizeCompanyRole("CFA"), "cfa");
+  assertEquals(normalizeCompanyRole("Marketing Authorization Holder"), "marketing_authorization_holder");
+  assertEquals(companyRoleConflict("Distributor", "legal_manufacturer"), true);
+  assertEquals(companyRoleConflict("Subsidiary", "subsidiary"), false);
+  assertEquals(companyRoleConflict("unmapped value", "subsidiary"), null);
 });
