@@ -55,7 +55,7 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
   const output = [["Product Name","Company Name","Pack Size","Source Page","Source Column"]];
   let leftCompany = "", rightCompany = "", sourcePage = "";
   for (const row of rows.slice(headerIndex + 1)) {
-    if (row[0] === "__SOURCE_PAGE__") { sourcePage = String(row[1] || ""); continue; }
+    if (row[0] === "__SOURCE_PAGE__") { sourcePage = String(row[1] || ""); leftCompany = ""; rightCompany = ""; continue; }
     const serials = row.map((cell,index) => ({index,match:SERIAL_PRODUCT.exec(String(cell || ""))})).filter(x=>x.match);
     if (!serials.length) {
       const labels = row.filter(isLikelyCompanyHeading);
