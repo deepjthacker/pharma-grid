@@ -43,7 +43,7 @@ export function normalizeBulkStockMatrix(matrix) {
 const isSerialCell = cell => SERIAL_PRODUCT.test(String(cell || ""));
 const isLikelyCompanyHeading = cell => {
   const s = String(cell || "").trim();
-  if (!s || s.length > 90 || isSerialCell(s) || /^\d/.test(s)) return false;
+  if (!s || s.length > 90 || isSerialCell(s)) return false;
   const n = norm(s);
   if (!n || ["sr","name","purpack","productlistcompanywisecompress","aakashmedicalagencies"].includes(n)) return false;
   if (/^(page|mob|product list|address|bhuj|ahmedabad)/i.test(s)) return false;
