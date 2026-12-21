@@ -93,7 +93,7 @@ Deno.serve(async(req:Request)=>{
       source.fetched=true;
     }catch{source.fetched=false;}
   }
-  if(!sources.length)return reply(502,{error:"Web search returned no usable sources. Check the search API key or retry with the exact company name."});
+  if(!sources.length)return reply(502,{error:"Web search returned no usable sources. Retry with the exact company name; the free public search provider may be temporarily rate-limited."});
 
   const prompt={
     staged_company:{name:stagedName,relationship_type:clean(row.mapped_record?.relationship_type,80),parent_company:clean(row.mapped_record?.parent_company,180),official_website_url:clean(row.mapped_record?.official_website_url,500),headquarters_city:clean(row.mapped_record?.headquarters_city,100),headquarters_state:clean(row.mapped_record?.headquarters_state,100),headquarters_country:clean(row.mapped_record?.headquarters_country,100)},
