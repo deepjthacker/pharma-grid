@@ -6,12 +6,12 @@ const normalize = value => String(value ?? "").normalize("NFKC").toLowerCase().r
  */
 export function rankCatalogueCandidates(candidates, productName, companyName, limit = 12) {
   const queryName = normalize(productName);
-  const queryTokens = [...new Set(queryName.split(/\\s+/).filter(token => token.length > 1))];
+  const queryTokens = [...new Set(queryName.split(/\s+/).filter(token => token.length > 1))];
   const queryCompany = normalize(companyName);
   return (candidates || [])
     .map((candidate, index) => {
       const name = normalize(candidate?.product_name);
-      const nameTokens = new Set(name.split(/\\s+/).filter(Boolean));
+      const nameTokens = new Set(name.split(/\s+/).filter(Boolean));
       const overlap = queryTokens.filter(token => nameTokens.has(token)).length;
       const company = normalize(candidate?.company_name);
       const companyAligned = !!queryCompany && !!company && queryCompany === company;
