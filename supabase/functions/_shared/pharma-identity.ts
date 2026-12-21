@@ -6,7 +6,7 @@ const INGREDIENT_ALIASES: Record<string, string> = {
   acetaminophen: "paracetamol",
   paracetamol: "paracetamol",
   "ascorbic acid": "ascorbic acid",
-  vitamin c: "ascorbic acid",
+  "vitamin c": "ascorbic acid",
   "calcium carbonate": "calcium carbonate",
   "cholecalciferol": "cholecalciferol",
   "colecalciferol": "cholecalciferol",
@@ -65,7 +65,7 @@ export function normalizeStrength(value: unknown): string {
     const numerator = canonicalAmount(Number(concentration[1]), concentration[2]);
     const denominator = canonicalAmount(Number(concentration[3]), concentration[4]);
     if (numerator !== null && denominator !== null && Number(denominator) !== 0) {
-      return `${Number((Number(numerator) / Number(denominator)).toPrecision(12))} mg/ml-equivalent`;
+      return `${Number((Number(numerator) / Number(denominator) * 1000).toPrecision(12))} mg/ml-equivalent`;
     }
   }
   const simple = cleaned.match(/^([0-9]+(?:\.[0-9]+)?)\s*(kg|g|mg|mcg|ug|μg|µg)$/i);
