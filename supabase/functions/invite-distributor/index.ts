@@ -78,8 +78,22 @@ Deno.serve(async (req: Request) => {
   if ((existingMemberships || []).some((membership: { membership_status: string }) => membership.membership_status === "active")) {
     return json(409, { error: "This distributor already has an active login linked to the account." });
   }
+  if (body.action === "resend") {
+    const pending = (existingMemberships || []).find((membership: { membership_status: string }) => membership.membership_status === "invited");
+    if (!pending) return json(409, { error: "There is no pending invitation to resend. Refresh the distributor record and check its login status." });
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    if (!resendKey) return json(500, { error: "The email delivery service is not configured." });
+    const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
+    const actionLink = linkData?.properties?.action_link;
+    if (linkError || !actionLink) return json(502, { error: "Could not create a fresh activation link. The existing pending account was not changed." });
+    const safeName = String(account.legal_business_name || "Distributor").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]!));
+    const response = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from: "Pharma Grid <noreply@pharmagrid.online>", to: [email], subject: "Complete your Pharma Grid distributor account activation", html: '<div style="font-family:Arial,sans-serif;max-width:560px;margin:24px auto;padding:28px;border:1px solid #e5eaf0;border-radius:12px;color:#203047"><h2 style="color:#0F294A">Activate your Pharma Grid login</h2><p>Hello ' + safeName + ',</p><p>Your distributor business account is approved. Use the secure link below to create your password and activate portal access.</p><p><a href="' + actionLink + '" style="display:inline-block;background:#0F294A;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Activate distributor login</a></p><p>If you did not request this, you can ignore this email.</p><p style="color:#64748b;font-size:13px">Pharma Grid · pharmagrid.online</p></div>' }) });
+    if (!response.ok) return json(502, { error: "The fresh activation link was created but the email provider did not accept the message. Try again; the pending account remains unchanged." });
+    return json(200, { success: true, email, business_name: account.legal_business_name, message: "A fresh activation email was accepted by the email provider." });
+  }
+
   if ((existingMemberships || []).some((membership: { membership_status: string }) => membership.membership_status === "invited")) {
-    return json(409, { error: "An invitation has already been issued for this distributor. Resend support will be available in Login & Access Management." });
+    return json(409, { error: "An invitation has already been issued for this distributor. Use Resend invitation to issue a fresh activation email." });
   }
 
   const redirectTo = "https://pharmagrid.online/distributor/?invite=1";
