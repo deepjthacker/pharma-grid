@@ -28,10 +28,11 @@ export function normalizeBulkStockMatrix(matrix) {
   const output = [["Product Name","Company Name","Source Section"]];
   let company = "", section = "";
   for (const row of rows) {
+    if (row[0] === "__SOURCE_PAGE__") { company = ""; section = ""; continue; }
     const joined = row.join(" ").replace(/\\s+/g," ").trim();
     const heading = row.length === 1 ? COMPANY_CODE.exec(row[0]) : null;
     if (heading) { company = heading[1].trim(); section = heading[2].trim(); continue; }
-    if (/^(name|product|stock|bulk stock)$/i.test(joined) || !company) continue;
+    if (/^(name|product|stock|bulk stock)$/i.test(joined)) continue;
     if (row.length < 2 || !STOCK_VALUE.test(row[row.length - 1])) continue;
     const product = row.slice(0,-1).join(" ").trim();
     if (product && !STOCK_VALUE.test(product)) output.push([product,company,section]);
