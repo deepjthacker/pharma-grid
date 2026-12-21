@@ -3,7 +3,7 @@
 ## Scope
 The `catalogue-ai-research` Supabase Edge Function performs administrator-only external web research and structured pharmaceutical entity resolution. It does not write to the product master, company directory, distributor catalogue, or approval tables.
 
-The Admin Product Catalogue & Imports workspace contains the research workbench. It searches the existing published product master by candidate product name automatically; an optional JSON array can override the database candidate search for controlled investigation. The response includes a proposed resolution, field-level evidence, source URLs, retrieval timestamp, and explicit mismatch reasons.
+The Admin Product Catalogue & Imports workspace contains both a single-product research workbench and a full-catalogue research runner. The runner walks the active import session in pages of up to 200 rows, retrieves up to 30 published master candidates by product-name tokens for each row, and submits each row for external research. The response includes a proposed resolution, field-level evidence, source URLs, retrieval timestamp, and explicit mismatch reasons.
 
 ## Required server-side secrets
 Configure these as Supabase Edge Function secrets for project `kbpxncgwevpyynyfqaxo`:
@@ -30,16 +30,17 @@ The code is committed to the draft PR branch under `supabase/functions/catalogue
 - Provider credentials are never returned to the browser.
 
 ## Current limitations
-- OCR for scanned PDFs is not included in this research endpoint.
-- The UI currently accepts master candidates as a JSON array; automatic retrieval of candidates from the 70k+ master catalogue is a subsequent integration step.
+- OCR for scanned PDFs is not included in the PDF extraction pipeline yet; current PDF support requires selectable text.
+- Full-catalogue research is browser-driven rather than a durable server-side job queue. A browser close or expired session stops the run; saved row history allows it to resume later.
+- Master candidate retrieval is automated but currently uses product-name token search and a maximum of 30 published products. Company aliases, ingredient expansion, brand hierarchy, and broader candidate recall remain to be implemented.
 - External research quality depends on the configured search provider, source availability, and model. Human review remains required for ambiguous or conflicting identity.
-- This implementation needs CI validation and a controlled staging invocation after secrets are configured.
+- The current development-branch implementation passed GitHub Actions validation on commit `b278b24aed9db001f449ce1b5edff60960997e7d`. A controlled staging invocation is still required after the database migration and provider secrets are configured.
 
 
 ## Persistent administrator research history
 
-The page-level batch workflow attaches each research request to its staged import row. The Edge Function verifies that the supplied row exists and that its product name matches the request, then stores the resolution JSON and source metadata in `catalogue_ai_research_runs` using the service role. The migration is `20261221180000_persist_catalogue_ai_research_history.sql`.
+The full-catalogue runner attaches each research request to its staged import row. The Edge Function verifies that the supplied row exists and that both its product name and supplied company identity match the staged row, then stores the resolution JSON and source metadata in `catalogue_ai_research_runs` using the service role. The migration is `20261221180000_persist_catalogue_ai_research_history.sql`.
 
 The table is append-only from the application perspective: authenticated users receive SELECT only, guarded by an administrator-role RLS policy. The Edge Function is the only application writer. Research history is evidence, not an approval, match decision, product creation, or catalogue publication. Deleting an import row/session cascades its attached research history.
 
-The batch UI reloads the latest research record per staged row after page navigation or refresh. The Edge Function response distinguishes `research_history_saved` from `catalogue_write_performed`; no product or distributor catalogue record is changed by research.
+The UI reloads the latest research record per staged row after page navigation or refresh. Full-catalogue processing is sequential, can be paused after the current row, and can be resumed: rows with saved research history are skipped on the next run. This is a browser-driven resumable workflow, not yet a server-side background job; the administrator must keep the import page open while processing. The Edge Function response distinguishes `research_history_saved` from `catalogue_write_performed`; no product or distributor catalogue record is changed by research.
