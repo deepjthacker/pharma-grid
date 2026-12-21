@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { parseDuckDuckGoResults } from "./web-search.ts";
+import { isSafePublicWebUrl, parseDuckDuckGoResults } from "./web-search.ts";
 
 Deno.test("parses DuckDuckGo HTML result links and snippets", () => {
   const html = `
@@ -50,4 +50,29 @@ Deno.test("rejects non-web and malformed result destinations", () => {
 
 Deno.test("returns an empty list for irrelevant markup", () => {
   assertEquals(parseDuckDuckGoResults("<html><body>No search results</body></html>"), []);
+});
+
+Deno.test("allows ordinary public HTTP and HTTPS destinations", () => {
+  assertEquals(isSafePublicWebUrl("https://examplepharma.in/about"), true);
+  assertEquals(isSafePublicWebUrl("http://203.0.114.10/catalogue"), true);
+});
+
+Deno.test("blocks private, loopback, link-local and local-only destinations", () => {
+  for (const url of [
+    "http://127.0.0.1/admin",
+    "http://10.0.0.8/",
+    "http://172.20.0.5/",
+    "http://192.168.1.1/",
+    "http://169.254.169.254/latest/meta-data/",
+    "http://[::1]/",
+    "http://[fd00::1]/",
+    "http://[fe80::1]/",
+    "http://localhost/",
+    "http://db.internal/"
+  ]) assertEquals(isSafePublicWebUrl(url), false, url);
+});
+
+Deno.test("blocks credentials and non-web schemes", () => {
+  assertEquals(isSafePublicWebUrl("https://user:pass@example.com/"), false);
+  assertEquals(isSafePublicWebUrl("file:///etc/passwd"), false);
 });
