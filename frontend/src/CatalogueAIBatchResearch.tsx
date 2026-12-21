@@ -42,7 +42,7 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
     if(isAdmin&&rows.length)void load();else setResults([]);
     return()=>{live=false;};
   },[session,rows,isAdmin]);
-  const queue=useMemo(()=>rows.filter(eligible).slice(0,10),[rows]);
+  const queue=useMemo(()=>rows.filter(eligible),[rows]);
   if(!isAdmin||!rows.length)return null;
 
   const researchOne=async(row:StagedRow):Promise<BatchResult>=>{
@@ -117,7 +117,7 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
     <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}>
       <div><p className="eyebrow">ADMIN · CATALOGUE INTELLIGENCE</p><h3 style={{margin:"4px 0"}}>AI research for staged catalogue rows</h3><p className="muted">Research is evidence only. It never links, creates, approves or publishes products. Full-catalogue runs resume safely by skipping rows with saved research history.</p></div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-        <button className="outline-button" disabled={busy||!queue.length} onClick={()=>void runCurrent()}>{busy?"Research running…":`Research next ${queue.length} rows on this page`}</button>
+        <button className="outline-button" disabled={busy||!queue.length} onClick={()=>void runCurrent()}>{busy?"Research running…":`Research all ${queue.length} eligible rows on this page`}</button>
         <button className="primary-button" disabled={busy||!sessionId} onClick={()=>void runEntireCatalogue()}>{busy?"Processing catalogue…":"Research entire catalogue"}</button>
         {busy&&<button className="outline-button" onClick={()=>{stopRef.current=true;}}>Pause after current row</button>}
       </div>
