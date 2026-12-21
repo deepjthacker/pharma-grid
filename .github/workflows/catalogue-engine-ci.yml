@@ -33,8 +33,8 @@ jobs:
           deno-version: v2.x
       - name: Typecheck Supabase Edge Functions
         run: deno check supabase/functions/catalogue-ai-research/index.ts supabase/functions/company-directory-ai-research/index.ts
-      - name: Test keyless web search parsing
-        run: deno test supabase/functions/_shared/web-search_test.ts
+      - name: Test keyless web search and evidence quality
+        run: deno test supabase/functions/_shared/web-search_test.ts supabase/functions/_shared/evidence-quality_test.ts
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm install
