@@ -1,15 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AuthSession } from "./supabase";
-import { getCatalogueAIResearchHistory, searchDistributorCatalogueMasterProducts } from "./supabase";
+import { fetchDistributorCatalogueImportPage, getCatalogueAIResearchHistory, searchDistributorCatalogueMasterProducts } from "./supabase";
 
 type BatchResult = { rowId:string; rowNumber:number; productName:string; companyName:string; status:string; confidence:number; canonicalName:string; reasons:string[]; sources:any[]; candidateCount:number; researchRunId?:string; researchedAt?:string; error?:string };
+type StagedRow = Record<string,any>;
 const API_URL="https://kbpxncgwevpyynyfqaxo.supabase.co/functions/v1/catalogue-ai-research";
 const PUBLIC_API_KEY="sb_publishable_1XroH7k81CLV3ysQ-gpYvw_nmUWs3AC";
+const PAGE_SIZE=200;
+const eligible=(row:StagedRow)=>!!row.product_name&&!row.decision&&!row.selected_product_id&&!["approved","skipped"].includes(String(row.match_status||"").toLowerCase());
 
-export function CatalogueAIBatchResearch({session,rows,isAdmin}:{session:AuthSession;rows:any[];isAdmin:boolean}){
+export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{session:AuthSession;rows:StagedRow[];sessionId?:string;isAdmin:boolean}){
   const [busy,setBusy]=useState(false);
   const [results,setResults]=useState<BatchResult[]>([]);
   const [error,setError]=useState("");
+  const [progress,setProgress]=useState({done:0,total:0,skipped:0});
+  const stopRef=useRef(false);
   useEffect(()=>{
     let live=true;
     const load=async()=>{
@@ -21,12 +26,11 @@ export function CatalogueAIBatchResearch({session,rows,isAdmin}:{session:AuthSes
           if(byId.has(item.import_row_id))continue;
           const resolution=item.resolution||{};
           const sourceList=Array.isArray(item.sources)?item.sources:[];
+          const row=rows.find(candidate=>String(candidate.id)===item.import_row_id);
           byId.set(item.import_row_id,{
-            rowId:item.import_row_id,rowNumber:Number(rows.find(row=>String(row.id)===item.import_row_id)?.row_number||0),
-            productName:String(rows.find(row=>String(row.id)===item.import_row_id)?.product_name||""),
-            companyName:String(rows.find(row=>String(row.id)===item.import_row_id)?.company_name||""),
-            status:String(resolution.match_status||"REVIEW_REQUIRED"),confidence:Number(resolution.confidence||0),
-            canonicalName:String(resolution.canonical_product_name||""),
+            rowId:item.import_row_id,rowNumber:Number(row?.row_number||0),productName:String(row?.product_name||""),
+            companyName:String(row?.company_name||""),status:String(resolution.match_status||"REVIEW_REQUIRED"),
+            confidence:Number(resolution.confidence||0),canonicalName:String(resolution.canonical_product_name||""),
             reasons:Array.isArray(resolution.mismatch_reasons)?resolution.mismatch_reasons:[],
             sources:sourceList,candidateCount:0,researchRunId:String(item.id),researchedAt:String(item.created_at)
           });
@@ -37,36 +41,81 @@ export function CatalogueAIBatchResearch({session,rows,isAdmin}:{session:AuthSes
     if(isAdmin&&rows.length)void load();else setResults([]);
     return()=>{live=false;};
   },[session,rows,isAdmin]);
-  const queue=useMemo(()=>rows.filter(row=>row.product_name&&!row.decision&&!row.selected_product_id&&row.match_status!=="approved"&&row.match_status!=="skipped").slice(0,10),[rows]);
+  const queue=useMemo(()=>rows.filter(eligible).slice(0,10),[rows]);
   if(!isAdmin||!rows.length)return null;
-  const run=async()=>{
-    setBusy(true);setError("");setResults([]);
-    const completed:BatchResult[]=[];
+
+  const researchOne=async(row:StagedRow):Promise<BatchResult>=>{
+    const base={rowId:String(row.id),rowNumber:Number(row.row_number||0),productName:String(row.product_name||""),companyName:String(row.company_name||"")};
     try{
-      for(const row of queue){
-        const base={rowId:String(row.id),rowNumber:Number(row.row_number||0),productName:String(row.product_name||""),companyName:String(row.company_name||"")};
-        try{
-          const found=await searchDistributorCatalogueMasterProducts(session,base.productName);
-          const candidates=(found||[]).map((x:any)=>({id:x.id,product_name:x.name,company_name:x.companies?.name||x.subsidiary_companies?.name||"",strength_concentration:x.strength_text||[x.strength_value,x.strength_unit].filter(Boolean).join(" "),dosage_form:x.dosage_form,release_type:x.release_type,composition:x.composition,active_ingredients:x.composition,product_variant:x.product_variant}));
-          const response=await fetch(API_URL,{method:"POST",headers:{apikey:PUBLIC_API_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({import_row_id:base.rowId,candidate:{product_name:base.productName,company_name:base.companyName,strength:row.strength||"",dosage_form:row.dosage_form||"",composition:row.composition||"",release_type:row.release_type||"",pack_size:row.pack_size||""},master_candidates:candidates})});
-          const data=await response.json();
-          if(!response.ok)throw new Error(data.error||"AI research request failed.");
-          const r=data.resolution||{};
-          completed.push({...base,status:String(r.match_status||"REVIEW_REQUIRED"),confidence:Number(r.confidence||0),canonicalName:String(r.canonical_product_name||""),reasons:Array.isArray(r.mismatch_reasons)?r.mismatch_reasons:[],sources:Array.isArray(data.sources)?data.sources:[],candidateCount:candidates.length,researchRunId:data.research_run_id||undefined,researchedAt:data.researched_at||undefined});
-        }catch(e){completed.push({...base,status:"ERROR",confidence:0,canonicalName:"",reasons:[],sources:[],candidateCount:0,error:e instanceof Error?e.message:"Research failed"});}
-        setResults([...completed]);
+      const found=await searchDistributorCatalogueMasterProducts(session,base.productName);
+      const candidates=(found||[]).map((x:any)=>({id:x.id,product_name:x.name,company_name:x.companies?.name||x.subsidiary_companies?.name||"",strength_concentration:x.strength_text||[x.strength_value,x.strength_unit].filter(Boolean).join(" "),dosage_form:x.dosage_form,release_type:x.release_type,composition:x.composition,active_ingredients:x.composition,product_variant:x.product_variant}));
+      const response=await fetch(API_URL,{method:"POST",headers:{apikey:PUBLIC_API_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({import_row_id:base.rowId,candidate:{product_name:base.productName,company_name:base.companyName,strength:row.strength||"",dosage_form:row.dosage_form||"",composition:row.composition||"",release_type:row.release_type||"",pack_size:row.pack_size||""},master_candidates:candidates})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||"AI research request failed.");
+      const r=data.resolution||{};
+      return {...base,status:String(r.match_status||"REVIEW_REQUIRED"),confidence:Number(r.confidence||0),canonicalName:String(r.canonical_product_name||""),reasons:Array.isArray(r.mismatch_reasons)?r.mismatch_reasons:[],sources:Array.isArray(data.sources)?data.sources:[],candidateCount:candidates.length,researchRunId:data.research_run_id||undefined,researchedAt:data.researched_at||undefined};
+    }catch(e){return {...base,status:"ERROR",confidence:0,canonicalName:"",reasons:[],sources:[],candidateCount:0,error:e instanceof Error?e.message:"Research failed"};}
+  };
+  const runRows=async(targetRows:StagedRow[],totalRows=targetRows.length)=>{
+    setBusy(true);setError("");stopRef.current=false;setProgress({done:0,total:totalRows,skipped:0});
+    const completed:BatchResult[]=[];let done=0,skipped=0;
+    try{
+      for(const row of targetRows){
+        if(stopRef.current)break;
+        const result=await researchOne(row);
+        completed.push(result);done++;
+        setResults(previous=>[...previous.filter(item=>item.rowId!==result.rowId),result].slice(-100));
+        setProgress({done,total:totalRows,skipped});
       }
-    }finally{setBusy(false);}
+    }finally{
+      setBusy(false);
+      setProgress({done,total:totalRows,skipped});
+    }
+    return {done,skipped,stopped:stopRef.current};
+  };
+  const runCurrent=async()=>{await runRows(queue,queue.length);};
+  const runEntireCatalogue=async()=>{
+    if(!sessionId)return;
+    setBusy(true);setError("");stopRef.current=false;setResults([]);
+    let done=0,skipped=0;let totalRows=0;
+    try{
+      const first=await fetchDistributorCatalogueImportPage(session,sessionId,1,PAGE_SIZE,"all","");
+      totalRows=Number(first?.total_count||0);
+      const pages=Math.ceil(totalRows/PAGE_SIZE);
+      setProgress({done,total:totalRows,skipped});
+      for(let page=1;page<=pages;page++){
+        if(stopRef.current)break;
+        const payload=page===1?first:await fetchDistributorCatalogueImportPage(session,sessionId,page,PAGE_SIZE,"all","");
+        const pageRows:StagedRow[]=Array.isArray(payload?.rows)?payload.rows:[];
+        const eligibleRows=pageRows.filter(eligible);
+        const historyParts=await Promise.all(Array.from({length:Math.ceil(pageRows.length/100)},(_,i)=>getCatalogueAIResearchHistory(session,pageRows.slice(i*100,(i+1)*100).map(row=>String(row.id)))));
+        const researchedIds=new Set(historyParts.flat().map((item:any)=>String(item.import_row_id)));
+        for(const row of eligibleRows){
+          if(stopRef.current)break;
+          if(researchedIds.has(String(row.id))){skipped++;continue;}
+          const result=await researchOne(row);done++;
+          setResults(previous=>[...previous.filter(item=>item.rowId!==result.rowId),result].slice(-100));
+          setProgress({done,total:totalRows,skipped});
+        }
+        setProgress({done,total:totalRows,skipped});
+      }
+    }catch(e){setError(e instanceof Error?e.message:"The full-catalogue research run stopped because a page could not be loaded.");}
+    finally{setBusy(false);setProgress({done,total:totalRows,skipped});}
   };
   const safe=results.filter(r=>r.status==="EXACT_MATCH"&&r.confidence>=0.98);
   return <section style={{border:"1px solid #dbe4ec",borderRadius:12,padding:16,margin:"14px 0",background:"#f9fbfd"}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}>
-      <div><p className="eyebrow">ADMIN · PAGE-LEVEL BATCH</p><h3 style={{margin:"4px 0"}}>AI research for staged catalogue rows</h3><p className="muted">Researches up to 10 unresolved rows from this page against web sources and the published master. Results are suggestions only; this batch does not link, create, approve or publish records.</p></div>
-      <button className="primary-button" disabled={busy||!queue.length} onClick={()=>void run()}>{busy?"Researching rows…":`Research next ${queue.length} rows`}</button>
+      <div><p className="eyebrow">ADMIN · CATALOGUE INTELLIGENCE</p><h3 style={{margin:"4px 0"}}>AI research for staged catalogue rows</h3><p className="muted">Research is evidence only. It never links, creates, approves or publishes products. Full-catalogue runs resume safely by skipping rows with saved research history.</p></div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <button className="outline-button" disabled={busy||!queue.length} onClick={()=>void runCurrent()}>{busy?"Research running…":`Research next ${queue.length} rows on this page`}</button>
+        <button className="primary-button" disabled={busy||!sessionId} onClick={()=>void runEntireCatalogue()}>{busy?"Processing catalogue…":"Research entire catalogue"}</button>
+        {busy&&<button className="outline-button" onClick={()=>{stopRef.current=true;}}>Pause after current row</button>}
+      </div>
     </div>
+    {busy&&<p><b>Progress:</b> {progress.done.toLocaleString("en-IN")} researched · {progress.skipped.toLocaleString("en-IN")} already researched · {progress.total.toLocaleString("en-IN")} staged rows total. Keep this page open while processing.</p>}
     {error&&<p className="auth-error">{error}</p>}
     {results.length>0&&<div style={{marginTop:12}}>
-      <p><b>Completed:</b> {results.length} · <b>High-confidence exact suggestions:</b> {safe.length} · <b>Review / no match / errors:</b> {results.length-safe.length}</p>
+      <p><b>Results shown:</b> {results.length} · <b>High-confidence exact suggestions:</b> {safe.length} · <b>Review / no match / errors:</b> {results.length-safe.length}</p>
       <div style={{display:"grid",gap:8}}>
         {results.map(r=><article key={r.rowId} style={{background:"#fff",border:"1px solid #e2e8f0",borderRadius:9,padding:10}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b>Row {r.rowNumber||"—"} · {r.productName}</b><span className="status-pill">{r.status.replaceAll("_"," ")} · {Math.round(r.confidence*100)}%</span></div>
@@ -76,7 +125,7 @@ export function CatalogueAIBatchResearch({session,rows,isAdmin}:{session:AuthSes
           {!!r.sources.length&&<details><summary>{r.sources.length} web sources</summary><ul>{r.sources.map((source,i)=><li key={i}><a href={source.url} target="_blank" rel="noreferrer">{source.title||source.url}</a></li>)}</ul></details>}
         </article>)}
       </div>
-      <p className="muted">Research history is saved against each staged row for administrator review. It remains evidence only: it does not create or approve products, change catalogue decisions, or publish distributor records.</p>
+      <p className="muted">Research history is saved against each staged row. It remains evidence only: no catalogue decision or product master record is changed.</p>
     </div>}
   </section>;
 }
