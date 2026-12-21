@@ -1013,6 +1013,25 @@ export async function fetchAdminCompanyEntityRelationships(session:AuthSession){
 export async function updateAdminCompanyEntityRelationship(session:AuthSession,id:string,status:"unverified"|"pending"|"verified"|"rejected"){
  return apiRequest("company_entity_relationships?id=eq."+encodeURIComponent(id),session,"PATCH",{verification_status:status,is_published:status==="verified"});
 }
+export function normalizeCompanyLegalName(value:string){
+ let words=String(value||"").normalize("NFKC").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").replace(/\\s+/g," ").trim().split(" ").filter(Boolean);
+ const suffixes=["private limited","pvt ltd","pvt limited","private ltd","limited","ltd","llp","llc","inc","incorporated","corporation","corp","company","co"].map(x=>x.split(" "));
+ while(words.length){const suffix=suffixes.sort((a,b)=>b.length-a.length).find(x=>words.length>x.length&&x.every((w,i)=>words[words.length-x.length+i]===w));if(!suffix)break;words=words.slice(0,-suffix.length);}
+ return words.join(" ");
+}
+export async function fetchAdminCompanyNameAliases(session:AuthSession,companyId:string){
+ if(!companyId)return [];
+ return apiRequest("company_name_aliases?select=id,company_id,alias_name,normalized_name,alias_type,source_url,verification_status,verified_by,verified_at,created_at&company_id=eq."+encodeURIComponent(companyId)+"&order=created_at.desc&limit=200",session);
+}
+export async function createAdminCompanyNameAlias(session:AuthSession,payload:{company_id:string;alias_name:string;alias_type:"former_legal_name"|"trading_name"|"known_alias";source_url:string}){
+ const aliasName=payload.alias_name.trim(),normalized=normalizeCompanyLegalName(aliasName);
+ if(normalized.length<2)throw new Error("Enter a valid company alias.");
+ if(!/^https?:\\/\\//i.test(payload.source_url.trim()))throw new Error("Add the evidence URL for this alias.");
+ return apiRequest("company_name_aliases",session,"POST",{...payload,alias_name:aliasName,normalized_name:normalized,verification_status:"unverified"});
+}
+export async function updateAdminCompanyNameAliasVerification(session:AuthSession,id:string,status:"verified"|"rejected"|"unverified"){
+ return apiRequest("rpc/admin_set_company_name_alias_verification",session,"POST",{p_alias_id:id,p_status:status});
+}
 export async function fetchAdminDirectoryEntities(session:AuthSession,table:DirectoryEntityTable,query=""){
   const params=["select=*","limit=1000","order=name.asc"];
   if(query.trim()){
