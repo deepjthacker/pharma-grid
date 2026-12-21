@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AuthSession } from "./supabase";
-import { fetchDistributorCatalogueImportPage, getCatalogueAIResearchHistory, searchDistributorCatalogueMasterProducts } from "./supabase";
+import { adminReviewDistributorCatalogueProposal, fetchDistributorCatalogueImportPage, getCatalogueAIResearchHistory, searchDistributorCatalogueMasterProducts } from "./supabase";
 
-type BatchResult = { rowId:string; rowNumber:number; productName:string; companyName:string; status:string; confidence:number; canonicalName:string; reasons:string[]; sources:any[]; candidateCount:number; researchRunId?:string; researchedAt?:string; error?:string };
+type BatchResult = { rowId:string; rowNumber:number; productName:string; companyName:string; status:string; confidence:number; canonicalName:string; reasons:string[]; sources:any[]; candidateCount:number; researchRunId?:string; researchedAt?:string; matchedCanonicalId?:string|null; error?:string };
 type StagedRow = Record<string,any>;
 const API_URL="https://kbpxncgwevpyynyfqaxo.supabase.co/functions/v1/catalogue-ai-research";
 const PUBLIC_API_KEY="sb_publishable_1XroH7k81CLV3ysQ-gpYvw_nmUWs3AC";
@@ -13,6 +13,7 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
   const [busy,setBusy]=useState(false);
   const [results,setResults]=useState<BatchResult[]>([]);
   const [error,setError]=useState("");
+  const [linkingRowId,setLinkingRowId]=useState<string|null>(null);
   const [progress,setProgress]=useState({done:0,total:0,skipped:0});
   const stopRef=useRef(false);
   useEffect(()=>{
@@ -32,7 +33,7 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
             companyName:String(row?.company_name||""),status:String(resolution.match_status||"REVIEW_REQUIRED"),
             confidence:Number(resolution.confidence||0),canonicalName:String(resolution.canonical_product_name||""),
             reasons:Array.isArray(resolution.mismatch_reasons)?resolution.mismatch_reasons:[],
-            sources:sourceList,candidateCount:0,researchRunId:String(item.id),researchedAt:String(item.created_at)
+            sources:sourceList,candidateCount:0,researchRunId:String(item.id),researchedAt:String(item.created_at),matchedCanonicalId:resolution.matched_canonical_id?String(resolution.matched_canonical_id):null
           });
         }
         setResults([...byId.values()]);
@@ -53,7 +54,7 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||"AI research request failed.");
       const r=data.resolution||{};
-      return {...base,status:String(r.match_status||"REVIEW_REQUIRED"),confidence:Number(r.confidence||0),canonicalName:String(r.canonical_product_name||""),reasons:Array.isArray(r.mismatch_reasons)?r.mismatch_reasons:[],sources:Array.isArray(data.sources)?data.sources:[],candidateCount:candidates.length,researchRunId:data.research_run_id||undefined,researchedAt:data.researched_at||undefined};
+      return {...base,status:String(r.match_status||"REVIEW_REQUIRED"),confidence:Number(r.confidence||0),canonicalName:String(r.canonical_product_name||""),reasons:Array.isArray(r.mismatch_reasons)?r.mismatch_reasons:[],sources:Array.isArray(data.sources)?data.sources:[],candidateCount:candidates.length,researchRunId:data.research_run_id||undefined,researchedAt:data.researched_at||undefined,matchedCanonicalId:r.matched_canonical_id?String(r.matched_canonical_id):null};
     }catch(e){return {...base,status:"ERROR",confidence:0,canonicalName:"",reasons:[],sources:[],candidateCount:0,error:e instanceof Error?e.message:"Research failed"};}
   };
   const runRows=async(targetRows:StagedRow[],totalRows=targetRows.length)=>{
@@ -102,6 +103,15 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
     }catch(e){setError(e instanceof Error?e.message:"The full-catalogue research run stopped because a page could not be loaded.");}
     finally{setBusy(false);setProgress({done,total:totalRows,skipped});}
   };
+  const linkSuggested=async(result:BatchResult)=>{
+    if(!result.matchedCanonicalId||result.status!=="EXACT_MATCH"||result.confidence<0.98)return;
+    setLinkingRowId(result.rowId);setError("");
+    try{
+      await adminReviewDistributorCatalogueProposal(session,result.rowId,"linked_existing","Administrator accepted the evidence-backed AI exact-match suggestion.",result.matchedCanonicalId);
+      setResults(previous=>previous.map(item=>item.rowId===result.rowId?{...item,status:"LINKED_EXISTING",reasons:[...item.reasons,"Administrator linked the suggested canonical product."]}:item));
+    }catch(e){setError(e instanceof Error?e.message:"Could not link the suggested canonical product. The catalogue row remains unchanged.");}
+    finally{setLinkingRowId(null);}
+  };
   const safe=results.filter(r=>r.status==="EXACT_MATCH"&&r.confidence>=0.98);
   return <section style={{border:"1px solid #dbe4ec",borderRadius:12,padding:16,margin:"14px 0",background:"#f9fbfd"}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}>
@@ -121,6 +131,7 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
           <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b>Row {r.rowNumber||"—"} · {r.productName}</b><span className="status-pill">{r.status.replaceAll("_"," ")} · {Math.round(r.confidence*100)}%</span></div>
           <small className="muted">{r.companyName||"Source company not supplied"} · {r.candidateCount?`${r.candidateCount} master candidates · `:""}{r.canonicalName||"No canonical name verified"} · {r.researchedAt?new Date(r.researchedAt).toLocaleString("en-IN"):"Just researched"}</small>{r.researchRunId&&<small className="muted">Saved research record: {r.researchRunId}</small>}
           {r.error&&<p className="auth-error">{r.error}</p>}
+          {r.status==="EXACT_MATCH"&&r.confidence>=0.98&&r.matchedCanonicalId&&<button className="outline-button" disabled={busy||!!linkingRowId} onClick={()=>void linkSuggested(r)}>{linkingRowId===r.rowId?"Linking…":"Accept AI suggestion & link existing product"}</button>}
           {!!r.reasons.length&&<ul>{r.reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul>}
           {!!r.sources.length&&<details><summary>{r.sources.length} web sources</summary><ul>{r.sources.map((source,i)=><li key={i}><a href={source.url} target="_blank" rel="noreferrer">{source.title||source.url}</a></li>)}</ul></details>}
         </article>)}
