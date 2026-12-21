@@ -178,6 +178,6 @@ The research functions use manual redirect handling for source-page fetches, rej
 
 ### Research request input limits
 
-- The catalogue research Edge Function rejects request bodies larger than 200 KB, including when the declared content length is absent or inaccurate.
+- The catalogue research Edge Function rejects request bodies larger than 200 KB using bounded streaming reads, including when the declared content length is absent or inaccurate.
 - Master candidates are capped at 12 and reduced to an explicit field allowlist with bounded string and array lengths before they enter the model prompt. This prevents unrelated client-supplied fields or oversized candidate payloads from expanding the prompt or being treated as trusted context.
 - The browser remains an untrusted caller: the function independently validates administrator identity and confirms the staged row's product/company identity before saving research history.
