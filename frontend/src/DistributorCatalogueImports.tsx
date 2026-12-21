@@ -62,6 +62,7 @@ async function pdfMatrix(file:File):Promise<string[][]>{
   const pdf=await (pdfjsLib as any).getDocument({data}).promise;
   const matrix:string[][]=[];
   for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+    matrix.push(["__SOURCE_PAGE__",String(pageNo)]);
     const page=await pdf.getPage(pageNo);const content=await page.getTextContent();
     const items=(content.items||[]).filter((item:any)=>String(item.str||"").trim()).map((item:any)=>({text:String(item.str).trim(),x:Number(item.transform?.[4]||0),y:Number(item.transform?.[5]||0),width:Number(item.width||0)}));
     const lines:{y:number;items:any[]}[]=[];
