@@ -71,7 +71,7 @@ async function pdfMatrix(file:File):Promise<string[][]>{
       matrix.push(["__SOURCE_PAGE__",String(pageNo)]);
       const page=await pdf.getPage(pageNo);const content=await page.getTextContent();
       const items=(content.items||[]).filter((item:any)=>String(item.str||"").trim()).map((item:any)=>({text:String(item.str).trim(),x:Number(item.transform?.[4]||0),y:Number(item.transform?.[5]||0),width:Number(item.width||0)}));
-      if(items.length<3){
+      if(items.length<8||items.reduce((sum:number,item:any)=>sum+String(item.text||"").length,0)<100){
         if(!ocrWorker)ocrWorker=await createWorker("eng");
         const viewport=page.getViewport({scale:1.8});
         const canvas=document.createElement("canvas");
@@ -225,7 +225,7 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
       const lowerName=file.name.toLowerCase();
       const ext=lowerName.endsWith(".pdf")?"pdf":lowerName.endsWith(".xlsx")?"xlsx":"csv";
       if(file.size>20*1024*1024)throw new Error("Maximum PDF/Excel/CSV upload size is 20 MB.");
-      const matrix=ext==="pdf"?await pdfMatrix(file):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\uFEFF/,""));
+      if(ext==="pdf")setMessage("Extracting PDF text; scanned pages will use browser OCR. Large catalogues may take several minutes.");\n      const matrix=ext==="pdf"?await pdfMatrix(file):ext==="xlsx"?xlsxMatrix(await file.arrayBuffer()):csvMatrix((await file.text()).replace(/^\uFEFF/,""));
       const staged=parseRows(matrix,fileHash);const sessionId=crypto.randomUUID();
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120)||("catalogue."+ext);
       const filePath=selectedAccount+"/"+sessionId+"/"+safeName;
