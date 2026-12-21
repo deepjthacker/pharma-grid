@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { searchPublicWeb } from "../_shared/web-search.ts";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -64,8 +65,8 @@ Deno.serve(async(req:Request)=>{
     candidates=(data||[]).map(item=>({id:item.id,name:item.name,verification_status:item.verification_status}));
   }
 
-  const braveKey=Deno.env.get("BRAVE_SEARCH_API_KEY"),openaiKey=Deno.env.get("OPENAI_API_KEY");
-  if(!braveKey||!openaiKey)return reply(503,{error:"External research is not configured. Add BRAVE_SEARCH_API_KEY and OPENAI_API_KEY as Supabase Edge Function secrets."});
+  const openaiKey=Deno.env.get("OPENAI_API_KEY");
+  if(!openaiKey)return reply(503,{error:"AI analysis is not configured. Add OPENAI_API_KEY as a Supabase Edge Function secret. Web discovery itself uses a free keyless search provider."});
   const queries=[
     '"'+companyName+'" official pharmaceutical company India',
     '"'+companyName+'" official website headquarters contact',
@@ -73,16 +74,12 @@ Deno.serve(async(req:Request)=>{
   ];
   const sources:any[]=[];
   for(const query of queries){
-    try{
-      const response=await fetch("https://api.search.brave.com/res/v1/web/search?q="+encodeURIComponent(query)+"&count=6",{headers:{"X-Subscription-Token":braveKey,"Accept":"application/json"}});
-      if(!response.ok)continue;
-      const data=await response.json();
-      for(const item of data.web?.results||[]){
-        const link=clean(item.url,1000);
-        if(link&&!sources.some(source=>source.url===link))sources.push({title:clean(item.title,240),url:link,snippet:clean(item.description,900)});
-      }
-    }catch{}
+    const hits=await searchPublicWeb(query,8);
+    for(const hit of hits){
+      if(!sources.some(source=>source.url===hit.url))sources.push({title:clean(hit.title,240),url:clean(hit.url,1000),snippet:clean(hit.snippet,900),search_provider:hit.provider});
+    }
   }
+  if(!sources.length)return reply(502,{error:"The free public web search providers returned no results. Retry later; no search API key is required."});
   for(const source of sources.slice(0,8)){
     try{
       const parsed=new URL(source.url);
@@ -134,7 +131,7 @@ Deno.serve(async(req:Request)=>{
 
   const model=clean(Deno.env.get("CATALOGUE_RESEARCH_MODEL")||"gpt-4.1-mini",100);
   const {data:saved,error:saveError}=await admin.from("universal_import_company_research_runs").insert({
-    batch_id:row.batch_id,import_row_id:row.id,requested_by:userData.user.id,provider:"openai+brave",model,resolution,sources
+    batch_id:row.batch_id,import_row_id:row.id,requested_by:userData.user.id,provider:"openai+keyless-web-search",model,resolution,sources
   }).select("id,created_at").single();
   if(saveError)return reply(500,{error:"Research completed but could not be saved to company-directory history."});
   return reply(200,{research_run_id:saved.id,researched_at:saved.created_at,resolution,sources,company_master_write_performed:false,write_performed:false});
