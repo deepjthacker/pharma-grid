@@ -521,9 +521,9 @@ export async function fetchAdminDistributors(session:AuthSession){
     fetchAll("distributor_memberships?select=account_id,membership_status,created_at&order=created_at.desc")
   ]);
   const byAccount=new Map<string,any>((profiles||[]).map((profile:any)=>[profile.account_id,profile] as [string,any]));
-  const membershipByAccount=new Map<string,string>();
-  for(const membership of memberships||[]) if(!membershipByAccount.has(membership.account_id)) membershipByAccount.set(membership.account_id,membership.membership_status);
-  return (accounts||[]).map((account:any)=>({...account,...(byAccount.get(account.id)||{}),login_status:membershipByAccount.get(account.id)||"not_invited"}));
+  const membershipByAccount=new Map<string,{status:string;created_at:string|null}>();
+  for(const membership of memberships||[]) if(!membershipByAccount.has(membership.account_id)) membershipByAccount.set(membership.account_id,{status:membership.membership_status,created_at:membership.created_at||null});
+  return (accounts||[]).map((account:any)=>{const membership=membershipByAccount.get(account.id);return {...account,...(byAccount.get(account.id)||{}),login_status:membership?.status||"not_invited",invitation_sent_at:membership?.status==="invited"?membership.created_at:null};});
 }
 export async function fetchAdminDistributorImportRows(session:AuthSession){
   const rows:any[]=[];let offset=0;const pageSize=500;
