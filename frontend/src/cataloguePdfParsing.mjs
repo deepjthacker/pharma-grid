@@ -65,7 +65,10 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
         // A single heading is ambiguous in a two-column page: do not copy it
         // across both sides. Preserve it on the side indicated by its cell slot.
         const at = row.findIndex(cell => isLikelyCompanyHeading(cell));
-        if (at >= 2) rightCompany = labels[0]; else leftCompany = labels[0];
+        // Some PDF text layers collapse each half-page into one cell (two cells total),
+        // while others expose Sr./Name/Pack as separate cells (four or more).
+        const rightSide = row.length <= 2 ? at >= 1 : at >= 2;
+        if (rightSide) rightCompany = labels[0]; else leftCompany = labels[0];
       }
       continue;
     }
