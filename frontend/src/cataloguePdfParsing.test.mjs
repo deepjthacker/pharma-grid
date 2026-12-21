@@ -104,3 +104,15 @@ test("does not attach an unpositioned single-cell continuation to an arbitrary p
  assert.equal(result[1][0],"PRODUCT A");
  assert.equal(result[2][0],"PRODUCT B");
 });
+
+test("keeps left and right identity when each full catalogue column is collapsed into one cell",()=>{
+ const matrix=[
+  ["Sr. Name Pur Pack","Sr. Name Pur Pack"],
+  ["__SOURCE_PAGE__","108"],
+  ["LEFT PHARMA","RIGHT PHARMA"],
+  ["1 LEFT TABLET 1X10TAB","1 RIGHT CAPSULE 10X10"]
+ ];
+ const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
+ assert.deepEqual(result[1],["LEFT TABLET","LEFT PHARMA","1X10TAB","108","left"]);
+ assert.deepEqual(result[2],["RIGHT CAPSULE","RIGHT PHARMA","10X10","108","right"]);
+});
