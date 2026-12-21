@@ -16,6 +16,7 @@ import {
 } from "./supabase";
 import { FileSpreadsheet, RefreshCw, Search, ChevronLeft, ChevronRight, UploadCloud, Save, CheckCircle2, Trash2 } from "lucide-react";
 import { isCatalogueCandidateCompatible } from "./productMatching.mjs";
+import { classifyDistributorPdfMatrix, normalizeBulkStockMatrix } from "./cataloguePdfParsing.mjs";
 
 type ImportRow = Record<string, any>;
 const aliases:Record<string,string[]> = {
@@ -71,6 +72,9 @@ async function pdfMatrix(file:File):Promise<string[][]>{
     }
   }
   if(!matrix.length)throw new Error("No selectable text was found in this PDF. It may be a scanned/image-only document; OCR support is a later extraction stage.");
+  const layout=classifyDistributorPdfMatrix(matrix);
+  if(layout==="bulk_stock")return normalizeBulkStockMatrix(matrix);
+  if(layout==="company_directory")throw new Error("This PDF is a distributor company directory, not a product catalogue. It has been identified correctly but cannot be imported through Product Catalogue Imports yet. A dedicated company-directory importer is still required.");
   const headerIndex=matrix.findIndex(row=>row.some(cell=>["productname","product","medicinename","name"].includes(norm(cell)))&&row.length>=2);
   if(headerIndex<0)throw new Error("PDF text was extracted, but a product table header could not be identified. Use a text-based catalogue with column headings such as Product Name, Company, Strength and MRP.");
   return matrix.slice(headerIndex);
