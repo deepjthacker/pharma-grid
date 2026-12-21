@@ -49,3 +49,15 @@ test("does not carry a bulk-stock company across a page boundary",()=>{
 test("preserves bulk-stock rows with missing company context for administrator review",()=>{
  assert.deepEqual(normalizeBulkStockMatrix([["Name","Stock"],["PRODUCT A","123"]]),[["Product Name","Company Name","Source Section"],["PRODUCT A","",""]]);
 });
+
+test("assigns a single company heading in a collapsed two-cell row to the right column",()=>{
+ const matrix=[
+  ["Sr.","Name","Pur Pack Sr.","Name","Pur Pack"],
+  ["__SOURCE_PAGE__","104"],
+  ["","RIGHT PHARMA"],
+  ["1 LEFT PRODUCT","1X10","1 RIGHT PRODUCT","1X10"]
+ ];
+ const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
+ assert.equal(result[1][1],"RIGHT PHARMA");
+ assert.equal(result[1][4],"right");
+});
