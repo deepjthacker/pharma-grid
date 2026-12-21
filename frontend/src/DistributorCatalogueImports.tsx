@@ -79,8 +79,8 @@ async function pdfMatrix(file:File):Promise<string[][]>{
         if(!context)throw new Error("The browser could not create a canvas for scanned-PDF OCR.");
         canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
         await page.render({canvasContext:context,viewport}).promise;
-        const recognized=await ocrWorker.recognize(canvas);
-        const ocrLines=(recognized.data.lines||[]).filter((line:any)=>String(line.text||"").trim()).map((line:any)=>({text:String(line.text).trim(),x:Number(line.bbox?.x0||0),y:Number(line.bbox?.y0||0),right:Number(line.bbox?.x1||0)}));
+        const recognized=await ocrWorker.recognize(canvas,{}, {blocks:true});
+        const ocrLines=(recognized.data.blocks||[]).flatMap((block:any)=>block.paragraphs||[]).flatMap((paragraph:any)=>paragraph.lines||[]).filter((line:any)=>String(line.text||"").trim()).map((line:any)=>({text:String(line.text).trim(),x:Number(line.bbox?.x0||0),y:Number(line.bbox?.y0||0),right:Number(line.bbox?.x1||0)}));
         const grouped:{y:number;items:any[]}[]=[];
         for(const item of ocrLines.sort((a:any,b:any)=>a.y-b.y||a.x-b.x)){
           let line=grouped.find(x=>Math.abs(x.y-item.y)<=12);
