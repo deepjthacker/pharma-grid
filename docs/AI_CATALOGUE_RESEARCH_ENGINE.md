@@ -34,7 +34,7 @@ The code is committed to the draft PR branch under `supabase/functions/catalogue
 ## Current limitations
 - Scanned PDF pages now fall back to browser-side English OCR using Tesseract.js after PDF.js detects sparse or absent selectable text. OCR quality depends on scan clarity; review remains mandatory.
 - Full-catalogue research is browser-driven rather than a durable server-side job queue. A browser close or expired session stops the run; saved row history allows it to resume later.
-- Master candidate retrieval is automated but currently uses product-name token search and a maximum of 30 published products. Company aliases, ingredient expansion, brand hierarchy, and broader candidate recall remain to be implemented.
+- Master candidate retrieval is automated but currently uses product-name token search and a maximum of 30 published products. Legal company-name normalization now handles punctuation, ampersands and common legal suffixes (Pvt Ltd, Private Limited, Ltd, LLP, etc.) for exact-name comparison only. It deliberately does not equate parent companies, subsidiaries, divisions, brand owners or distributors. Broader historical-name/brand-alias resolution and candidate recall remain to be implemented.
 - External research quality depends on the configured search provider, source availability, and model. Human review remains required for ambiguous or conflicting identity.
 - The full-catalogue runner passed GitHub Actions validation on commit `b278b24aed9db001f449ce1b5edff60960997e7d`. The OCR integration is under CI validation on the current branch. A controlled staging invocation is still required after the database migration and provider secrets are configured.
 
@@ -79,3 +79,10 @@ The keyless DuckDuckGo adapter submits browser-like form requests to the Lite en
 ## External request and response limits
 
 The research functions use manual redirect handling for source-page fetches, reject unsafe URL forms and private/local IP literals before fetching, accept only HTML/plain-text pages, cap extracted page content to 180 KB, and apply per-page request timeouts. Response bodies are read through a bounded streaming reader that cancels the remainder after the configured byte limit. OpenAI analysis requests also have a request timeout. These controls reduce oversized-response and hanging-request risks; they do not constitute full DNS-rebinding protection for arbitrary public hostnames.
+
+
+## Legal company identity safeguards
+- `company-identity.ts` applies conservative legal-name normalization for punctuation, ampersands and common legal suffixes.
+- An AI-proposed exact match is accepted only when the staged name and supplied candidate name agree after that normalization, in addition to the independent evidence, candidate-ID and confidence gates.
+- Parent, subsidiary, division, brand-owner, manufacturer, marketing-authorization-holder, distributor and CFA roles remain distinct. Similar names alone do not create an alias or hierarchy link.
+- Tests cover common Indian legal suffix variants and ensure distinct entities remain distinct.
