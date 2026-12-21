@@ -823,6 +823,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const [status,setStatus]=useState("unverified");
   const [published,setPublished]=useState(false);
   const [officialWebsite,setOfficialWebsite]=useState("");
+  const [companyType,setCompanyType]=useState("unknown");
   const [headquartersCity,setHeadquartersCity]=useState("");
   const [headquartersState,setHeadquartersState]=useState("");
   const [headquartersCountry,setHeadquartersCountry]=useState("");
@@ -860,6 +861,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     void loadAliases(row?.id||"");setStatus(row?.verification_status||"unverified");setPublished(Boolean(row?.is_published));
     setParentId(kind==="subsidiary_companies"?(row?.parent_company_id||""):kind==="divisions"?(row?.subsidiary_company_id||""):(row?.division_id||""));
     setCompanyId(row?.company_id||"");
+    setCompanyType((row as any)?.company_type||"unknown");
     setOfficialWebsite((row as any)?.official_website_url||"");
     setHeadquartersCity((row as any)?.headquarters_city||"");
     setHeadquartersState((row as any)?.headquarters_state||"");
@@ -880,6 +882,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     const payload:any={name:name.trim(),normalized_name:normalized,verification_status:status,is_published:published};
     if(kind==="companies"){
+      payload.company_type=companyType;
       payload.official_website_url=officialWebsite.trim()||null;
       payload.headquarters_city=headquartersCity.trim()||null;
       payload.headquarters_state=headquartersState.trim()||null;
@@ -919,6 +922,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
         <label>Official name<input value={name} onChange={e=>setName(e.target.value)} placeholder={"Enter "+title.toLowerCase()+" name"}/></label>
         {kind==="companies"&&<div className="directory-company-official-fields">
           <h4>Official company details</h4>
+          <label>Company operating role<select value={companyType} onChange={e=>setCompanyType(e.target.value)}><option value="unknown">Unknown / not verified</option><option value="manufacturer">Manufacturer</option><option value="legal_manufacturer">Legal manufacturer</option><option value="marketing_authorization_holder">Marketing authorization holder (MAH)</option><option value="parent_company">Parent company</option><option value="subsidiary">Subsidiary</option><option value="distributor">Distributor</option><option value="cfa">Carrying & forwarding agent (CFA)</option><option value="division">Division</option><option value="brand_owner">Brand owner</option></select></label>
           <label>Official website<input type="url" value={officialWebsite} onChange={e=>setOfficialWebsite(e.target.value)} placeholder="https://www.company.com"/></label>
           <div className="directory-company-field-row"><label>Headquarters city<input value={headquartersCity} onChange={e=>setHeadquartersCity(e.target.value)} placeholder="City"/></label><label>Headquarters state<input value={headquartersState} onChange={e=>setHeadquartersState(e.target.value)} placeholder="State / region"/></label></div>
           <label>Headquarters country<input value={headquartersCountry} onChange={e=>setHeadquartersCountry(e.target.value)} placeholder="Country"/></label>
