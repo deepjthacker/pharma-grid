@@ -34,3 +34,12 @@ The code is committed to the draft PR branch under `supabase/functions/catalogue
 - The UI currently accepts master candidates as a JSON array; automatic retrieval of candidates from the 70k+ master catalogue is a subsequent integration step.
 - External research quality depends on the configured search provider, source availability, and model. Human review remains required for ambiguous or conflicting identity.
 - This implementation needs CI validation and a controlled staging invocation after secrets are configured.
+
+
+## Persistent administrator research history
+
+The page-level batch workflow attaches each research request to its staged import row. The Edge Function verifies that the supplied row exists and that its product name matches the request, then stores the resolution JSON and source metadata in `catalogue_ai_research_runs` using the service role. The migration is `20261221180000_persist_catalogue_ai_research_history.sql`.
+
+The table is append-only from the application perspective: authenticated users receive SELECT only, guarded by an administrator-role RLS policy. The Edge Function is the only application writer. Research history is evidence, not an approval, match decision, product creation, or catalogue publication. Deleting an import row/session cascades its attached research history.
+
+The batch UI reloads the latest research record per staged row after page navigation or refresh. The Edge Function response distinguishes `research_history_saved` from `catalogue_write_performed`; no product or distributor catalogue record is changed by research.
