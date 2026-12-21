@@ -810,7 +810,11 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const [divisions,setDivisions]=useState<Row[]>([]);
   const [subsidiaries,setSubsidiaries]=useState<Row[]>([]);
   const [companyRelationships,setCompanyRelationships]=useState<any[]>([]);
-  const [companyAliases,setCompanyAliases]=useState<any[]>([]);\n  const [aliasName,setAliasName]=useState("");\n  const [aliasType,setAliasType]=useState<"former_legal_name"|"trading_name"|"known_alias">("former_legal_name");\n  const [aliasSource,setAliasSource]=useState("");\n  const [aliasBusy,setAliasBusy]=useState(false);
+  const [companyAliases,setCompanyAliases]=useState<any[]>([]);
+  const [aliasName,setAliasName]=useState("");
+  const [aliasType,setAliasType]=useState<"former_legal_name"|"trading_name"|"known_alias">("former_legal_name");
+  const [aliasSource,setAliasSource]=useState("");
+  const [aliasBusy,setAliasBusy]=useState(false);
   const [query,setQuery]=useState("");
   const [selected,setSelected]=useState<Row|null>(null);
   const [name,setName]=useState("");
