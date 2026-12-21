@@ -167,6 +167,7 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Two-column catalogue extraction maintains independent left/right company context, product pack text, source page and source column. A company heading on one side is never copied to the other side.
 - Header detection tolerates PDF text layers that merge `Sr. Name` and `Pur Pack` labels into fewer cells, rather than requiring every header word to arrive as a separate text item.
 - If the company label is absent, the staged company remains blank for administrator review. Missing pack text also remains blank; neither field is inferred from the adjacent column.
+- Wrapped product-name fragments are joined only when the extracted row retains distinct left/right column positions and a prior product row exists on that same side. Unpositioned single-cell continuation lines are deliberately not attached to an arbitrary product; they require manual review.
 - Company headings in collapsed two-cell PDF text layers are assigned to the right column when they occur in the second cell; layouts with separate serial/name/pack cells retain the corresponding right-column position.
 - Page boundaries reset company context so a heading from one page cannot silently populate products on the next page.
 - Scanned pages use OCR only when selectable text is insufficient. OCR output is still staged for review and is not treated as verified product/company identity.
