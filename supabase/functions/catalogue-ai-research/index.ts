@@ -96,7 +96,7 @@ Deno.serve(async(req:Request)=>{
   }
     if(!sources.length)return reply(502,{error:"Web search returned no usable sources. Retry with a more specific product name; the free public search provider may be temporarily rate-limited."});
   const prompt={
-    candidate:{product_name:productName,company_name:companyName,strength:clean(candidate.strength,120),dosage_form:clean(candidate.dosage_form,100),composition:clean(candidate.composition,300),release_type:clean(candidate.release_type,100),pack_size:clean(candidate.pack_size,100),route:clean(candidate.route,80)},
+    candidate:{product_name:productName,company_name:companyName,strength:clean(candidate.strength,120),dosage_form:clean(candidate.dosage_form,100),composition:clean(candidate.composition,300),release_type:clean(candidate.release_type,100),pack_size:clean(candidate.pack_size,100),route:clean(candidate.route,80),salt_ester:clean(candidate.salt_ester,120)},
     master_candidates:masterCandidates,
     web_sources:sources,
     rules:[
