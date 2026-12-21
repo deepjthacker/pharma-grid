@@ -1622,7 +1622,7 @@ export async function searchDistributorCatalogueMasterProducts(session:AuthSessi
   const tokens=[...new Set(term.toLowerCase().split(/[^a-z0-9]+/).filter(token=>token.length>0))].slice(0,6);
   const filters=tokens.map(token=>`name.ilike.*${token}*`).join(",");
   const tokenFilter=encodeURIComponent(`(${filters})`);
-  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,companies(name,company_type),subsidiary_companies(name)&is_published=eq.true&and="+tokenFilter+"&order=name.asc&limit=30",session);
+  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,route,salt_ester,composition,product_variant,companies(name,company_type),subsidiary_companies(name)&is_published=eq.true&and="+tokenFilter+"&order=name.asc&limit=30",session);
 }
 export async function getCatalogueAIResearchHistory(session:AuthSession,rowIds:string[]){
   const ids=[...new Set(rowIds)].filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0,100);
