@@ -154,3 +154,9 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Product candidate search now retrieves the role registry. Only verified role rows are passed to AI research. Ambiguous multiple legal manufacturers or MAHs without a unique primary are passed as unresolved, not arbitrarily selected.
 - Research separately resolves legal manufacturer, MAH, marketer and brand owner. Conflicts against already verified marketer/brand-owner relationships force review.
 - AI research does not write, create, verify or change product-company role records. All updates remain explicit administrator actions.
+
+
+### Validation checkpoint
+
+- Full CI passed on commit `540a78dfc34e3e43e53b27bcd6c492b0ed7b4b50` (run #191): Edge Function type-check, Deno tests, frontend tests and production build all succeeded.
+- The product-company role registry, administrator UI and company operating-role migration were committed after that checkpoint. They require a fresh validation run on the latest branch head before the PR can be considered validated.
