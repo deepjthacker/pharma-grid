@@ -89,9 +89,34 @@ const FORM_ALIASES: Record<string, string> = {
   oint: "ointment", ointment: "ointment",
 };
 
+const RELEASE_ALIASES: Record<string, string> = {
+  ir: "immediate_release", "immediate release": "immediate_release",
+  sr: "sustained_release", "sustained release": "sustained_release",
+  er: "extended_release", xr: "extended_release", "extended release": "extended_release",
+  cr: "controlled_release", "controlled release": "controlled_release",
+  mr: "modified_release", "modified release": "modified_release",
+  dr: "delayed_release", "delayed release": "delayed_release",
+  pr: "prolonged_release", "prolonged release": "prolonged_release",
+  ec: "enteric_coated", "enteric coated": "enteric_coated",
+  "gastro resistant": "enteric_coated", "gastro-resistant": "enteric_coated",
+};
+
+export function normalizeReleaseType(value: unknown): string {
+  const cleaned = cleanWords(value).replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  return RELEASE_ALIASES[cleaned] || cleaned.replace(/\s+/g, "_");
+}
+
 export function normalizeDosageForm(value: unknown): string {
   const cleaned = cleanWords(value).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-  return FORM_ALIASES[cleaned] || cleaned;
+  // Release modifiers are compared independently, not as part of the dosage form.
+  const withoutRelease = cleaned
+    .replace(/\b(?:immediate|sustained|extended|controlled|modified|delayed|prolonged)\s+release\b/g, " ")
+    .replace(/\b(?:ir|sr|er|xr|cr|mr|dr|pr|ec)\b/g, " ")
+    .replace(/\benteric\s+coated\b/g, " ")
+    .replace(/\bgastro\s+resistant\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+  return FORM_ALIASES[withoutRelease] || withoutRelease;
 }
 
 export function compareIngredientSets(left: unknown, right: unknown): boolean | null {
