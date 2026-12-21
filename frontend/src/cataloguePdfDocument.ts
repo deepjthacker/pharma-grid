@@ -6,7 +6,7 @@ import { classifyDistributorPdfMatrix, normalizeBulkStockMatrix, normalizeTwoCol
 (pdfjsLib as any).GlobalWorkerOptions.workerSrc = pdfjsWorker;
 const norm=(value:any)=>String(value??"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
 
-export async function extractDistributorPdfMatrix(file:File,options:{allowCompanyDirectory?:boolean}={}):Promise<string[][]>{
+export async function extractDistributorPdfMatrix(file:File,options:{allowCompanyDirectory?:boolean;onProgress?:(page:number,total:number,usedOcr:boolean)=>void}={}):Promise<string[][]>{
   const data=new Uint8Array(await file.arrayBuffer());
   const pdf=await (pdfjsLib as any).getDocument({data}).promise;
   const matrix:string[][]=[];
