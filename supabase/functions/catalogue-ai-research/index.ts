@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { searchPublicWeb } from "../_shared/web-search.ts";
+import { isSafePublicWebUrl, searchPublicWeb } from "../_shared/web-search.ts";
 
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -80,7 +80,7 @@ Deno.serve(async(req:Request)=>{
   for(const source of sources.slice(0,6)){
     try{
       const parsed=new URL(source.url);
-      if(!["http:","https:"].includes(parsed.protocol)||parsed.hostname==="localhost"||parsed.hostname.endsWith(".local")||parsed.hostname==="::1"||parsed.hostname.startsWith("fc")||parsed.hostname.startsWith("fd")||/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(parsed.hostname))continue;
+      if(!isSafePublicWebUrl(parsed.toString()))continue;
       const page=await fetch(parsed.toString(),{headers:{"User-Agent":"PharmaGridResearchBot/1.0 (+https://pharmagrid.online)","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(6500),redirect:"manual"});
       if(!page.ok)continue;
       const type=page.headers.get("content-type")||"";
