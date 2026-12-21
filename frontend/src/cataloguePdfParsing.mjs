@@ -20,7 +20,7 @@ export function classifyDistributorPdfMatrix(matrix) {
 
 export function normalizeBulkStockMatrix(matrix) {
   const rows = (matrix || []).map(row => (row || []).map(v => String(v ?? "").trim()).filter(Boolean)).filter(row => row.length);
-  const output = [["Product Name", "Company Name", "Stock Quantity", "Source Section"]];
+  const output = [["Product Name", "Company Name", "Source Section"]];
   let company = "";
   let section = "";
   for (const row of rows) {
@@ -34,20 +34,14 @@ export function normalizeBulkStockMatrix(matrix) {
     if (/^(name|product|stock|bulk stock)$/i.test(joined)) continue;
     if (!company) continue;
     let product = "";
-    let stock = "";
     if (row.length >= 2 && STOCK_VALUE.test(row[row.length - 1])) {
-      stock = row[row.length - 1].replace(/,/g, "");
       product = row.slice(0, -1).join(" ").trim();
     } else {
-      const inline = joined.match(/^(.+?)\s{2,}([0-9][0-9,]*(?:\.[0-9]+)?)$/);
-      if (inline) {
-        product = inline[1].trim();
-        stock = inline[2].replace(/,/g, "");
-      }
+      product = joined;
     }
-    if (!product || !stock || !/^\d+(?:\.\d+)?$/.test(stock)) continue;
-    output.push([product, company, stock, section]);
+    if (!product || STOCK_VALUE.test(product)) continue;
+    output.push([product, company, section]);
   }
-  if (output.length === 1) throw new Error("A bulk-stock layout was detected, but no product/stock rows could be paired reliably. The PDF needs a layout-specific extraction review.");
+  if (output.length === 1) throw new Error("A bulk-stock layout was detected, but no product rows could be paired reliably. The PDF needs a layout-specific extraction review.");
   return output;
 }
