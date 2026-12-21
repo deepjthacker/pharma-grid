@@ -6,12 +6,40 @@ const decodeHtml = (value: string) => value
   .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 
 const stripMarkup = (value: string) => decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
+
+/** Reject local/private IP literals and local-only hostnames before fetching untrusted search results. */
+export function isSafePublicWebUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
+    if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
+    if (host.includes(":")) {
+      // IPv6: reject unspecified, loopback, link-local, unique-local and IPv4-mapped addresses.
+      if (host === "::" || host === "::1" || /^(fc|fd|fe[89ab])/i.test(host) || host.startsWith("::ffff:")) return false;
+      return true;
+    }
+    const octets = host.split(".").map(Number);
+    if (octets.length === 4 && octets.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)) {
+      const [a, b] = octets;
+      if (a === 0 || a === 10 || a === 127 || a >= 224 ||
+          (a === 100 && b >= 64 && b <= 127) ||
+          (a === 169 && b === 254) ||
+          (a === 172 && b >= 16 && b <= 31) ||
+          (a === 192 && (b === 0 || b === 168)) ||
+          (a === 198 && (b === 18 || b === 19)) ||
+          (a === 203 && b === 0)) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
 const safeWebUrl = (value: string, base = "https://duckduckgo.com"): string | null => {
   try {
     const parsed = new URL(decodeHtml(value), base);
     const redirected = parsed.searchParams.get("uddg");
     const target = new URL(redirected || parsed.toString());
-    if (!["http:", "https:"].includes(target.protocol) || !target.hostname || target.username || target.password) return null;
+    if (!isSafePublicWebUrl(target.toString())) return null;
     return target.toString();
   } catch { return null; }
 };
