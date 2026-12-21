@@ -25,7 +25,7 @@ Deno.test("canonicalizes equivalent mass strengths without rounding mismatches",
   assertEquals(normalizeStrength("0.5 g"), normalizeStrength("500 mg"));
   assertEquals(normalizeStrength("500 mg"), normalizeStrength("500.0 mg"));
   assertEquals(normalizeStrength("650 mg"), normalizeStrength("650 mg"));
-  assertEquals(normalizeStrength("500 mg"), normalizeStrength("650 mg"));
+  assertEquals(normalizeStrength("500 mg") === normalizeStrength("650 mg"), false);
 });
 
 Deno.test("canonicalizes simple concentration units", () => {
