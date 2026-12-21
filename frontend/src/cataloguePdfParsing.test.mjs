@@ -116,3 +116,31 @@ test("keeps left and right identity when each full catalogue column is collapsed
  assert.deepEqual(result[1],["LEFT TABLET","LEFT PHARMA","1X10TAB","108","left"]);
  assert.deepEqual(result[2],["RIGHT CAPSULE","RIGHT PHARMA","10X10","108","right"]);
 });
+
+test("a new company heading resets only its own column continuation target",()=>{
+ const matrix=[
+  ["Sr.","Name","Pur Pack Sr.","Name","Pur Pack"],
+  ["__SOURCE_PAGE__","109"],
+  ["LEFT PHARMA","RIGHT PHARMA"],
+  ["1 LEFT PRODUCT","1X10","1 RIGHT PRODUCT","1X5"],
+  ["NEW LEFT PHARMA",""],
+  ["UNPOSITIONED LEFT TEXT","","CONTINUED RIGHT"]
+ ];
+ const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
+ assert.equal(result[1][0],"LEFT PRODUCT");
+ assert.equal(result[2][0],"RIGHT PRODUCT CONTINUED RIGHT");
+ assert.equal(result[1][1],"LEFT PHARMA");
+});
+test("wrapped product continuation never crosses a page boundary",()=>{
+ const matrix=[
+  ["Sr.","Name","Pur Pack Sr.","Name","Pur Pack"],
+  ["__SOURCE_PAGE__","110"],
+  ["LEFT PHARMA","RIGHT PHARMA"],
+  ["1 LEFT PRODUCT","1X10","1 RIGHT PRODUCT","1X5"],
+  ["__SOURCE_PAGE__","111"],
+  ["CONTINUED LEFT","","CONTINUED RIGHT"]
+ ];
+ const result=normalizeTwoColumnProductCatalogueMatrix(matrix);
+ assert.equal(result[1][0],"LEFT PRODUCT");
+ assert.equal(result[2][0],"RIGHT PRODUCT");
+});
