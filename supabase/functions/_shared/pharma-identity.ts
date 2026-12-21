@@ -28,7 +28,7 @@ export function normalizeIngredient(value: unknown): string {
   const cleaned = cleanWords(value)
     .replace(/\b(and|with)\b/g, " ")
     .replace(/\b(?:ip|bp|usp)\b/g, " ")
-    .replace(/\b\d+(?:\.\d+)?\s*(?:kg|g|mg|mcg|ug|μg|µg)(?:\s*\/\s*\d+(?:\.\d+)?\s*(?:l|ml|ul))?\b/gi, " ")
+    .replace(/\b\d+(?:\.\d+)?\s*(?:kg|g|mg|mcg|ug|μg|µg)(?:\s*\/\s*\d+(?:\.\d+)?\s*(?:ml|ul|l))?\b/gi, " ")
     .replace(/[^a-z0-9.+-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
