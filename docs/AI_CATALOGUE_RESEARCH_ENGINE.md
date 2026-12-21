@@ -51,3 +51,14 @@ The UI reloads the latest research record per staged row after page navigation o
 PDF extraction is shared by the distributor catalogue importer and Universal Import Centre. PDF.js extracts selectable text; sparse/image-only pages fall back to browser-side Tesseract.js English OCR. The Universal Import Centre can classify and stage a company-directory PDF under the Company Directory profile. Admins must mark each row as a new entity, link it to an existing company, or skip it before import.
 
 The company-directory importer creates only administrator-approved company rows, leaves them in the unverified state, and does not overwrite existing company master details. Parent/child company relationships are stored in `company_entity_relationships` after all company rows are resolved, so parent rows may occur anywhere in the source file. Division and brand values are stored against the selected company. The migration is `20261221193000_company_directory_import_and_relationships.sql`; it is part of the draft PR and has not been applied to the production Supabase project.
+
+
+## Company entity web research
+
+The Company Directory review workspace now has row-level web research through `company-directory-ai-research`. It searches for official legal identity, website, headquarters, contacts, parent company, subsidiaries, divisions and brands. Results and field-level source evidence are saved in `universal_import_company_research_runs`.
+
+The company research function is administrator-only and shares the `BRAVE_SEARCH_API_KEY` and `OPENAI_API_KEY` secrets with product research. Exact company matching requires an existing database candidate, field-level evidence and confidence of at least 98%. Distributor, CFA, division, brand-owner and unknown entity roles cannot be automatically linked to a legal company candidate. Research never writes to the company master.
+
+An administrator may explicitly apply researched fields to the staged row for review, then separately mark it as a new company or link it to an existing company. The staging update is not a master-data write. The history table migration is `20261221200000_universal_company_research_history.sql`.
+
+The GitHub validation workflow now typechecks both Supabase Edge Functions with Deno in addition to frontend tests, TypeScript checks and the production build.
