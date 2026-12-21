@@ -3,7 +3,7 @@
 ## Scope
 The `catalogue-ai-research` Supabase Edge Function performs administrator-only external web research and structured pharmaceutical entity resolution. It does not write to the product master, company directory, distributor catalogue, or approval tables.
 
-The Admin Product Catalogue & Imports workspace contains both a single-product research workbench and a full-catalogue research runner. The runner walks the active import session in pages of up to 200 rows, retrieves up to 30 published master candidates by product-name tokens for each row, and submits each row for external research. The response includes a proposed resolution, field-level evidence, source URLs, retrieval timestamp, and explicit mismatch reasons.
+The Admin Product Catalogue & Imports workspace contains both a single-product research workbench and a full-catalogue research runner. The runner walks the active import session in pages of up to 200 rows and the page-level action processes every eligible row on the currently loaded page, retrieves up to 60 published master candidates by OR-matching normalized product-name tokens for each row; broad retrieval is followed by deterministic identity gates and administrator review, and submits each row for external research. The response includes a proposed resolution, field-level evidence, source URLs, retrieval timestamp, and explicit mismatch reasons.
 
 ## Required server-side secrets
 Configure these as Supabase Edge Function secrets for project `kbpxncgwevpyynyfqaxo`:
