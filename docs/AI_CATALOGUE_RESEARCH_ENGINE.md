@@ -123,3 +123,13 @@ The research functions use manual redirect handling for source-page fetches, rej
 - Product exact-match validation compares legal manufacturer names using conservative legal-suffix normalization. A missing legal-manufacturer role on the selected master candidate forces administrator review rather than relying on a catalogue company heading.
 - If a master candidate has an explicit MAH, researched MAH identity must also agree. Manufacturer and MAH are never assumed to be the same legal entity.
 - This intentionally reduces automatic exact-match recall until company roles are correctly populated. It is preferable to a false cross-company product link.
+
+
+### Release-type normalization and complete candidate identity
+
+- Release modifiers are normalized independently from dosage form (for example, `SR Tablet` and `Sustained Release Tablet` both have dosage form `tablet`, while their release type remains `sustained_release`).
+- Explicit aliases include IR, SR, ER/XR, CR, MR, DR, PR and enteric-coated/gastro-resistant terminology. SR and ER remain distinct.
+- Exact-match validation now requires strength/concentration, dosage form, route and release type on both the selected master candidate and researched identity. Missing candidate-side identity is a review condition, not a wildcard.
+- Research must explicitly identify release type. Unknown release identity cannot pass an exact match.
+- For salt/ester identity, the model must return `none` only when reliable evidence confirms that no salt/ester applies; null means unknown and forces review.
+- This intentionally exposes gaps in existing master product metadata instead of silently treating missing fields as equivalent.
