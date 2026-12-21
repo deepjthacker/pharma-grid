@@ -29,7 +29,7 @@ export function isSafePublicWebUrl(value: string): boolean {
           (a === 172 && b >= 16 && b <= 31) ||
           (a === 192 && ((b === 0 && octets[2] === 0) || b === 168)) ||
           (a === 198 && (b === 18 || b === 19)) ||
-          (a === 203 && b === 0)) return false;
+          (a === 203 && b === 0 && octets[2] === 113)) return false;
     }
     return true;
   } catch { return false; }
