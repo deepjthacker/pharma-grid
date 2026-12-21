@@ -33,6 +33,8 @@ Deno.test("normalizes punctuation and ampersands but preserves meaningful words"
 
 Deno.test("keeps company operating roles distinct", () => {
   assertEquals(normalizeCompanyRole("Manufacturer"), "legal_manufacturer");
+  assertEquals(normalizeCompanyRole("Legal Manufacturer"), "legal_manufacturer");
+  assertEquals(companyRoleConflict("Manufacturer", "manufacturer"), false);
   assertEquals(normalizeCompanyRole("CFA"), "cfa");
   assertEquals(normalizeCompanyRole("Marketing Authorization Holder"), "marketing_authorization_holder");
   assertEquals(companyRoleConflict("Distributor", "legal_manufacturer"), true);
