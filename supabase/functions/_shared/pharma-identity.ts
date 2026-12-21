@@ -62,10 +62,10 @@ function canonicalAmount(value: number, unit: string): string | null {
 export function normalizeStrength(value: unknown): string {
   const cleaned = cleanWords(value).replace(/,/g, ".");
   if (!cleaned) return "";
-  const concentration = cleaned.match(/^([0-9]+(?:\.[0-9]+)?)\s*(kg|g|mg|mcg|ug|μg|µg)\s*\/\s*([0-9]+(?:\.[0-9]+)?)\s*(ml|ul|l)$/i);
+  const concentration = cleaned.match(/^([0-9]+(?:\.[0-9]+)?)\s*(kg|g|mg|mcg|ug|μg|µg)\s*\/\s*(?:([0-9]+(?:\.[0-9]+)?)\s*)?(ml|ul|l)$/i);
   if (concentration) {
     const numerator = canonicalAmount(Number(concentration[1]), concentration[2]);
-    const denominator = canonicalAmount(Number(concentration[3]), concentration[4]);
+    const denominator = canonicalAmount(Number(concentration[3] || 1), concentration[4]);
     if (numerator !== null && denominator !== null && Number(denominator) !== 0) {
       return `${Number((Number(numerator) / Number(denominator) * 1000).toPrecision(12))} mg/ml-equivalent`;
     }
