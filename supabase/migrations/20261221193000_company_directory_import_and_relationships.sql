@@ -71,6 +71,8 @@ begin
     order by row_number
     for update
   loop
+    v_company_id:=null;
+    v_parent_id:=null;
     v_name:=nullif(btrim(v_row.mapped_record->>'company_name'),'');
     if v_name is null then
       update public.universal_import_rows set row_status='failed',review_note='Company/entity name is required.',updated_at=now() where id=v_row.id;
@@ -139,7 +141,77 @@ begin
             update public.universal_import_rows set review_note='Company imported without a hierarchy link: proposed relationship would create a cycle.',updated_at=now() where id=v_row.id;
           else
             insert into public.company_entity_relationships(parent_company_id,child_company_id,relationship_type,source_url,effective_from,effective_to,created_by)
-            values(v_parent_id,v_company_id,v_relationship,nullif(btrim(v_row.mapped_record->>'source_url'),''),nullif(v_row.mapped_record->>'effective_from','')::date,nullif(v_row.mapped_record->>'effective_to','')::date,auth.uid())
+            values(v_parent_id,v_company_id,v_relationship,nullif(btrim(v_row.mapped_record->>'source_url'),''),case when v_row.mapped_record->>'effective_from' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2},auth.uid())
+            on conflict(parent_company_id,child_company_id,relationship_type) do nothing;
+          end if;
+        end if;
+      end if;
+    end if;
+
+    v_division:=nullif(btrim(v_row.mapped_record->>'division_name'),'');
+    if v_division is not null then
+      v_parent_id:=coalesce(v_parent_id,v_company_id);
+      if not exists(select 1 from public.divisions where company_id=v_parent_id and normalized_name=regexp_replace(lower(v_division),'[^a-z0-9]+','','g')) then
+        insert into public.divisions(company_id,name,normalized_name,is_published,verification_status)
+        values(v_parent_id,v_division,regexp_replace(lower(v_division),'[^a-z0-9]+','','g'),true,'unverified');
+      end if;
+    end if;
+    v_brand:=nullif(btrim(v_row.mapped_record->>'brand_name'),'');
+    if v_brand is not null then
+      v_parent_id:=coalesce(v_parent_id,v_company_id);
+      if not exists(select 1 from public.brands where company_id=v_parent_id and normalized_name=regexp_replace(lower(v_brand),'[^a-z0-9]+','','g')) then
+        insert into public.brands(company_id,name,normalized_name,is_published,verification_status)
+        values(v_parent_id,v_brand,regexp_replace(lower(v_brand),'[^a-z0-9]+','','g'),true,'unverified');
+      end if;
+    end if;
+  end loop;
+
+  select count(*) into v_skipped from public.universal_import_rows where batch_id=p_batch_id and row_status in ('skipped','invalid','duplicate_source','failed');
+  update public.universal_import_batches
+    set status='completed',imported_rows=v_imported,skipped_rows=v_skipped,completed_at=now(),updated_at=now(),
+        error_message=case when exists(select 1 from public.universal_import_rows where batch_id=p_batch_id and row_status='failed') then 'Some rows could not be imported; inspect their row-level review notes.' else null end
+    where id=p_batch_id;
+  return jsonb_build_object('batch_id',p_batch_id,'status','completed','imported_rows',v_imported,'new_companies_created',v_created,'skipped_rows',v_skipped);
+end;
+$$;
+revoke all on function public.admin_import_company_directory_batch(uuid) from public,anon;
+grant execute on function public.admin_import_company_directory_batch(uuid) to authenticated;
+ then (v_row.mapped_record->>'effective_from')::date end,case when v_row.mapped_record->>'effective_to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2},auth.uid())
+            on conflict(parent_company_id,child_company_id,relationship_type) do nothing;
+          end if;
+        end if;
+      end if;
+    end if;
+
+    v_division:=nullif(btrim(v_row.mapped_record->>'division_name'),'');
+    if v_division is not null then
+      v_parent_id:=coalesce(v_parent_id,v_company_id);
+      if not exists(select 1 from public.divisions where company_id=v_parent_id and normalized_name=regexp_replace(lower(v_division),'[^a-z0-9]+','','g')) then
+        insert into public.divisions(company_id,name,normalized_name,is_published,verification_status)
+        values(v_parent_id,v_division,regexp_replace(lower(v_division),'[^a-z0-9]+','','g'),true,'unverified');
+      end if;
+    end if;
+    v_brand:=nullif(btrim(v_row.mapped_record->>'brand_name'),'');
+    if v_brand is not null then
+      v_parent_id:=coalesce(v_parent_id,v_company_id);
+      if not exists(select 1 from public.brands where company_id=v_parent_id and normalized_name=regexp_replace(lower(v_brand),'[^a-z0-9]+','','g')) then
+        insert into public.brands(company_id,name,normalized_name,is_published,verification_status)
+        values(v_parent_id,v_brand,regexp_replace(lower(v_brand),'[^a-z0-9]+','','g'),true,'unverified');
+      end if;
+    end if;
+  end loop;
+
+  select count(*) into v_skipped from public.universal_import_rows where batch_id=p_batch_id and row_status in ('skipped','invalid','duplicate_source','failed');
+  update public.universal_import_batches
+    set status='completed',imported_rows=v_imported,skipped_rows=v_skipped,completed_at=now(),updated_at=now(),
+        error_message=case when exists(select 1 from public.universal_import_rows where batch_id=p_batch_id and row_status='failed') then 'Some rows could not be imported; inspect their row-level review notes.' else null end
+    where id=p_batch_id;
+  return jsonb_build_object('batch_id',p_batch_id,'status','completed','imported_rows',v_imported,'new_companies_created',v_created,'skipped_rows',v_skipped);
+end;
+$$;
+revoke all on function public.admin_import_company_directory_batch(uuid) from public,anon;
+grant execute on function public.admin_import_company_directory_batch(uuid) to authenticated;
+ then (v_row.mapped_record->>'effective_to')::date end,auth.uid())
             on conflict(parent_company_id,child_company_id,relationship_type) do nothing;
           end if;
         end if;
