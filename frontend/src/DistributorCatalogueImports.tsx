@@ -281,7 +281,9 @@ export function DistributorCatalogueImports({session,accountId,isAdmin=false,onN
       if(normalizeIdentity(candidate.product_name||candidate.name)!==normalizeIdentity(row.product_name))continue;
       const sourceCompany=normalizeIdentity(row.company_name);
       const candidateCompany=normalizeIdentity(candidate.company_name||candidate.companies?.name||candidate.subsidiary_companies?.name);
-      if(sourceCompany&&sourceCompany!==candidateCompany)continue;
+      // Company identification is suggestion-only. Without source company
+      // context, leave the product link for administrator review.
+      if(!sourceCompany||!candidateCompany||sourceCompany!==candidateCompany)continue;
       const productId=candidate.product_id||candidate.id;
       if(!productId)continue;
       autoAppliedRows.current.add(row.id);
