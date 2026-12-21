@@ -42,6 +42,10 @@ test("single-column company heading does not contaminate the other column",()=>{
  assert.equal(result[1][1],"ZZZ");
  assert.equal(result[1][4],"left");
 });
+test("does not carry a bulk-stock company across a page boundary",()=>{
+ const matrix=[["CIPLA LTD (M90)"],["DUOLIN RESPULES","33085"],["__SOURCE_PAGE__","2"],["UNLABELLED PRODUCT","120"],["BIOLOGICAL E. LIMITED (040)"],["BETT AMPOULES INJ","9144"]];
+ assert.deepEqual(normalizeBulkStockMatrix(matrix),[["Product Name","Company Name","Source Section"],["DUOLIN RESPULES","CIPLA LTD","M90"],["UNLABELLED PRODUCT","",""],["BETT AMPOULES INJ","BIOLOGICAL E. LIMITED","040"]]);
+});
 test("does not infer company context for bulk stock without a coded heading",()=>{
  assert.throws(()=>normalizeBulkStockMatrix([["Name","Stock"],["PRODUCT A","123"]]),/no product rows/i);
 });
