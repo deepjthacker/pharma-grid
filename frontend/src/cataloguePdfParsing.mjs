@@ -47,7 +47,7 @@ const isLikelyCompanyHeading = cell => {
   const s = String(cell || "").trim();
   if (!s || s.length > 90 || isSerialCell(s)) return false;
   const n = norm(s);
-  if (!n || ["sr","name","purpack","productlistcompanywisecompress","aakashmedicalagencies"].includes(n)) return false;
+  if (!n || ["sr","name","purpack","productlistcompanywisecompress","aakashmedicalagencies"].includes(n) || /\b(continued|continuation|contd|cont)\b/i.test(s)) return false;
   if (/^(page|mob|product list|address|bhuj|ahmedabad)/i.test(s)) return false;
   return /[A-Za-z]/.test(s) && s === s.toUpperCase() && !/\b(ML|GM|TAB|CAP|INJ)\b/i.test(s);
 };
