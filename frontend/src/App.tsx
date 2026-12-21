@@ -926,8 +926,8 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
           <label>Company description<textarea value={companyDescription} onChange={e=>setCompanyDescription(e.target.value)} rows={3} placeholder="Brief company profile from an official source"/></label>
           <label>Official source URL<input type="url" value={officialSourceUrl} onChange={e=>setOfficialSourceUrl(e.target.value)} placeholder="Link used to verify these details"/></label>
           <p className="decision-footnote">Only enter details supported by an official company source. These fields do not automatically verify or publish the company.</p>
-        </div>
-        {selected&&<div className="directory-company-official-fields company-alias-panel">
+        </div>}
+        {kind==="companies"&&selected&&<div className="directory-company-official-fields company-alias-panel">
           <h4>Historical names and verified aliases</h4>
           <p className="decision-footnote">Only an administrator-verified former legal name can support an exact company identity match. Trading names and general aliases are retained as reference information and cannot independently prove legal identity. Parent companies, subsidiaries, divisions and brands must remain separate entities.</p>
           <label>Former / alternate name<input value={aliasName} onChange={e=>setAliasName(e.target.value)} placeholder="Enter the previous or alternate company name"/></label>
