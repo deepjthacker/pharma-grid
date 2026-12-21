@@ -3,7 +3,7 @@
 ## Scope
 The `catalogue-ai-research` Supabase Edge Function performs administrator-only external web research and structured pharmaceutical entity resolution. It does not write to the product master, company directory, distributor catalogue, or approval tables.
 
-The Admin Product Catalogue & Imports workspace contains the research workbench. It accepts a candidate record and an optional JSON array of existing master candidates. The response includes a proposed resolution, field-level evidence, source URLs, retrieval timestamp, and explicit mismatch reasons.
+The Admin Product Catalogue & Imports workspace contains the research workbench. It searches the existing published product master by candidate product name automatically; an optional JSON array can override the database candidate search for controlled investigation. The response includes a proposed resolution, field-level evidence, source URLs, retrieval timestamp, and explicit mismatch reasons.
 
 ## Required server-side secrets
 Configure these as Supabase Edge Function secrets for project `kbpxncgwevpyynyfqaxo`:
