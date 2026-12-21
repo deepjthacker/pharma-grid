@@ -124,7 +124,7 @@ Deno.serve(async(req:Request)=>{
   const issues:string[]=[];
   if(resolution.matched_company_id&&!selected)issues.push("The proposed company ID is not in the verified candidate list.");
   if(resolution.match_status==="EXACT_MATCH"&&!selected)issues.push("An exact match requires a supplied existing company candidate.");
-  if(resolution.match_status==="EXACT_MATCH"&&!evidenceQuality.passes_exact_match_gate)issues.push(evidenceQuality.reason);
+  if(resolution.match_status==="EXACT_MATCH"&&!evidenceQuality.passes_exact_match_gate&&evidenceQuality.reason)issues.push(evidenceQuality.reason);
   if(resolution.match_status==="EXACT_MATCH"&&Number(resolution.confidence||0)<0.98)issues.push("Company identity confidence is below the strict exact-match threshold.");
   if(resolution.match_status==="EXACT_MATCH"&&!(resolution.field_evidence||[]).length)issues.push("An exact company match requires field-level source evidence.");
   if(["distributor","cfa","division","brand_owner","unknown"].includes(String(resolution.company_type||""))&&resolution.matched_company_id)issues.push("This entity role must not be linked as a legal company without administrator review.");
