@@ -4,6 +4,7 @@ import {
   normalizeDosageForm,
   normalizeIngredient,
   normalizeIngredientSet,
+  normalizeReleaseType,
   normalizeStrength,
 } from "./pharma-identity.ts";
 
@@ -37,4 +38,18 @@ Deno.test("normalizes common dosage form abbreviations", () => {
   assertEquals(normalizeDosageForm("TAB"), "tablet");
   assertEquals(normalizeDosageForm("Capsules"), "capsule");
   assertEquals(normalizeDosageForm("SR Tablet"), "sr tablet");
+});
+
+
+Deno.test("separates release modifiers from dosage form", () => {
+  assertEquals(normalizeDosageForm("SR Tablet"), "tablet");
+  assertEquals(normalizeDosageForm("Extended Release Tablet"), "tablet");
+  assertEquals(normalizeDosageForm("Enteric Coated Tablet"), "tablet");
+  assertEquals(normalizeReleaseType("SR"), "sustained_release");
+  assertEquals(normalizeReleaseType("Sustained Release"), "sustained_release");
+  assertEquals(normalizeReleaseType("ER"), "extended_release");
+  assertEquals(normalizeReleaseType("XR"), "extended_release");
+  assertEquals(normalizeReleaseType("CR"), "controlled_release");
+  assertEquals(normalizeReleaseType("MR"), "modified_release");
+  assertEquals(normalizeReleaseType(""), "");
 });
