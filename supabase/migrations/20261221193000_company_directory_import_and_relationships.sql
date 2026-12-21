@@ -220,7 +220,7 @@ begin
       end if;
     end if;
 
-    v_division:nullif(btrim(v_row.mapped_record->>'division_name'),'');
+    v_division:=nullif(btrim(v_row.mapped_record->>'division_name'),'');
     if v_parent_name is null then v_parent_id:=v_company_id; end if;
     if v_division is not null and v_parent_id is not null then
       if not exists(
