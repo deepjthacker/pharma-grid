@@ -36,7 +36,7 @@ const schema={
 Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
   if(req.method!=="POST")return reply(405,{error:"Method not allowed."});
-  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   if(!token)return reply(401,{error:"Administrator sign-in is required."});
   const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!url||!serviceKey)return reply(500,{error:"Research service authentication is not configured."});
@@ -72,13 +72,13 @@ Deno.serve(async(req:Request)=>{
   for(const source of sources.slice(0,6)){
     try{
       const parsed=new URL(source.url);
-      if(!["http:","https:"].includes(parsed.protocol)||parsed.hostname==="localhost"||parsed.hostname.endsWith(".local")||/^(127\\.|10\\.|192\\.168\\.|169\\.254\\.)/.test(parsed.hostname))continue;
+      if(!["http:","https:"].includes(parsed.protocol)||parsed.hostname==="localhost"||parsed.hostname.endsWith(".local")||/^(127\.|10\.|192\.168\.|169\.254\.)/.test(parsed.hostname))continue;
       const page=await fetch(parsed.toString(),{headers:{"User-Agent":"PharmaGridResearchBot/1.0 (+https://pharmagrid.online)","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(6500),redirect:"follow"});
       if(!page.ok)continue;
       const type=page.headers.get("content-type")||"";
       if(!type.includes("text/html")&&!type.includes("text/plain"))continue;
       const html=(await page.text()).slice(0,180000);
-      const textContent=html.replace(/<script[\\s\\S]*?<\\/script>/gi," ").replace(/<style[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\\s+/g," ").trim().slice(0,6500);
+      const textContent=html.replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\s+/g," ").trim().slice(0,6500);
       source.page_text=textContent;
       source.fetched=true;
     }catch{source.fetched=false;}
@@ -107,7 +107,7 @@ Deno.serve(async(req:Request)=>{
   const allowedUrls=new Set(sources.map((s:any)=>s.url));
   resolution.field_evidence=(resolution.field_evidence||[]).filter((item:any)=>allowedUrls.has(item.source_url));
   const selectedMaster=masterCandidates.find((item:any)=>String(item.id||item.canonical_id||"")===String(resolution.matched_canonical_id||""));
-  const identityValue=(v:any)=>String(v??"").toLowerCase().replace(/\\s+/g," ").trim();
+  const identityValue=(v:any)=>String(v??"").toLowerCase().replace(/\s+/g," ").trim();
   const identityIssues:string[]=[];
   if(resolution.matched_canonical_id&&!selectedMaster)identityIssues.push("The proposed canonical ID is not present in the supplied master candidates.");
   if(selectedMaster){
