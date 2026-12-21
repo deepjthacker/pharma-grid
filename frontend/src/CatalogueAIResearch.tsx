@@ -4,7 +4,7 @@ import { searchDistributorCatalogueMasterProducts } from "./supabase";
 
 type ResearchResult = {resolution:any;sources:any[];researched_at:string;write_performed:boolean};
 export function CatalogueAIResearch({session,isAdmin}:{session:AuthSession|null;isAdmin:boolean}){
-  const [product,setProduct]=useState("");const [company,setCompany]=useState("");const [strength,setStrength]=useState("");const [form,setForm]=useState("");const [composition,setComposition]=useState("");const [route,setRoute]=useState("");const [release,setRelease]=useState("");const [master,setMaster]=useState("[]");
+  const [product,setProduct]=useState("");const [company,setCompany]=useState("");const [strength,setStrength]=useState("");const [form,setForm]=useState("");const [composition,setComposition]=useState("");const [route,setRoute]=useState("");const [release,setRelease]=useState("");const [saltEster,setSaltEster]=useState("");const [master,setMaster]=useState("[]");
   const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [result,setResult]=useState<ResearchResult|null>(null);const [candidateCount,setCandidateCount]=useState(0);
   if(!isAdmin)return null;
   const run=async()=>{
@@ -14,10 +14,10 @@ export function CatalogueAIResearch({session,isAdmin}:{session:AuthSession|null;
     try{
       if(!candidates.length){
         const found=await searchDistributorCatalogueMasterProducts(session,product);
-        candidates=(found||[]).map((x:any)=>{const company=x.companies||null;const companyRole=String(company?.company_type||"");const companyName=company?.name||x.subsidiary_companies?.name||"";return {id:x.id,product_name:x.name,company_name:companyName,company_type:companyRole,legal_manufacturer:["manufacturer","legal_manufacturer"].includes(companyRole)?companyName:null,marketing_authorization_holder:companyRole==="marketing_authorization_holder"?companyName:null,strength_concentration:x.strength_text||[x.strength_value,x.strength_unit].filter(Boolean).join(" "),dosage_form:x.dosage_form,release_type:x.release_type,composition:x.composition,active_ingredients:x.composition,product_variant:x.product_variant};});
+        candidates=(found||[]).map((x:any)=>{const company=x.companies||null;const companyRole=String(company?.company_type||"");const companyName=company?.name||x.subsidiary_companies?.name||"";return {id:x.id,product_name:x.name,company_name:companyName,company_type:companyRole,legal_manufacturer:["manufacturer","legal_manufacturer"].includes(companyRole)?companyName:null,marketing_authorization_holder:companyRole==="marketing_authorization_holder"?companyName:null,strength_concentration:x.strength_text||[x.strength_value,x.strength_unit].filter(Boolean).join(" "),dosage_form:x.dosage_form,release_type:x.release_type,route:x.route,salt_ester:x.salt_ester,composition:x.composition,active_ingredients:x.composition,product_variant:x.product_variant};});
       }
       setCandidateCount(candidates.length);
-      const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/functions/v1/catalogue-ai-research",{method:"POST",headers:{apikey:"sb_publishable_1XroH7k81CLV3ysQ-gpYvw_nmUWs3AC",Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({candidate:{product_name:product,company_name:company,strength,dosage_form:form,composition,route,release_type:release},master_candidates:candidates})});
+      const response=await fetch("https://kbpxncgwevpyynyfqaxo.supabase.co/functions/v1/catalogue-ai-research",{method:"POST",headers:{apikey:"sb_publishable_1XroH7k81CLV3ysQ-gpYvw_nmUWs3AC",Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({candidate:{product_name:product,company_name:company,strength,dosage_form:form,composition,route,release_type:release,salt_ester:saltEster},master_candidates:candidates})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||"AI research failed.");setResult(data);
     }catch(e){setError(e instanceof Error?e.message:"AI research failed.");}finally{setBusy(false);}
   };
@@ -32,6 +32,7 @@ export function CatalogueAIResearch({session,isAdmin}:{session:AuthSession|null;
       <label>Composition / ingredients<input value={composition} onChange={e=>setComposition(e.target.value)} placeholder="If printed in catalogue"/></label>
       <label>Route<input value={route} onChange={e=>setRoute(e.target.value)} placeholder="Oral / topical / IV"/></label>
       <label>Release type<input value={release} onChange={e=>setRelease(e.target.value)} placeholder="Immediate / SR / ER"/></label>
+      <label>Salt / ester<input value={saltEster} onChange={e=>setSaltEster(e.target.value)} placeholder="Enter verified salt/ester or none"/></label>
     </div>
     <label style={{display:"block",marginTop:12}}>Existing master candidates override (JSON array; leave [] to search Pharma Grid automatically)<textarea value={master} onChange={e=>setMaster(e.target.value)} rows={3} style={{width:"100%",fontFamily:"monospace"}} placeholder='[{"id":"...","product_name":"...","company_name":"..."}]'/></label>
     <button className="primary-button" disabled={busy||!product.trim()} onClick={()=>void run()} style={{marginTop:12}}>{busy?"Researching official and supporting websites…":"Search web & resolve identity"}</button>
