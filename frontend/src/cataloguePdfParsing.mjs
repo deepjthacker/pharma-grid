@@ -1,0 +1,84 @@
+const norm = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const COMPANY_CODE = /^(.+?)\s*\(([A-Z0-9][A-Z0-9-]{0,14})\)$/i;
+const STOCK_VALUE = /^\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/;
+const SERIAL_PRODUCT = /^\s*([0-9]{1,6})\s+(.+?)\s*$/;
+const cleanRows = matrix => (matrix || []).map(row => (row || []).map(v => String(v ?? "").trim())).filter(row => row.some(Boolean));
+const isTwoColumnProductHeader = row => {
+  const cells = (row || []).map(norm);
+  return cells.filter(v => v === "name" || v === "productname").length >= 2 &&
+    cells.some(v => v === "sr" || v === "srno" || v === "serialno") &&
+    cells.some(v => v.includes("purpack") || v === "pack" || v === "packsize");
+};
+export function classifyDistributorPdfMatrix(matrix) {
+  const rows = cleanRows(matrix);
+  const flat = rows.flat().map(norm);
+  const hasProductHeader = flat.some(v => ["productname","product","medicinename"].includes(v));
+  const hasCompanyHeader = flat.includes("companyname") || flat.includes("company");
+  const hasAddressHeader = flat.some(v => ["address","companyaddress","registeredaddress"].includes(v));
+  const hasCityHeader = flat.some(v => ["city","town","location"].includes(v));
+  const codedHeadings = rows.filter(row => row.length === 1 && COMPANY_CODE.test(row[0])).length;
+  const stockPairs = rows.filter(row => row.length >= 2 && STOCK_VALUE.test(row[row.length - 1])).length;
+  if (codedHeadings >= 1 && stockPairs >= 3) return "bulk_stock";
+  if (!hasProductHeader && hasCompanyHeader && hasAddressHeader && hasCityHeader) return "company_directory";
+  if (hasProductHeader || rows.some(isTwoColumnProductHeader)) return "product_catalogue";
+  return "unknown";
+}
+export function normalizeBulkStockMatrix(matrix) {
+  const rows = cleanRows(matrix);
+  const output = [["Product Name","Company Name","Source Section"]];
+  let company = "", section = "";
+  for (const row of rows) {
+    if (row[0] === "__SOURCE_PAGE__") { company = ""; section = ""; continue; }
+    const joined = row.join(" ").replace(/\s+/g," ").trim();
+    const heading = row.length === 1 ? COMPANY_CODE.exec(row[0]) : null;
+    if (heading) { company = heading[1].trim(); section = heading[2].trim(); continue; }
+    if (/^(name|product|stock|bulk stock)$/i.test(joined)) continue;
+    if (row.length < 2 || !STOCK_VALUE.test(row[row.length - 1])) continue;
+    const product = row.slice(0,-1).join(" ").trim();
+    if (product && !STOCK_VALUE.test(product)) output.push([product,company,section]);
+  }
+  if (output.length === 1) throw new Error("A bulk-stock layout was detected, but no product rows could be paired reliably. The PDF needs a layout-specific extraction review.");
+  return output;
+}
+const isSerialCell = cell => SERIAL_PRODUCT.test(String(cell || ""));
+const isLikelyCompanyHeading = cell => {
+  const s = String(cell || "").trim();
+  if (!s || s.length > 90 || isSerialCell(s)) return false;
+  const n = norm(s);
+  if (!n || ["sr","name","purpack","productlistcompanywisecompress","aakashmedicalagencies"].includes(n)) return false;
+  if (/^(page|mob|product list|address|bhuj|ahmedabad)/i.test(s)) return false;
+  return /[A-Za-z]/.test(s) && s === s.toUpperCase() && !/\b(ML|GM|TAB|CAP|INJ)\b/i.test(s);
+};
+export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
+  const rows = cleanRows(matrix);
+  const headerIndex = rows.findIndex(isTwoColumnProductHeader);
+  if (headerIndex < 0) throw new Error("The two-column product-list header could not be identified.");
+  const output = [["Product Name","Company Name","Pack Size","Source Page","Source Column"]];
+  let leftCompany = "", rightCompany = "", sourcePage = "";
+  for (const row of rows.slice(headerIndex + 1)) {
+    if (row[0] === "__SOURCE_PAGE__") { sourcePage = String(row[1] || ""); leftCompany = ""; rightCompany = ""; continue; }
+    const serials = row.map((cell,index) => ({index,match:SERIAL_PRODUCT.exec(String(cell || ""))})).filter(x=>x.match);
+    if (!serials.length) {
+      const labels = row.filter(isLikelyCompanyHeading);
+      if (labels.length >= 2) { leftCompany = labels[0]; rightCompany = labels[1]; }
+      else if (labels.length === 1) {
+        // A single heading is ambiguous in a two-column page: do not copy it
+        // across both sides. Preserve it on the side indicated by its cell slot.
+        const at = row.findIndex(cell => isLikelyCompanyHeading(cell));
+        if (at >= 2) rightCompany = labels[0]; else leftCompany = labels[0];
+      }
+      continue;
+    }
+    for (let i=0;i<serials.length;i++) {
+      const current=serials[i], next=serials[i+1], end=next?next.index:row.length;
+      const pack=row.slice(current.index+1,end).filter(Boolean).join(" ").trim();
+      const side=current.index>=2 ? "right" : "left";
+      const company=side==="right"?rightCompany:leftCompany;
+      const product=current.match[2].trim();
+      if (!product) continue;
+      output.push([product,company,pack,sourcePage,side]);
+    }
+  }
+  if (output.length===1) throw new Error("The two-column product list was detected, but no numbered product rows could be extracted.");
+  return output;
+}

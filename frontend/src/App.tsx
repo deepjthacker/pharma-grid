@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueCsvRecord } from "./catalogueCsvParser";
-import { lookupPostalPincode, inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchPublicDirectoryStats, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, linkAdminDistributorshipClaim, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorCatalogue, matchAdminDistributorCatalogueRows, searchAdminCatalogueCompanies, submitAdminDistributorCatalogueProposals, importAdminDistributorCatalogue, fetchAdminDistributorLocations, fetchAdminDistributorshipDirectory, updateAdminDistributorshipDirectory, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, resendAdminDistributorInvitation, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, addAdminDistributorServiceDistrict, fetchVerifiedServiceAreaDistricts, addMyDistributorServiceDistrict, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship, fetchAdminDistributorSupportRequests, fetchAdminDashboardSummary, fetchMyDistributorSupportRequests, submitMyDistributorSupportRequest, reviewAdminDistributorSupportRequest, } from "./supabase";
+import { lookupPostalPincode, inviteAdminDistributor, updateAccountPassword, acceptDistributorInvitation, addAdminProductAlias, createCatalogueImportBatch, createAdminDirectoryOption, createAdminIngredient, createAdminIngredients, createAdminIngredientStrengths, fetchIngredientStrengths, fetchIngredientMaster, fetchProductIngredients, saveAdminProductIngredients, updateAdminIngredient, fetchAdminProductPage, bulkUpdateAdminProducts, fetchAdminProducts, fetchAdminQueue, fetchPublicDirectoryStats, fetchCatalogueImportBatches, fetchCatalogueImportRowCounts, fetchProductEditorDetails, fetchProductSubstitutes, fetchProductEditorOptions, searchPublicDirectory, fetchPublicProductSubstitutes, fetchProductMatchingData, finishCatalogueImportStaging, findCatalogueProductMatches, loadAuthSession, processCatalogueImportChunk, reviewAdminItem, linkAdminDistributorshipClaim, reviewProductMatch, saveAdminPackVariant, saveAdminProduct, saveProductIdentityNotes, deleteAdminProduct, fetchAdminDistributors, fetchAdminDistributorImportRows, updateAdminDistributorImportRow, fetchAdminDistributor360, fetchAdminDistributorCatalogue, matchAdminDistributorCatalogueRows, searchAdminCatalogueCompanies, submitAdminDistributorCatalogueProposals, importAdminDistributorCatalogue, fetchAdminDistributorLocations, fetchAdminDistributorshipDirectory, updateAdminDistributorshipDirectory, uploadAdminDistributorDocument, createAdminDistributorDocumentUrl, reviewAdminDistributorDocument, createAdminDistributor, updateAdminDistributor, deleteAdminDistributor, resendAdminDistributorInvitation, fetchAdminDirectoryBackupData, fetchAdminDirectoryEntities, fetchAdminCompanyEntityRelationships, updateAdminCompanyEntityRelationship, fetchAdminCompanyNameAliases, createAdminCompanyNameAlias, updateAdminCompanyNameAliasVerification, saveAdminDirectoryEntity, fetchAdminServiceAreas, updateAdminServiceArea, verifyAndSaveAdminPincode, addAdminDistributorServiceDistrict, fetchVerifiedServiceAreaDistricts, addMyDistributorServiceDistrict, saveProductMatchReviews, fetchPublicDirectoryRecord, sendPasswordRecoveryEmail, signInWithEmail, signOut, signUpWithEmail, stageCatalogueImportRows, submitDistributorRegistration, fetchMyDistributorWorkspace, setMyDistributorProductAvailability, fetchMyDistributorDocuments, uploadMyDistributorDocument, deleteMyPendingDistributorDocument, createMyDistributorDocumentUrl, saveMyDistributorProfile, uploadDistributorLogo, searchDistributorDirectory, searchDistributorDirectoryBatch, submitMyDistributorClaim, submitDirectoryEntryProposal, fetchMyDirectoryEntryProposals, fetchAdminDirectoryProposals, reviewAdminDirectoryProposal, withdrawMyDistributorClaim, removeMyDistributorServiceArea, fetchPublicProductDistributors, trackDistributorEvent, notifyPharmaGridEmail, getMyAdminRole, fetchDirectoryDisputes, reviewDirectoryDispute, fetchSearchDemandSummary, fetchAdminRoles, assignAdminRole, removeAdminRole, recordSearchDemand, submitDirectoryDispute, fetchAdminSponsorships, setDistributorSponsorship, fetchAdminDistributorSupportRequests, fetchAdminDashboardSummary, fetchMyDistributorSupportRequests, submitMyDistributorSupportRequest, reviewAdminDistributorSupportRequest, } from "./supabase";
 import { findProductMatches, parseProductIdentity, normalizeProductText } from "./productMatching.mjs";
 import { UniversalImportCentre } from "./UniversalImportCentre";
 import { DistributorCatalogueImports } from "./DistributorCatalogueImports";
@@ -809,6 +809,12 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const [companies,setCompanies]=useState<Row[]>([]);
   const [divisions,setDivisions]=useState<Row[]>([]);
   const [subsidiaries,setSubsidiaries]=useState<Row[]>([]);
+  const [companyRelationships,setCompanyRelationships]=useState<any[]>([]);
+  const [companyAliases,setCompanyAliases]=useState<any[]>([]);
+  const [aliasName,setAliasName]=useState("");
+  const [aliasType,setAliasType]=useState<"former_legal_name"|"trading_name"|"known_alias">("former_legal_name");
+  const [aliasSource,setAliasSource]=useState("");
+  const [aliasBusy,setAliasBusy]=useState(false);
   const [query,setQuery]=useState("");
   const [selected,setSelected]=useState<Row|null>(null);
   const [name,setName]=useState("");
@@ -817,6 +823,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const [status,setStatus]=useState("unverified");
   const [published,setPublished]=useState(false);
   const [officialWebsite,setOfficialWebsite]=useState("");
+  const [companyType,setCompanyType]=useState("unknown");
   const [headquartersCity,setHeadquartersCity]=useState("");
   const [headquartersState,setHeadquartersState]=useState("");
   const [headquartersCountry,setHeadquartersCountry]=useState("");
@@ -831,21 +838,30 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
   const load=async()=>{
     setBusy(true);setError("");
     try{
-      const [items,companyRows,divisionRows,subsidiaryRows]=await Promise.all([
+      const [items,companyRows,divisionRows,subsidiaryRows,relationshipRows]=await Promise.all([
         fetchAdminDirectoryEntities(session,kind,query),
         kind==="companies"?Promise.resolve([]):fetchAdminDirectoryEntities(session,"companies"),
         kind==="brands"?fetchAdminDirectoryEntities(session,"divisions"):Promise.resolve([]),
-        kind==="divisions"?fetchAdminDirectoryEntities(session,"subsidiary_companies"):Promise.resolve([])
+        kind==="divisions"?fetchAdminDirectoryEntities(session,"subsidiary_companies"):Promise.resolve([]),
+        kind==="companies"?fetchAdminCompanyEntityRelationships(session).catch(()=>[]):Promise.resolve([])
       ]);
-      setRows(items||[]);setCompanies(companyRows||[]);setDivisions(divisionRows||[]);setSubsidiaries(subsidiaryRows||[]);
+      setRows(items||[]);setCompanies(companyRows||[]);setDivisions(divisionRows||[]);setSubsidiaries(subsidiaryRows||[]);setCompanyRelationships(relationshipRows||[]);
     }catch(e){setError(e instanceof Error?e.message:"Could not load directory records.");}
     finally{setBusy(false);}
   };
   useEffect(()=>{void load();},[session,kind]);
+  const loadAliases=async(companyId:string)=>{
+    if(kind!=="companies"||!companyId){setCompanyAliases([]);return;}
+    try{const result=await fetchAdminCompanyNameAliases(session,companyId);setCompanyAliases(Array.isArray(result)?result:[]);}
+    catch{setCompanyAliases([]);}
+  };
   const edit=(row:Row|null)=>{
-    setSelected(row);setName(row?.name||"");setStatus(row?.verification_status||"unverified");setPublished(Boolean(row?.is_published));
+    setSelected(row);setName(row?.name||"");
+    setAliasName("");setAliasSource("");setAliasType("former_legal_name");
+    void loadAliases(row?.id||"");setStatus(row?.verification_status||"unverified");setPublished(Boolean(row?.is_published));
     setParentId(kind==="subsidiary_companies"?(row?.parent_company_id||""):kind==="divisions"?(row?.subsidiary_company_id||""):(row?.division_id||""));
     setCompanyId(row?.company_id||"");
+    setCompanyType((row as any)?.company_type||"unknown");
     setOfficialWebsite((row as any)?.official_website_url||"");
     setHeadquartersCity((row as any)?.headquarters_city||"");
     setHeadquartersState((row as any)?.headquarters_state||"");
@@ -866,6 +882,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     const normalized=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     const payload:any={name:name.trim(),normalized_name:normalized,verification_status:status,is_published:published};
     if(kind==="companies"){
+      payload.company_type=companyType;
       payload.official_website_url=officialWebsite.trim()||null;
       payload.headquarters_city=headquartersCity.trim()||null;
       payload.headquarters_state=headquartersState.trim()||null;
@@ -884,6 +901,12 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
     catch(e){setError(e instanceof Error?e.message:"Could not save this record.");}
     finally{setBusy(false);}
   };
+  const reviewCompanyRelationship=async(id:string,nextStatus:"verified"|"rejected")=>{
+    setBusy(true);setError("");
+    try{await updateAdminCompanyEntityRelationship(session,id,nextStatus);await load();onNotice("Company hierarchy relationship "+nextStatus+".");}
+    catch(e){setError(e instanceof Error?e.message:"Could not update company hierarchy relationship.");}
+    finally{setBusy(false);}
+  };
   const parentName=(row:Row)=>kind==="subsidiary_companies"?companies.find(x=>x.id===row.parent_company_id)?.name||"Parent not linked":kind==="divisions"?(companies.find(x=>x.id===row.company_id)?.name||subsidiaries.find(x=>x.id===row.subsidiary_company_id)?.name||"Company not linked"):kind==="brands"?divisions.find(x=>x.id===row.division_id)?.name||companies.find(x=>x.id===row.company_id)?.name||"Company not linked":"Parent company";
   return <>
     <div className="page-intro"><button className="text-button" onClick={onBack}>← Directory Data</button>{kind==="companies"&&onOpenSubsidiaries&&<button className="outline-button" onClick={onOpenSubsidiaries}>Manage subsidiaries</button>}<p className="eyebrow">DIRECTORY MANAGEMENT</p><h2>{title}</h2><p className="muted">Search and manage individual {title.toLowerCase()} records. Select one record to edit its details and verification status.</p></div>
@@ -899,6 +922,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
         <label>Official name<input value={name} onChange={e=>setName(e.target.value)} placeholder={"Enter "+title.toLowerCase()+" name"}/></label>
         {kind==="companies"&&<div className="directory-company-official-fields">
           <h4>Official company details</h4>
+          <label>Company operating role<select value={companyType} onChange={e=>setCompanyType(e.target.value)}><option value="unknown">Unknown / not verified</option><option value="manufacturer">Manufacturer</option><option value="legal_manufacturer">Legal manufacturer</option><option value="marketing_authorization_holder">Marketing authorization holder (MAH)</option><option value="parent_company">Parent company</option><option value="subsidiary">Subsidiary</option><option value="distributor">Distributor</option><option value="cfa">Carrying & forwarding agent (CFA)</option><option value="division">Division</option><option value="brand_owner">Brand owner</option></select></label>
           <label>Official website<input type="url" value={officialWebsite} onChange={e=>setOfficialWebsite(e.target.value)} placeholder="https://www.company.com"/></label>
           <div className="directory-company-field-row"><label>Headquarters city<input value={headquartersCity} onChange={e=>setHeadquartersCity(e.target.value)} placeholder="City"/></label><label>Headquarters state<input value={headquartersState} onChange={e=>setHeadquartersState(e.target.value)} placeholder="State / region"/></label></div>
           <label>Headquarters country<input value={headquartersCountry} onChange={e=>setHeadquartersCountry(e.target.value)} placeholder="Country"/></label>
@@ -906,6 +930,16 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
           <label>Company description<textarea value={companyDescription} onChange={e=>setCompanyDescription(e.target.value)} rows={3} placeholder="Brief company profile from an official source"/></label>
           <label>Official source URL<input type="url" value={officialSourceUrl} onChange={e=>setOfficialSourceUrl(e.target.value)} placeholder="Link used to verify these details"/></label>
           <p className="decision-footnote">Only enter details supported by an official company source. These fields do not automatically verify or publish the company.</p>
+        </div>}
+        {kind==="companies"&&selected&&<div className="directory-company-official-fields company-alias-panel">
+          <h4>Historical names and verified aliases</h4>
+          <p className="decision-footnote">Only an administrator-verified former legal name can support an exact company identity match. Trading names and general aliases are retained as reference information and cannot independently prove legal identity. Parent companies, subsidiaries, divisions and brands must remain separate entities.</p>
+          <label>Former / alternate name<input value={aliasName} onChange={e=>setAliasName(e.target.value)} placeholder="Enter the previous or alternate company name"/></label>
+          <label>Alias type<select value={aliasType} onChange={e=>setAliasType(e.target.value as any)}><option value="former_legal_name">Former legal name</option><option value="trading_name">Trading name</option><option value="known_alias">Known alias (reference only)</option></select></label>
+          <label>Evidence URL<input type="url" value={aliasSource} onChange={e=>setAliasSource(e.target.value)} placeholder="https://official-source.example"/></label>
+          <button type="button" className="outline-button" disabled={aliasBusy||!aliasName.trim()||!aliasSource.trim()} onClick={async()=>{setAliasBusy(true);setError("");try{await createAdminCompanyNameAlias(session,{company_id:selected.id,alias_name:aliasName,alias_type:aliasType,source_url:aliasSource});setAliasName("");setAliasSource("");await loadAliases(selected.id);onNotice("Company alias saved as unverified. Verify it only after checking the evidence.");}catch(e){setError(e instanceof Error?e.message:"Could not save the company alias.");}finally{setAliasBusy(false);}}}>{aliasBusy?"Saving…":"Add alias for review"}</button>
+          <div className="directory-relationship-list">{companyAliases.map(alias=><div key={alias.id}><b>{alias.alias_name}</b><small>{String(alias.alias_type).replaceAll("_"," ")} · {alias.verification_status}</small><small><a href={alias.source_url} target="_blank" rel="noreferrer">Open evidence source</a></small>{alias.verification_status!=="verified"&&<button type="button" className="outline-button" disabled={aliasBusy} onClick={async()=>{setAliasBusy(true);try{await updateAdminCompanyNameAliasVerification(session,alias.id,"verified");await loadAliases(selected.id);onNotice("Former company name verified.");}catch(e){setError(e instanceof Error?e.message:"Could not verify this alias.");}finally{setAliasBusy(false);}}}>Verify alias</button>}{alias.verification_status!=="rejected"&&<button type="button" className="outline-button" disabled={aliasBusy} onClick={async()=>{setAliasBusy(true);try{await updateAdminCompanyNameAliasVerification(session,alias.id,"rejected");await loadAliases(selected.id);onNotice("Company alias rejected.");}catch(e){setError(e instanceof Error?e.message:"Could not reject this alias.");}finally{setAliasBusy(false);}}}>Reject</button>}</div>)}</div>
+          {!companyAliases.length&&<p className="muted">No historical names or aliases recorded for this company.</p>}
         </div>}
         {(kind==="divisions"||kind==="brands")&&<label>{kind==="divisions"?"Division description":"Brand description"}<textarea value={entityDescription} onChange={e=>setEntityDescription(e.target.value)} rows={4} placeholder={"Add a useful "+(kind==="divisions"?"division":"brand")+" overview, therapeutic focus or product range."}/></label>}
         {kind==="subsidiary_companies"&&<label>Parent company<select value={parentId} onChange={e=>setParentId(e.target.value)}><option value="">Select parent company</option>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
@@ -917,6 +951,7 @@ function DirectoryEntityPage({session,kind,onNotice,onBack,onOpenSubsidiaries}:{
         <p className="decision-footnote">Saving changes only this selected directory record. It does not alter linked products or other records automatically.</p>
       </div>
     </div>
+    {kind==="companies"&&companyRelationships.length>0&&<section className="directory-entity-relationships"><h3>Parent / subsidiary relationships from company imports</h3><p className="muted">These relationships are stored separately from the legacy one-subsidiary-per-parent table and remain unverified until reviewed.</p><div className="directory-relationship-list">{companyRelationships.map(rel=><div key={rel.id}><b>{rows.find(x=>x.id===rel.parent_company_id)?.name||rel.parent_company_id}</b><span>→</span><b>{rows.find(x=>x.id===rel.child_company_id)?.name||rel.child_company_id}</b><small>{String(rel.relationship_type||"").replaceAll("_"," ")} · {rel.verification_status}</small>{rel.verification_status!=="verified"&&<button className="outline-button" disabled={busy} onClick={()=>void reviewCompanyRelationship(rel.id,"verified")}>Verify link</button>}{rel.verification_status!=="rejected"&&<button className="outline-button" disabled={busy} onClick={()=>void reviewCompanyRelationship(rel.id,"rejected")}>Reject</button>}</div>)}</div></section>}
   </>;
 }
 
@@ -2611,7 +2646,8 @@ function DistributorWorkspace({step,setStep,onSwitch,onNotice,notice,session,onS
                 <label>Mobile number<input value={profileDraft.mobile||""} onChange={e=>setProfileDraft((v:any)=>({...v,mobile:e.target.value.replace(/[^0-9+]/g,"").slice(0,13)}))}/></label>
                 <label>GSTIN<input value={profileDraft.gstin||""} maxLength={15} onChange={e=>setProfileDraft((v:any)=>({...v,gstin:e.target.value.toUpperCase().replace(/[^0-9A-Z]/g,"").slice(0,15)}))}/></label>
                 <label>Drug licence number(s)<input value={profileDraft.drugLicence||""} onChange={e=>setProfileDraft((v:any)=>({...v,drugLicence:e.target.value}))}/></label>
-                <label>Public contact person<input value={profileDraft.publicContactPerson||""} onChange={e=>setProfileDraft((v:any)=>({...v,publicContactPerson:e.target.value}))} placeholder="Name shown to retailers"/></label>\n                <label>Public contact person phone<input value={profileDraft.publicContactPersonPhone||""} onChange={e=>setProfileDraft((v:any)=>({...v,publicContactPersonPhone:e.target.value.replace(/[^0-9+]/g,"").slice(0,13)}))} placeholder="Optional direct number"/></label>\n                <label>Public phone<input value={profileDraft.publicPhone||""} onChange={e=>setProfileDraft((v:any)=>({...v,publicPhone:e.target.value.replace(/[^0-9+]/g,"").slice(0,13)}))}/></label>
+                <label>Public contact person<input value={profileDraft.publicContactPerson||""} onChange={e=>setProfileDraft((v:any)=>({...v,publicContactPerson:e.target.value}))} placeholder="Name shown to retailers"/></label>
+                <label>Public contact person phone<input value={profileDraft.publicContactPersonPhone||""} onChange={e=>setProfileDraft((v:any)=>({...v,publicContactPersonPhone:e.target.value.replace(/[^0-9+]/g,"").slice(0,13)}))} placeholder="Optional direct number"/></label>\n                <label>Public phone<input value={profileDraft.publicPhone||""} onChange={e=>setProfileDraft((v:any)=>({...v,publicPhone:e.target.value.replace(/[^0-9+]/g,"").slice(0,13)}))}/></label>
                 <label>Public WhatsApp<input value={profileDraft.whatsapp||""} onChange={e=>setProfileDraft((v:any)=>({...v,whatsapp:e.target.value.replace(/[^0-9+]/g,"").slice(0,13)}))}/></label>
                 <label>Public email<input type="email" value={profileDraft.publicEmail||""} onChange={e=>setProfileDraft((v:any)=>({...v,publicEmail:e.target.value}))}/></label>
                 <label>Website<input type="url" value={profileDraft.website||""} onChange={e=>setProfileDraft((v:any)=>({...v,website:e.target.value}))} placeholder="https://"/></label>

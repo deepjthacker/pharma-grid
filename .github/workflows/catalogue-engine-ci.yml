@@ -1,0 +1,46 @@
+name: Catalogue engine validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "docs/AI_CATALOGUE_RESEARCH_ENGINE.md"
+      - ".github/workflows/catalogue-engine-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue-engine-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck Supabase Edge Functions
+        run: deno check supabase/functions/catalogue-ai-research/index.ts supabase/functions/company-directory-ai-research/index.ts
+      - name: Test search, evidence quality and pharmaceutical identity
+        run: deno test supabase/functions/_shared/web-search_test.ts supabase/functions/_shared/evidence-quality_test.ts supabase/functions/_shared/pharma-identity_test.ts supabase/functions/_shared/company-identity_test.ts supabase/functions/_shared/company-alias-resolution_test.ts
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm test
+      - name: Typecheck and production build
+        working-directory: frontend
+        run: npm run build

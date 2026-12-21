@@ -952,7 +952,7 @@ export async function findCatalogueProductMatches(session:AuthSession,rows:{row_
 
 
 export const ADMIN_DIRECTORY_BACKUP_TABLES = [
-  "companies","subsidiary_companies","divisions","brands","products","product_aliases",
+  "companies","subsidiary_companies","company_entity_relationships","company_name_aliases","universal_import_company_research_runs","divisions","brands","products","product_aliases",
   "product_identity_attributes","product_pack_configurations","product_pack_variants",
   "active_ingredients","ingredient_strengths","ingredient_synonyms","product_ingredients",
   "distributor_accounts","distributor_public_profiles","distributor_memberships","distributor_applications",
@@ -963,7 +963,7 @@ export const ADMIN_DIRECTORY_BACKUP_TABLES = [
 
 const ADMIN_DIRECTORY_BACKUP_PRIMARY_KEYS:Record<string,string>={
   active_ingredients:"id",admin_catalogue_import_batches:"id",admin_catalogue_import_rows:"id",audit_events:"id",
-  brands:"id",companies:"id",distributor_accounts:"id",distributor_applications:"id",distributor_memberships:"id",
+  brands:"id",companies:"id",company_entity_relationships:"id",company_name_aliases:"id",universal_import_company_research_runs:"id",distributor_accounts:"id",distributor_applications:"id",distributor_memberships:"id",
   distributor_public_profiles:"account_id",distributorship_claims:"id",divisions:"id",import_batches:"id",
   import_staged_rows:"id",ingredient_strengths:"id",ingredient_synonyms:"id",location_cities:"id",
   location_districts:"id",location_pincodes:"pincode",location_states:"id",product_aliases:"id",
@@ -986,7 +986,7 @@ export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgre
       headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${activeSession.access_token}`,Prefer:"count=exact",Range:"0-0"}
     });
     const countData=await countResponse.json().catch(()=>null);
-    if(!countResponse.ok)throw new Error("Backup stopped at "+table+" while checking its record count: "+(countData?.message||countData?.details||"database request failed"));
+    if(!countResponse.ok){if(["company_entity_relationships","company_name_aliases","universal_import_company_research_runs"].includes(table)&&(countData?.code==="PGRST205"||countData?.code==="42P01")){backup[table]=[];continue;}throw new Error("Backup stopped at "+table+" while checking its record count: "+(countData?.message||countData?.details||"database request failed"));}
     const contentRange=countResponse.headers.get("content-range")||"";
     const expectedText=contentRange.split("/").pop()||"";
     const expected=expectedText==="*" ? NaN : Number(expectedText);
@@ -1007,6 +1007,31 @@ export async function fetchAdminDirectoryBackupData(session:AuthSession,onProgre
 
 
 export type DirectoryEntityTable="companies"|"subsidiary_companies"|"divisions"|"brands";
+export async function fetchAdminCompanyEntityRelationships(session:AuthSession){
+ return apiRequest("company_entity_relationships?select=id,parent_company_id,child_company_id,relationship_type,source_url,verification_status,is_published,effective_from,effective_to,created_at&order=created_at.desc&limit=1000",session);
+}
+export async function updateAdminCompanyEntityRelationship(session:AuthSession,id:string,status:"unverified"|"pending"|"verified"|"rejected"){
+ return apiRequest("company_entity_relationships?id=eq."+encodeURIComponent(id),session,"PATCH",{verification_status:status,is_published:status==="verified"});
+}
+export function normalizeCompanyLegalName(value:string){
+ let words=String(value||"").normalize("NFKC").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim().split(" ").filter(Boolean);
+ const suffixes=["private limited","pvt ltd","pvt limited","private ltd","limited","ltd","llp","llc","inc","incorporated","corporation","corp","company","co"].map(x=>x.split(" "));
+ while(words.length){const suffix=suffixes.sort((a,b)=>b.length-a.length).find(x=>words.length>x.length&&x.every((w,i)=>words[words.length-x.length+i]===w));if(!suffix)break;words=words.slice(0,-suffix.length);}
+ return words.join(" ");
+}
+export async function fetchAdminCompanyNameAliases(session:AuthSession,companyId:string){
+ if(!companyId)return [];
+ return apiRequest("company_name_aliases?select=id,company_id,alias_name,normalized_name,alias_type,source_url,verification_status,verified_by,verified_at,created_at&company_id=eq."+encodeURIComponent(companyId)+"&order=created_at.desc&limit=200",session);
+}
+export async function createAdminCompanyNameAlias(session:AuthSession,payload:{company_id:string;alias_name:string;alias_type:"former_legal_name"|"trading_name"|"known_alias";source_url:string}){
+ const aliasName=payload.alias_name.trim(),normalized=normalizeCompanyLegalName(aliasName);
+ if(normalized.length<2)throw new Error("Enter a valid company alias.");
+ if(!/^https?:\/\//i.test(payload.source_url.trim()))throw new Error("Add the evidence URL for this alias.");
+ return apiRequest("company_name_aliases",session,"POST",{...payload,alias_name:aliasName,normalized_name:normalized,verification_status:"unverified"});
+}
+export async function updateAdminCompanyNameAliasVerification(session:AuthSession,id:string,status:"verified"|"rejected"|"unverified"){
+ return apiRequest("rpc/admin_set_company_name_alias_verification",session,"POST",{p_alias_id:id,p_status:status});
+}
 export async function fetchAdminDirectoryEntities(session:AuthSession,table:DirectoryEntityTable,query=""){
   const params=["select=*","limit=1000","order=name.asc"];
   if(query.trim()){
@@ -1489,6 +1514,17 @@ export async function setUniversalImportLegacyBatch(session:AuthSession,batchId:
 export async function completeUniversalImportBatch(session:AuthSession,batchId:string,importedRows:number,skippedRows:number){
  return apiRequest("rpc/admin_complete_universal_import_batch",session,"POST",{p_batch_id:batchId,p_imported_rows:importedRows,p_skipped_rows:skippedRows});
 }
+export async function importAdminCompanyDirectoryBatch(session:AuthSession,batchId:string){
+ return apiRequest("rpc/admin_import_company_directory_batch",session,"POST",{p_batch_id:batchId});
+}
+export async function getUniversalCompanyResearchHistory(session:AuthSession,rowIds:string[]){
+ const ids=[...new Set(rowIds)].filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0,100);
+ if(!ids.length)return [];
+ return apiRequest("universal_import_company_research_runs?select=id,batch_id,import_row_id,resolution,sources,created_at&import_row_id=in."+encodeURIComponent("("+ids.join(",")+")")+"&order=created_at.desc&limit=300",session);
+}
+export async function applyCompanyResearchToImportRow(session:AuthSession,researchRunId:string){
+ return apiRequest("rpc/admin_apply_company_research_to_import_row",session,"POST",{p_research_run_id:researchRunId});
+}
 export async function fetchLegacyCatalogueImportBatch(session:AuthSession,batchId:string){
  const rows=await apiRequest("admin_catalogue_import_batches?select=id,status,total_rows,staged_rows,imported_rows,skipped_rows,completed_at&id=eq."+encodeURIComponent(batchId)+"&limit=1",session);
  if(!rows?.length)throw new Error("The linked product-master transaction batch could not be found.");
@@ -1586,7 +1622,13 @@ export async function searchDistributorCatalogueMasterProducts(session:AuthSessi
   const tokens=[...new Set(term.toLowerCase().split(/[^a-z0-9]+/).filter(token=>token.length>0))].slice(0,6);
   const filters=tokens.map(token=>`name.ilike.*${token}*`).join(",");
   const tokenFilter=encodeURIComponent(`(${filters})`);
-  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,composition,product_variant,companies(name),subsidiary_companies(name)&is_published=eq.true&and="+tokenFilter+"&order=name.asc&limit=30",session);
+  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,route,salt_ester,composition,product_variant,companies(name,company_type),subsidiary_companies(name),product_company_roles(id,company_id,role,is_primary,verification_status,division_id,brand_id,companies(name),divisions(name),brands(name))&is_published=eq.true&and="+tokenFilter+"&order=name.asc&limit=30",session);
+}
+export async function getCatalogueAIResearchHistory(session:AuthSession,rowIds:string[]){
+  const ids=[...new Set(rowIds)].filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0,100);
+  if(!ids.length)return [];
+  const filter=encodeURIComponent("("+ids.join(",")+")");
+  return apiRequest("catalogue_ai_research_runs?select=id,session_id,import_row_id,provider,model,resolution,sources,created_at&import_row_id=in."+filter+"&order=created_at.desc&limit=300",session);
 }
 export async function searchDistributorCatalogueMasterCompanies(session:AuthSession,query:string){
   const term=query.trim();if(term.length<2)return [];
@@ -1596,4 +1638,20 @@ export async function searchDistributorCatalogueMasterCompanies(session:AuthSess
 
 export async function retryDistributorCatalogueImportSession(session:AuthSession,sessionId:string){
   return apiRequest("rpc/retry_distributor_catalogue_import_session",session,"POST",{p_session_id:sessionId});
+}
+
+
+export async function fetchAdminProductCompanyRoles(session:AuthSession,productId:string){
+  if(!productId) return [];
+  return apiRequest("product_company_roles?select=id,product_id,company_id,role,division_id,brand_id,is_primary,source_url,evidence_note,verification_status,effective_from,effective_to,verified_by,verified_at,companies(name),divisions(name),brands(name)&product_id=eq."+encodeURIComponent(productId)+"&order=role.asc,created_at.asc",session);
+}
+export async function upsertAdminProductCompanyRole(session:AuthSession,payload:{productId:string;companyId:string;role:string;sourceUrl:string;evidenceNote?:string;divisionId?:string|null;brandId?:string|null;isPrimary?:boolean;effectiveFrom?:string|null;effectiveTo?:string|null}){
+  return apiRequest("rpc/admin_upsert_product_company_role",session,"POST",{
+    p_product_id:payload.productId,p_company_id:payload.companyId,p_role:payload.role,p_source_url:payload.sourceUrl,
+    p_evidence_note:payload.evidenceNote||null,p_division_id:payload.divisionId||null,p_brand_id:payload.brandId||null,
+    p_is_primary:!!payload.isPrimary,p_effective_from:payload.effectiveFrom||null,p_effective_to:payload.effectiveTo||null
+  });
+}
+export async function setAdminProductCompanyRoleVerification(session:AuthSession,roleId:string,status:"verified"|"rejected"|"unverified"|"pending"){
+  return apiRequest("rpc/admin_set_product_company_role_verification",session,"POST",{p_role_id:roleId,p_status:status});
 }
