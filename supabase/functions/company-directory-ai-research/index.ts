@@ -56,7 +56,7 @@ Deno.serve(async(req:Request)=>{
   const companyName=clean(body?.company_name,180);
   if(!stagedName||stagedName.toLowerCase()!==companyName.toLowerCase())return reply(400,{error:"The requested company name does not match the staged row."});
 
-  const candidateIds=Array.isArray(body?.company_candidate_ids)?[...new Set(body.company_candidate_ids.map((v:unknown)=>clean(v,64).toLowerCase()).filter((v:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v))].slice(0,20):[];
+  const candidateIds=Array.isArray(body?.company_candidate_ids)?[...new Set(body.company_candidate_ids.map((v:unknown)=>clean(v,64).toLowerCase()).filter((v:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)))].slice(0,20):[];
   let candidates:any[]=[];
   if(candidateIds.length){
     const {data,error}=await admin.from("companies").select("id,name,normalized_name,verification_status").in("id",candidateIds);
