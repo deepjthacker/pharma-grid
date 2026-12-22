@@ -15,7 +15,7 @@ export function rankCatalogueCandidates(candidates, productName, companyName, li
       const overlap = queryTokens.filter(token => nameTokens.has(token)).length;
       const company = normalize(candidate?.company_name);
       const companyAligned = !!queryCompany && !!company && queryCompany === company;
-      const score = (name === queryName ? 1000 : 0) +
+      const score = (queryName && name.replace(/ /g, "") === queryName.replace(/ /g, "") ? 1000 : 0) +
         (queryTokens.length ? overlap / queryTokens.length * 100 : 0) +
         (companyAligned ? 250 : 0);
       return { candidate, index, score };

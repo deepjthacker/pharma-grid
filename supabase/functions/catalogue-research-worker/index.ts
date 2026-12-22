@@ -58,14 +58,23 @@ Deno.serve(async (req:Request) => {
     if(priorError)throw new Error("Could not check row history");
     if(prior){await finish("skipped",null,null);return json(200,{state:"skipped"});}
     const tokens=[...new Set(String(row.product_name).toLowerCase().split(/[^a-z0-9]+/).filter((t:string)=>t.length>0))].slice(0,6);
-    let products:any[]=[];
+    const fields="id,name,strength_text,strength_value,strength_unit,dosage_form,release_type,route,salt_ester,composition,product_variant,companies(name,company_type),subsidiary_companies(name),product_company_roles(role,is_primary,verification_status,companies(name))";
+    const {data:exact,error:exactError}=await db.rpc("catalogue_exact_name_candidates",{p_name:row.product_name});
+    if(exactError)throw new Error("Could not search exact master names");
+    const ids=(exact||[]).map((r:any)=>r.id);
+    let exactRows:any[]=[];let broadRows:any[]=[];
+    if(ids.length){
+      const {data,error}=await db.from("products").select(fields).eq("is_published",true).in("id",ids);
+      if(error)throw new Error("Could not load exact master candidates");
+      exactRows=data||[];
+    }
     if(tokens.length){
-      const {data,error}=await db.from("products")
-        .select("id,name,strength_text,strength_value,strength_unit,dosage_form,release_type,route,salt_ester,composition,product_variant,companies(name,company_type),subsidiary_companies(name),product_company_roles(role,is_primary,verification_status,companies(name))")
+      const {data,error}=await db.from("products").select(fields)
         .eq("is_published",true).or(tokens.map(t=>`name.ilike.*${t}*`).join(",")).order("name").limit(60);
       if(error)throw new Error("Could not search master products");
-      products=data||[];
+      broadRows=data||[];
     }
+    const products=[...new Map([...exactRows,...broadRows].map(x=>[x.id,x])).values()].slice(0,60);
     const candidates=rankCatalogueCandidates(products.map(candidateFromProduct),row.product_name,row.company_name||"",12);
     const response=await runCatalogueResearch({import_row_id:row.id,candidate:row,master_candidates:candidates},db,claim.requested_by,job.id);
     const result=await response.json();

@@ -81,3 +81,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/catalogue_queue_fixture.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222200000_catalogue_research_jobs.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/catalogue_queue_lifecycle.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222210000_catalogue_exact_name_candidates.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/catalogue_exact_name.sql

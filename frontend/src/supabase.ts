@@ -1617,14 +1617,17 @@ export async function adminFinalizeDistributorCatalogueImportSession(session:Aut
 }
 export async function searchDistributorCatalogueMasterProducts(session:AuthSession,query:string){
   const term=query.trim();if(term.length<2)return [];
-  // Match each query word independently so punctuation differences such as
-  // "LIV 52" vs "LIV.52" do not hide valid master products.
   const tokens=[...new Set(term.toLowerCase().split(/[^a-z0-9]+/).filter(token=>token.length>0))].slice(0,6);
-  // OR across normalized name tokens preserves recall when catalogue punctuation or spacing differs.
-  // The AI resolver still applies strict ingredient, strength, form, route and company-identity gates.
+  if(!tokens.length)return [];
+  const fields="id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,route,salt_ester,composition,product_variant,companies(name,company_type),subsidiary_companies(name),product_company_roles(id,company_id,role,is_primary,verification_status,division_id,brand_id,companies(name),divisions(name),brands(name))";
   const filters=tokens.map(token=>`name.ilike.*${token}*`).join(",");
-  const tokenFilter=encodeURIComponent(`(${filters})`);
-  return apiRequest("products?select=id,name,company_id,subsidiary_company_id,strength_text,strength_value,strength_unit,dosage_form,release_type,route,salt_ester,composition,product_variant,companies(name,company_type),subsidiary_companies(name),product_company_roles(id,company_id,role,is_primary,verification_status,division_id,brand_id,companies(name),divisions(name),brands(name))&is_published=eq.true&or="+tokenFilter+"&order=name.asc&limit=60",session);
+  const broad=await apiRequest("products?select="+fields+"&is_published=eq.true&or="+encodeURIComponent("("+filters+")")+"&order=name.asc&limit=60",session);
+  const exact=await apiRequest("rpc/catalogue_exact_name_candidates",session,"POST",{p_name:term});
+  const ids=(exact||[]).map((r:any)=>String(r.id)).filter((id:string)=>/^[0-9a-f-]{36}$/i.test(id));
+  const exactRows=ids.length?await apiRequest("products?select="+fields+"&id=in.("+ids.join(",")+")&is_published=eq.true",session):[];
+  const byId=new Map<string,any>();
+  for(const row of [...(exactRows||[]),...(broad||[])])if(!byId.has(row.id))byId.set(row.id,row);
+  return [...byId.values()].slice(0,60);
 }
 export async function getCatalogueAIResearchHistory(session:AuthSession,rowIds:string[]){
   const ids=[...new Set(rowIds)].filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).slice(0,100);

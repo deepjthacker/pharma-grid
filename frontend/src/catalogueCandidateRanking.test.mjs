@@ -27,3 +27,8 @@ test("caps candidate count and handles empty or punctuation-only input", () => {
   assert.deepEqual(rankCatalogueCandidates(rows, "!!!", "", 12), rows.slice(0, 12));
   assert.deepEqual(rankCatalogueCandidates(rows, "PRODUCT", "Co", 0), []);
 });
+
+test("prioritizes punctuation variants during retrieval ranking only", () => {
+ const rows=[{product_name:"ALPHA OTHER"},{product_name:"AL-PHA 500"}];
+ assert.equal(rankCatalogueCandidates(rows,"ALPHA 500","",1)[0].product_name,"AL-PHA 500");
+});

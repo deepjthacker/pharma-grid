@@ -21,3 +21,9 @@ insert into public.distributor_catalogue_import_sessions values ('00000000-0000-
 insert into public.distributor_catalogue_import_rows values
   ('00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000002',1,'Product A',null,null),
   ('00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000002',2,'Product B',null,null);
+
+create table public.products(id uuid primary key,name text not null,is_published boolean not null);
+insert into public.products values
+ ('00000000-0000-0000-0000-000000000011','AL-PHA 500',true),
+ ('00000000-0000-0000-0000-000000000012','ALPHA 500',false),
+ ('00000000-0000-0000-0000-000000000013','BETA 500',true);
