@@ -1,13 +1,14 @@
+import { CataloguePdfValidation } from "./CataloguePdfValidation";
+import { CatalogueResearchJobs } from "./CatalogueResearchJobs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AuthSession } from "./supabase";
 import { rankCatalogueCandidates } from "./catalogueCandidateRanking.mjs";
-import { adminReviewDistributorCatalogueProposal, fetchDistributorCatalogueImportPage, getCatalogueAIResearchHistory, searchDistributorCatalogueMasterProducts } from "./supabase";
+import { adminReviewDistributorCatalogueProposal, getCatalogueAIResearchHistory, searchDistributorCatalogueMasterProducts } from "./supabase";
 
 type BatchResult = { rowId:string; rowNumber:number; productName:string; companyName:string; status:string; confidence:number; canonicalName:string; reasons:string[]; sources:any[]; candidateCount:number; researchRunId?:string; researchedAt?:string; matchedCanonicalId?:string|null; error?:string };
 type StagedRow = Record<string,any>;
 const API_URL="https://kbpxncgwevpyynyfqaxo.supabase.co/functions/v1/catalogue-ai-research";
 const PUBLIC_API_KEY="sb_publishable_1XroH7k81CLV3ysQ-gpYvw_nmUWs3AC";
-const PAGE_SIZE=200;
 const eligible=(row:StagedRow)=>!!row.product_name&&!row.decision&&!row.selected_product_id&&!["approved","skipped"].includes(String(row.match_status||"").toLowerCase());
 
 export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{session:AuthSession;rows:StagedRow[];sessionId?:string;isAdmin:boolean}){
@@ -77,34 +78,6 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
     return {done,skipped,stopped:stopRef.current};
   };
   const runCurrent=async()=>{await runRows(queue,queue.length);};
-  const runEntireCatalogue=async()=>{
-    if(!sessionId)return;
-    setBusy(true);setError("");stopRef.current=false;setResults([]);
-    let done=0,skipped=0;let totalRows=0;
-    try{
-      const first=await fetchDistributorCatalogueImportPage(session,sessionId,1,PAGE_SIZE,"all","");
-      totalRows=Number(first?.total_count||0);
-      const pages=Math.ceil(totalRows/PAGE_SIZE);
-      setProgress({done,total:totalRows,skipped});
-      for(let page=1;page<=pages;page++){
-        if(stopRef.current)break;
-        const payload=page===1?first:await fetchDistributorCatalogueImportPage(session,sessionId,page,PAGE_SIZE,"all","");
-        const pageRows:StagedRow[]=Array.isArray(payload?.rows)?payload.rows:[];
-        const eligibleRows=pageRows.filter(eligible);
-        const historyParts=await Promise.all(Array.from({length:Math.ceil(pageRows.length/100)},(_,i)=>getCatalogueAIResearchHistory(session,pageRows.slice(i*100,(i+1)*100).map(row=>String(row.id)))));
-        const researchedIds=new Set(historyParts.flat().map((item:any)=>String(item.import_row_id)));
-        for(const row of eligibleRows){
-          if(stopRef.current)break;
-          if(researchedIds.has(String(row.id))){skipped++;continue;}
-          const result=await researchOne(row);done++;
-          setResults(previous=>[...previous.filter(item=>item.rowId!==result.rowId),result].slice(-100));
-          setProgress({done,total:totalRows,skipped});
-        }
-        setProgress({done,total:totalRows,skipped});
-      }
-    }catch(e){setError(e instanceof Error?e.message:"The full-catalogue research run stopped because a page could not be loaded.");}
-    finally{setBusy(false);setProgress({done,total:totalRows,skipped});}
-  };
   const linkSuggested=async(result:BatchResult)=>{
     if(!result.matchedCanonicalId||result.status!=="EXACT_MATCH"||result.confidence<0.98)return;
     setLinkingRowId(result.rowId);setError("");
@@ -117,13 +90,14 @@ export function CatalogueAIBatchResearch({session,rows,sessionId,isAdmin}:{sessi
   const safe=results.filter(r=>r.status==="EXACT_MATCH"&&r.confidence>=0.98);
   return <section style={{border:"1px solid #dbe4ec",borderRadius:12,padding:16,margin:"14px 0",background:"#f9fbfd"}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}>
-      <div><p className="eyebrow">ADMIN · CATALOGUE INTELLIGENCE</p><h3 style={{margin:"4px 0"}}>AI research for staged catalogue rows</h3><p className="muted">Research is evidence only. It never links, creates, approves or publishes products. Full-catalogue runs resume safely by skipping rows with saved research history.</p></div>
+      <div><p className="eyebrow">ADMIN · CATALOGUE INTELLIGENCE</p><h3 style={{margin:"4px 0"}}>AI research for staged catalogue rows</h3><p className="muted">Research is evidence only. It never links, creates, approves or publishes products. Background runs are managed separately below.</p></div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
         <button className="outline-button" disabled={busy||!queue.length} onClick={()=>void runCurrent()}>{busy?"Research running…":`Research all ${queue.length} eligible rows on this page`}</button>
-        <button className="primary-button" disabled={busy||!sessionId} onClick={()=>void runEntireCatalogue()}>{busy?"Processing catalogue…":"Research entire catalogue"}</button>
         {busy&&<button className="outline-button" onClick={()=>{stopRef.current=true;}}>Pause after current row</button>}
       </div>
     </div>
+    {sessionId&&<CatalogueResearchJobs session={session} sessionId={sessionId}/>}
+    <CataloguePdfValidation/>
     {busy&&<p><b>Progress:</b> {progress.done.toLocaleString("en-IN")} researched · {progress.skipped.toLocaleString("en-IN")} already researched · {progress.total.toLocaleString("en-IN")} staged rows total. Keep this page open while processing.</p>}
     {error&&<p className="auth-error">{error}</p>}
     {results.length>0&&<div style={{marginTop:12}}>

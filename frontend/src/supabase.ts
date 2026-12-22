@@ -1657,3 +1657,13 @@ export async function upsertAdminProductCompanyRole(session:AuthSession,payload:
 export async function setAdminProductCompanyRoleVerification(session:AuthSession,roleId:string,status:"verified"|"rejected"|"unverified"|"pending"){
   return apiRequest("rpc/admin_set_product_company_role_verification",session,"POST",{p_role_id:roleId,p_status:status});
 }
+
+export async function enqueueCatalogueResearch(session:AuthSession,sessionId:string,limit:number){
+  return apiRequest("rpc/enqueue_catalogue_research",session,"POST",{p_session_id:sessionId,p_limit:limit});
+}
+export async function getCatalogueResearchProgress(session:AuthSession,sessionId:string){
+  return apiRequest("rpc/catalogue_research_progress",session,"POST",{p_session_id:sessionId});
+}
+export async function controlCatalogueResearch(session:AuthSession,runId:string,action:"pause"|"resume"|"retry_failed"){
+  return apiRequest("rpc/control_catalogue_research",session,"POST",{p_run_id:runId,p_action:action});
+}
