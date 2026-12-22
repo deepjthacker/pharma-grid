@@ -53,3 +53,31 @@ jobs:
       - name: Typecheck and production build
         working-directory: frontend
         run: npm run build
+
+  queue-lifecycle:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise queue migration and lifecycle
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: test
+          PGDATABASE: postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/catalogue_queue_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222200000_catalogue_research_jobs.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/catalogue_queue_lifecycle.sql
