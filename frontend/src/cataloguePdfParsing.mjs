@@ -18,6 +18,8 @@ export function classifyDistributorPdfMatrix(matrix) {
   const hasCompanyHeader = flat.includes("companyname") || flat.includes("company");
   const hasAddressHeader = flat.some(v => ["address","companyaddress","registeredaddress"].includes(v));
   const hasCityHeader = flat.some(v => ["city","town","location"].includes(v));
+  if (flat.some(v => v === "pharmaproductlist" || v === "pharmaceuticalproductlist") &&
+      !rows.some(hasTwoColumnProductHeader) && rows.filter(row=>/^\d{1,4}\s+\S/.test(row.join(" "))).length >= 3) return "numbered_company_catalogue";
   const codedHeadings = rows.filter(row => row.length === 1 && COMPANY_CODE.test(row[0])).length;
   const stockPairs = rows.filter(row => row.length >= 2 && STOCK_VALUE.test(row[row.length - 1])).length;
   if (codedHeadings >= 1 && stockPairs >= 3) return "bulk_stock";
@@ -62,7 +64,8 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
   const lastProductBySide = {left:-1,right:-1};
   for (const row of rows.slice(headerIndex + 1)) {
     if (row[0] === "__SOURCE_PAGE__") { sourcePage = String(row[1] || ""); leftCompany = ""; rightCompany = ""; lastProductBySide.left=-1; lastProductBySide.right=-1; continue; }
-    const serials = row.map((cell,index) => ({index,match:SERIAL_PRODUCT.exec(String(cell || ""))})).filter(x=>x.match);
+    if (hasTwoColumnProductHeader(row) || row.some(cell=>/^\s*page\s+\d+\s+of\s+\d+/i.test(cell))) continue;
+    const serials = row.map((cell,index) => ({index,match:SERIAL_PRODUCT.exec(String(cell || ""))})).filter(x=>(row.length!==4 || x.index%2===0) && x.match && !/^\d+\s+(?:vials?|tabs?|caps?|pcs?|sachets?|ml|gm|gms|mg|bottles?)\.?$/i.test(String(row[x.index]||"").trim()));
     if (!serials.length) {
       const labels = row.filter(isLikelyCompanyHeading);
       if (labels.length >= 2) { leftCompany = labels[0]; rightCompany = labels[1]; lastProductBySide.left=-1; lastProductBySide.right=-1; }
@@ -92,10 +95,10 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
       // When a PDF text layer collapses each half-page into one cell, the
       // serial, product and pack arrive together. Preserve the correct side
       // and split only an unambiguous trailing multipack token.
-      const side=row.length<=2 ? (current.index===1?"right":"left") : (current.index>=2?"right":"left");
+      const side=(current.index>=2 || (i>0 && current.index===1) || (row.length<=2 && current.index===1))?"right":"left";
       const company=side==="right"?rightCompany:leftCompany;
       let product=current.match[2].trim();
-      if(row.length<=2&&!pack){
+      if(!pack){
         const packed=product.match(/\s+(\d{1,3}\s*[xX×]\s*\d{1,4}(?:\s*[A-Za-z]{0,8})?)\s*$/);
         if(packed){pack=packed[1].trim();product=product.slice(0,packed.index).trim();}
       }
@@ -106,4 +109,51 @@ export function normalizeTwoColumnProductCatalogueMatrix(matrix) {
   }
   if (output.length===1) throw new Error("The two-column product list was detected, but no numbered product rows could be extracted.");
   return output;
+}
+
+/** Numbered single-column lists with a heading for each source group.
+ * Group names are source labels and require administrator review.
+ */
+export function normalizeNumberedCompanyCatalogueMatrix(matrix) {
+  const rows=cleanRows(matrix);
+  const output=[["Product Name","Company Name","Pack Size","Source Page","Source Column"]];
+  let page="",company="",started=false;
+  const section=/^(?:tab(?:let)?s?|syp(?:rup)?s?|inj(?:ection)?s?|caps?(?:ules)?|drops?|respules?|other|sachets?|jars?)(?:\s*\([^)]*\))?\.?$/i;
+  for(const row of rows){
+    if(row[0]==="__SOURCE_PAGE__"){page=String(row[1]||"");continue;}
+    const line=row.join(" ").trim();
+    if(["pharmaproductlist","pharmaceuticalproductlist"].includes(norm(line))){started=true;continue;}
+    if(!started)continue;
+    const serial=/^\d{1,4}\s+(.+)$/.exec(line);
+    if(serial){output.push([serial[1].trim(),company,"",page,"single"]);continue;}
+    if(section.test(line)||/^page\b/i.test(line))continue;
+    if(row.length===1 && line.length<=90 && /[A-Za-z]/.test(line) && line===line.toUpperCase() &&
+       !/^\d/.test(line) && !/^(?:product|pharma)\s+list/i.test(line))company=line;
+  }
+  if(output.length===1)throw new Error("No numbered product rows could be extracted.");
+  return output;
+}
+
+/** Preserve side and pack positions from the PDF text layer before parsing rows. */
+export function positionTwoColumnPdfRows(items, pageWidth) {
+  const lines=[];
+  for(const item of [...items].sort((a,b)=>b.y-a.y||a.x-b.x)){
+    let line=lines.find(x=>Math.abs(x.y-item.y)<=3);
+    if(!line){line={y:item.y,items:[]};lines.push(line);}
+    line.items.push(item);
+  }
+  const header=lines.find(line=>hasTwoColumnProductHeader([line.items.sort((a,b)=>a.x-b.x).map(i=>i.text)][0]));
+  const pur=(header?.items||[]).filter(i=>/\bpur\b/i.test(i.text)).sort((a,b)=>a.x-b.x);
+  const split=pageWidth/2;
+  const leftPack=pur[0]?.x ?? pageWidth*0.385;
+  const rightPack=pur[1]?.x ?? pageWidth*0.825;
+  return lines.sort((a,b)=>b.y-a.y).map(line=>{
+    const cells=[[],[],[],[]];
+    for(const item of line.items.sort((a,b)=>a.x-b.x)){
+      const side=item.x>=split?2:0;
+      const pack=item.x>=(side===2?rightPack:leftPack)-10;
+      cells[side+(pack?1:0)].push(item.text);
+    }
+    return cells.map(cell=>cell.join(" ").trim());
+  }).filter(row=>row.some(Boolean));
 }
