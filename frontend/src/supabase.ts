@@ -1316,7 +1316,7 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   // Only unlinked legacy rows are added; rows assigned to another company are
   // never borrowed, and canonical company_id matches remain authoritative.
   if(companyName.trim()){
-    const firstToken=encodeURIComponent(companyName.trim().split(/\\s+/)[0]);
+    const firstToken=encodeURIComponent(companyName.trim().split(/\s+/)[0]);
     const candidates=await apiRequest("distributorship_directory?"+select+"&company_name=ilike.*"+firstToken+"*",publicReadSession).catch(()=>[]);
     const unlinked=(Array.isArray(candidates)?candidates:[]).filter((row:any)=>!row.company_id&&norm(row.company_name)===target);
     const existingIds=new Set((Array.isArray(rows)?rows:[]).map((row:any)=>String(row.id)));
