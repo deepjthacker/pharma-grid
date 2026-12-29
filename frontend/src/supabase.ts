@@ -1302,25 +1302,27 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   const pattern=encodeURIComponent(companyName.trim());
   const select="select=id,distributor_name,company_name,company_id,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified&order=distributor_name.asc&limit=1000";
   const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/limited$/,"ltd").trim();
+  const target=norm(companyName);
   let rows:any[]=[];
   if(companyId){
     rows=await apiRequest("distributorship_directory?"+select+"&company_id=eq."+encodeURIComponent(companyId),publicReadSession).catch(()=>[]);
-    // Include exact-name legacy rows with a NULL company_id even when this
-    // company already has canonical links. Never borrow rows assigned to
-    // another company.
-    const legacy=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);
-    const unlinked=(Array.isArray(legacy)?legacy:[]).filter((row:any)=>!row.company_id&&norm(row.company_name)===norm(companyName));
-    const existingIds=new Set((Array.isArray(rows)?rows:[]).map((row:any)=>String(row.id)));
-    rows=[...(Array.isArray(rows)?rows:[]),...unlinked.filter((row:any)=>!existingIds.has(String(row.id)))];
   }else{
     rows=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);
   }
-  if((!Array.isArray(rows)||rows.length===0)&&!companyId&&companyName.trim()){
-    const firstToken=encodeURIComponent(companyName.trim().split(/\s+/)[0]);
+
+  // Legacy directory imports may store a legal-name suffix variant (Ltd/Limited)
+  // while the company master uses a different spelling. Search by the first
+  // company-name token, then require a normalized full-name equality match.
+  // Only unlinked legacy rows are added; rows assigned to another company are
+  // never borrowed, and canonical company_id matches remain authoritative.
+  if(companyName.trim()){
+    const firstToken=encodeURIComponent(companyName.trim().split(/\\s+/)[0]);
     const candidates=await apiRequest("distributorship_directory?"+select+"&company_name=ilike.*"+firstToken+"*",publicReadSession).catch(()=>[]);
-    const target=norm(companyName);
-    rows=(Array.isArray(candidates)?candidates:[]).filter((row:any)=>norm(row.company_name)===target);
+    const unlinked=(Array.isArray(candidates)?candidates:[]).filter((row:any)=>!row.company_id&&norm(row.company_name)===target);
+    const existingIds=new Set((Array.isArray(rows)?rows:[]).map((row:any)=>String(row.id)));
+    rows=[...(Array.isArray(rows)?rows:[]),...unlinked.filter((row:any)=>!existingIds.has(String(row.id)))];
   }
+
   const grouped=new Map<string,any>();
   (Array.isArray(rows)?rows:[]).forEach((row:any)=>{
     const nameKey=norm(row.distributor_name);if(!nameKey)return;
