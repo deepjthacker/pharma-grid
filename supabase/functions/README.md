@@ -12,8 +12,8 @@ This directory is the version-controlled source location for Pharma Grid Edge Fu
 | `postal-pincode-lookup` | 2 | Disabled intentionally | Public read-only India Post PIN lookup |
 
 The two postal function sources were copied from the connected Pharma Grid Supabase project during the 2026-12-31 architecture audit. Their deployed versions and source hashes were recorded by the Supabase function inventory:
-- `postal-location-test`: version 13, SHA-256 `e9c95d45480f57a8c90b5fe1c331d3cd284e289c6c2ed5054ceefc7cdae161fd`
-- `postal-pincode-lookup`: version 2, SHA-256 `7d450c87b348a213387fa05b968ca95a2a16e0ca61652293b6e5f7bbb8c11aab`
+- `postal-location-test`: version 13, deployment hash reported by Supabase `e9c95d45480f57a8c90b5fe1c331d3cd284e289c6c2ed5054ceefc7cdae161fd`
+- `postal-pincode-lookup`: version 2, deployment hash reported by Supabase `7d450c87b348a213387fa05b968ca95a2a16e0ca61652293b6e5f7bbb8c11aab`
 
 ## Security notes
 
