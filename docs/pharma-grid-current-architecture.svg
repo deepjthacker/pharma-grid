@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1120" viewBox="0 0 1440 1120" role="img" aria-labelledby="title desc">
+<title id="title">Pharma Grid current system architecture</title>
+<desc id="desc">Current Pharma Grid architecture showing public and admin distributor workspaces, React frontend, custom Supabase REST client, GitHub Actions deployment, Supabase Auth, PostgreSQL with row level security, Storage and Edge Functions, with migration governance and security review boundaries.</desc>
+<defs>
+  <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#102B4C"/><stop offset="1" stop-color="#1D4765"/></linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#117F86"/><stop offset="1" stop-color="#269DA0"/></linearGradient>
+  <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#18324A" flood-opacity=".10"/></filter>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#68849A"/></marker>
+  <style>
+    .bg{fill:#F4F7FA}.panel{fill:#fff;stroke:#D8E2EA;stroke-width:1.5;rx:18;filter:url(#shadow)}
+    .head{font:700 25px Inter,Arial,sans-serif;fill:#142F4C}.sub{font:500 15px Inter,Arial,sans-serif;fill:#5D7183}
+    .box{fill:#F8FAFC;stroke:#D7E2EA;stroke-width:1.3;rx:12}.boxN{fill:#EAF0F6;stroke:#C8D6E2;stroke-width:1.3;rx:12}.boxT{fill:#EAF6F5;stroke:#B8DEDB;stroke-width:1.3;rx:12}
+    .white{fill:#fff}.dark{font:700 17px Inter,Arial,sans-serif;fill:#18344F}.body{font:500 14px Inter,Arial,sans-serif;fill:#52697C}.small{font:500 12px Inter,Arial,sans-serif;fill:#667D90}.tag{font:700 12px Inter,Arial,sans-serif;fill:#117F86;letter-spacing:.5px}
+    .line{stroke:#7890A3;stroke-width:2.2;fill:none;marker-end:url(#arrow)}.dash{stroke:#91A5B5;stroke-width:1.7;stroke-dasharray:6 6;fill:none}
+  </style>
+</defs>
+<rect class="bg" width="1440" height="1120"/>
+<text x="64" y="58" class="head" font-size="32">Pharma Grid — Current System Architecture</text>
+<text x="64" y="86" class="sub">Verified implementation view · React / TypeScript · GitHub Pages · Supabase</text>
+<rect x="1168" y="38" width="208" height="34" rx="17" fill="#E7F3F2"/><text x="1272" y="60" text-anchor="middle" class="tag">PRODUCTION BASELINE</text>
+
+<!-- users -->
+<rect x="64" y="118" width="1312" height="108" class="panel"/>
+<text x="88" y="151" class="tag">ACCESS CHANNELS</text>
+<rect x="90" y="168" width="365" height="42" class="boxN"/><text x="272" y="195" text-anchor="middle" class="dark">Public visitors / pharmacy retailers</text>
+<rect x="538" y="168" width="365" height="42" class="boxN"/><text x="720" y="195" text-anchor="middle" class="dark">Distributor owners / team members</text>
+<rect x="986" y="168" width="365" height="42" class="boxN"/><text x="1168" y="195" text-anchor="middle" class="dark">Platform admins / super-admin</text>
+
+<!-- frontend -->
+<rect x="64" y="258" width="870" height="410" class="panel"/>
+<text x="88" y="294" class="head">Frontend application</text><text x="88" y="318" class="sub">frontend/ · React 18 · TypeScript · Vite · single deployable modular monolith</text>
+<rect x="88" y="344" width="390" height="128" class="boxT"/>
+<text x="112" y="374" class="tag">PUBLIC EXPERIENCE</text><text x="112" y="404" class="dark">PublicApp.tsx</text>
+<text x="112" y="430" class="body">Products · Companies · Divisions · Brands</text><text x="112" y="452" class="body">Distributors · Composition · City pages</text>
+<rect x="502" y="344" width="406" height="128" class="boxN"/>
+<text x="526" y="374" class="tag">WORKSPACE EXPERIENCE</text><text x="526" y="404" class="dark">App.tsx</text>
+<text x="526" y="430" class="body">Admin workspace · Distributor workspace</text><text x="526" y="452" class="body">Reviews · Catalogue imports · Directory · Analytics</text>
+<rect x="88" y="492" width="820" height="76" class="box"/>
+<text x="112" y="521" class="dark">Shared data/auth layer — supabase.ts</text>
+<text x="112" y="546" class="body">Custom HTTP client → Supabase Auth · PostgREST/RPC · Edge Functions · Storage</text>
+<rect x="88" y="586" width="820" height="56" class="box"/>
+<text x="112" y="610" class="dark">PWA service worker + manifest</text><text x="112" y="630" class="small">Caches same-origin navigation/assets; bypasses cross-origin Supabase requests</text>
+
+<!-- deployment -->
+<rect x="970" y="258" width="406" height="410" class="panel"/>
+<text x="994" y="294" class="head">Build &amp; deployment</text><text x="994" y="318" class="sub">GitHub repository · main branch</text>
+<rect x="994" y="344" width="358" height="58" class="boxN"/>
+<text x="1018" y="370" class="dark">GitHub Actions</text><text x="1018" y="390" class="small">pharma-grid-pages.yml · Node.js 22</text>
+<path d="M1173 402 V424" class="line"/>
+<rect x="994" y="430" width="358" height="92" class="box"/>
+<text x="1018" y="457" class="dark">Validation &amp; build</text>
+<text x="1018" y="482" class="body">npm test → TypeScript → Vite build</text><text x="1018" y="504" class="small">Assemble Pages artifact and route entry points</text>
+<path d="M1173 522 V544" class="line"/>
+<rect x="994" y="550" width="358" height="92" class="boxT"/>
+<text x="1018" y="577" class="dark">GitHub Pages</text>
+<text x="1018" y="602" class="body">pharmagrid.online · /app/ compatibility</text><text x="1018" y="624" class="small">/admin/ and /distributor/ entry routes</text>
+
+<!-- flows -->
+<path d="M455 190 V238 H270 V344" class="line"/>
+<path d="M720 210 V238 H705 V344" class="line"/>
+<path d="M1168 210 V238 H1168 V344" class="line"/>
+<path d="M908 530 H952 V492 H970" class="dash"/>
+<path d="M934 530 H956" class="line"/>
+
+<!-- backend -->
+<rect x="64" y="704" width="1312" height="306" class="panel"/>
+<text x="88" y="740" class="head">Supabase backend — dedicated Pharma Grid project</text>
+<text x="88" y="764" class="sub">Project region: ap-south-1 · same project ID configured in frontend</text>
+<rect x="88" y="790" width="260" height="176" class="boxN"/>
+<text x="112" y="824" class="tag">IDENTITY</text><text x="112" y="854" class="dark">Supabase Auth</text>
+<text x="112" y="884" class="body">Sign-in / invitation</text><text x="112" y="908" class="body">Recovery / sessions</text><text x="112" y="940" class="small">Browser session in localStorage</text>
+<rect x="370" y="790" width="500" height="176" class="boxT"/>
+<text x="394" y="824" class="tag">DATA &amp; AUTHORIZATION</text><text x="394" y="854" class="dark">PostgreSQL · PostgREST · RPC</text>
+<text x="394" y="884" class="body">Products / ingredients / strengths / compositions</text><text x="394" y="908" class="body">Companies / subsidiaries / divisions / brands</text><text x="394" y="932" class="body">Distributors / claims / territories / imports</text><text x="394" y="954" class="small">RLS · role checks · audit events · analytics</text>
+<rect x="892" y="790" width="210" height="176" class="box"/>
+<text x="916" y="824" class="tag">FILE STORAGE</text><text x="916" y="854" class="dark">Storage</text>
+<text x="916" y="884" class="body">Private documents</text><text x="916" y="908" class="body">Public logos</text><text x="916" y="940" class="small">Signed URLs / policies</text>
+<rect x="1124" y="790" width="228" height="176" class="box"/>
+<text x="1148" y="824" class="tag">SERVER FUNCTIONS</text><text x="1148" y="854" class="dark">Edge Functions</text>
+<text x="1148" y="884" class="body">invite-distributor</text><text x="1148" y="908" class="body">send-pharma-notification</text><text x="1148" y="940" class="small">2 postal functions also live</text>
+<path d="M500 568 V686 H220 V790" class="line"/>
+<path d="M500 568 V686 H620 V790" class="line"/>
+<path d="M500 568 V686 H995 V790" class="line"/>
+<path d="M500 568 V686 H1235 V790" class="line"/>
+
+<!-- governance footer -->
+<rect x="64" y="1032" width="1312" height="58" rx="14" fill="#FFF6E8" stroke="#EBD6B0"/>
+<text x="88" y="1057" class="dark" font-size="14">Architecture governance watchlist</text>
+<text x="88" y="1078" class="small">Migration ledger: 187 live entries vs 93 repository SQL files · reconcile before DDL | Review RLS / SECURITY DEFINER findings | 2 live postal Edge Functions lack repo source</text>
+</svg>
