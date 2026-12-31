@@ -43,6 +43,8 @@ The GitHub Actions workflow runs the product-matching tests and production build
 - [Frontend/backend contract map](docs/frontend-backend-contract-map.md)
 - [Security and authorization review](docs/security-authorization-review.md)
 - [Architecture diagram](docs/pharma-grid-architecture.svg)
+- [Verified current architecture diagram](docs/pharma-grid-current-architecture.svg)
+- [Frontend refactoring roadmap](docs/architecture-refactoring-roadmap.md)
 
 ## Data integrity and security boundaries
 
