@@ -1,33 +1,55 @@
 # Pharma Grid Frontend
 
-This folder contains the new React + TypeScript application foundation. The existing root-level HTML prototype is intentionally preserved as the current public preview while the new application is developed.
+This folder contains the production React + TypeScript application built with Vite.
+
+## Application structure
+
+- `src/main.tsx` — application entry point; selects the public app or workspace app based on route/workspace context and registers the service worker.
+- `src/PublicApp.tsx` — public product, company, division, brand and distributor discovery experience.
+- `src/App.tsx` — admin and distributor workspace application.
+- `src/supabase.ts` — shared browser-side integration with the dedicated Pharma Grid Supabase project (Auth, PostgREST, RPC, Edge Functions and Storage).
+- `src/DistributorCatalogueImports.tsx` — distributor catalogue import workflow.
+- `src/UniversalImportCentre.tsx` — universal import workflow.
+- `src/productMatching.mjs` and tests — product identity matching rules.
+- `public/sw.js` and `public/manifest.webmanifest` — PWA service worker and manifest.
 
 ## Technology
 
-- React: builds the interactive website screens and reusable components.
-- TypeScript: adds checks that help catch coding mistakes.
-- Vite: runs the development preview and creates the production website files.
-- Lucide React: consistent interface icons.
-- Supabase/PostgreSQL: planned later for a separate Pharma Grid database, authentication and file storage. Not connected yet.
+- React 18 and React DOM
+- TypeScript
+- Vite
+- Lucide React
+- PDF.js and fflate for catalogue file processing
+- Supabase PostgreSQL/Auth/Storage/Edge Functions through the project's REST integration
 
-## Local preview (optional)
+## Local development
 
-You do not need to do this to continue working with the assistant through the connected GitHub repository.
+Requirements: Node.js 22 or a compatible current LTS release.
 
-If you later want to preview the new React app on your own computer:
-1. Install Node.js LTS from https://nodejs.org/
-2. Install Visual Studio Code from https://code.visualstudio.com/
-3. Open this `frontend` folder in Visual Studio Code.
-4. Open Terminal → New Terminal.
-5. Run `npm install`, then `npm run dev`.
-6. Open the local address Vite prints (usually http://localhost:5173).
+```bash
+npm install
+npm run dev
+```
 
-To check the production build, run `npm run build`.
+## Validation
 
-## Safety and project boundaries
+```bash
+npm test
+npm run typecheck
+npm run build
+```
 
-- This is a design/build foundation, not a production application.
-- No real distributor accounts, login, approvals, database writes or file uploads are active.
-- Any figures in the interface are sample placeholders and must not be treated as verified data.
-- Do not add KutchPharmaConnect credentials or connect its production database.
-- A separate Pharma Grid Supabase project will be configured only after the database design and user approval.
+## Production deployment
+
+The GitHub Actions workflow at `../.github/workflows/pharma-grid-pages.yml` installs dependencies, runs tests, performs a TypeScript/Vite production build, assembles the GitHub Pages artifact and deploys it. The production site uses the domain-root base path.
+
+## Security
+
+- The browser may contain a publishable/anonymous project key; it must never contain a Supabase service-role key or other privileged secret.
+- Database access must remain protected by RLS and server-side authorization checks.
+- Admin-only operations must validate the caller's role in the database or Edge Function. Client-side route guards are not sufficient.
+- Never log access tokens, passwords, private document URLs or other sensitive account data.
+
+## Project boundary
+
+This frontend connects only to the dedicated Pharma Grid Supabase project. Do not connect KutchPharmaConnect credentials or its production database.
