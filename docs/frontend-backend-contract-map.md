@@ -108,7 +108,7 @@ The live Supabase project lists two additional active functions:
 - `postal-location-test`
 - `postal-pincode-lookup`
 
-The latter are not present in the repository's inspected `supabase/functions/` tree. Establish their source and deployment lineage before modifying or replacing them.
+These postal functions are not called by the inspected frontend source: `lookupPostalPincode` reads Pharma Grid's `postal_pincode_directory` table directly through PostgREST, while `postal-location-test` is a standalone diagnostic. Their source snapshots are included in this branch under `supabase/functions/`; establish caller and deployment lineage before modifying or replacing them.
 
 ## 5. Storage contract
 
