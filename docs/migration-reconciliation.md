@@ -51,6 +51,24 @@ These files exist in the inspected repository branch but have no same-name entry
 | `20261219055500_optimize_public_medicine_search.sql` | Possible overlap with earlier public medicine search optimization migrations. Needs SQL-level comparison. |
 | `20261221211000_persist_company_operating_roles.sql` | No same-name live ledger entry; this is later than the newest live ledger version returned by the check. Treat as **not recorded as applied** until verified in the live schema. |
 
+## Read-only schema probes against the nine repository-only files
+
+A follow-up read-only catalog check provides additional evidence, but it does not prove that the historical SQL bodies are identical:
+
+| Repository-only migration | Live database observation | Classification |
+|---|---|---|
+| `match_substitutes_by_composition_and_strength` | `public.find_product_substitutes(uuid, integer)` exists; the live ledger also contains earlier composition/substitute migrations. | Effect appears present. Compare the live function definition with the file before deciding whether this file is redundant or a later refinement. |
+| `public_directory_stats` | `public.get_public_directory_stats()` exists. | Effect appears present. Compare its live definition and grants before classifying. |
+| `distributor_support_request_workflow` | `public.distributor_support_requests`, `admin_list_distributor_support_requests` and `admin_review_distributor_support_request` exist. The live ledger has an `add_distributor_support_request_workflow` entry with a different name/version. | Strong evidence of a renamed/timestamp-different applied counterpart; still compare SQL definitions and policies. |
+| `distributor_district_service_coverage` | `public.distributor_service_areas` exists and the live ledger contains several district-coverage changes. | Broad effect exists; inspect columns, constraints, policies and triggers to map the exact migration lineage. |
+| `enforce_audited_distributor_account_review` | Two live overloads of `public.admin_review_distributor_account` exist, including one with an independent-verification override argument. | Strong evidence of a later/equivalent live implementation; compare the function body and grants. |
+| `optimize_distributor_service_area_member_rls` | The relation exists, but relation existence alone does not validate policy/index equivalence. | Unresolved. Compare live policies and indexes with the migration SQL. |
+| `refine_catalogue_import_review_filters` | No equivalence established by the initial catalog probe. | Unresolved. Inspect its target objects and compare current columns/functions/indexes. |
+| `optimize_public_medicine_search` | `public.search_public_medicines(text, integer, integer)` exists and the live ledger has multiple earlier public-search optimization entries. | Effect appears present; compare the function definition and indexes before classifying. |
+| `persist_company_operating_roles` | No `public.companies.company_type` column, no `universal_import_company_operating_role` trigger and no `private.apply_imported_company_operating_role()` function were found. | **Not present in the inspected live schema.** Do not apply automatically; review the intended company-role model and migration's trigger/security implications first. |
+
+The catalog probes are current-state observations. They do not reveal the original migration SQL body, and absence from the catalog does not rule out an alternative implementation.
+
 ## Live-only names (103)
 
 The following ledger records have no same-name SQL file in the inspected repository branch. This is a source-history gap, not a list of changes to replay.
