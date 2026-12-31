@@ -53,9 +53,7 @@ These files exist in the inspected repository branch but have no same-name entry
 
 ## Live-only names (103)
 
-The following ledger records have no same-name SQL file in the inspected repository branch. This list is a source-history gap, not a list of changes to replay.
-
-### Product identity, catalogue matching and composition
+The following ledger records have no same-name SQL file in the inspected repository branch. This is a source-history gap, not a list of changes to replay.
 
 - `20261208055604_product_identity_matching_foundation`
 - `20261208060640_product_match_review_actions`
@@ -90,9 +88,6 @@ The following ledger records have no same-name SQL file in the inspected reposit
 - `20261211100636_refine_composition_rls_policies`
 - `20261211100640_restore_public_verified_composition_reads`
 - `20261212105011_ingredient_strength_master_option_two`
-
-### Distributor identity, directory, claims and public discovery
-
 - `20261212121021_preserve_distributor_history_on_account_delete`
 - `20261212124117_add_company_official_directory_details`
 - `20261212124301_add_city_to_distributorship_claims`
@@ -140,9 +135,6 @@ The following ledger records have no same-name SQL file in the inspected reposit
 - `20261215062848_add_distributor_import_staging`
 - `20261215104949_allow_shared_distributor_mobile_numbers`
 - `20261215111958_create_distributorship_directory`
-
-### Postal, distributor catalogue and service-area processing
-
 - `20261216135329_search_public_medicines_ignore_punctuation_spacing`
 - `20261217061837_create_postal_pincode_directory`
 - `20261217063803_distributor_product_catalogue_admin_upload`
@@ -165,26 +157,6 @@ The following ledger records have no same-name SQL file in the inspected reposit
 - `20261218110201_upsert_district_only_service_area_on_approval`
 - `20261218110219_match_existing_district_coverage_unique_index`
 - `20261218110326_fix_postal_validation_trigger_table_branching`
-
-### Import engine, worker and later catalogue controls
-
-- `20261218144221_resumable_distributor_catalogue_imports`
-- `20261218144301_distributor_catalogue_import_pagination`
-- `20261218144424_catalogue_import_worker_retries`
-- `20261218144944_harden_distributor_catalogue_import_worker_and_decisions`
-- `20261218145239_persist_distributor_catalogue_import_view_state`
-- `20261218145445_tighten_distributor_catalogue_identity_conflict_review`
-- `20261218145559_fix_catalogue_strength_unit_token_boundaries`
-- `20261218145919_fair_single_chunk_distributor_catalogue_worker`
-- `20261218150123_prevent_silent_product_proposal_linking`
-- `20261218150244_fix_distributor_catalogue_finalize_source_value`
-- `20261218150352_hold_catalogue_proposals_until_master_verification`
-- `20261218150522_persist_admin_catalogue_review_navigation`
-- `20261218150605_enforce_complete_catalogue_review_before_submit`
-- `20261218150943_scale_distributor_catalogue_background_workers`
-- `20261218151144_deduplicate_catalogue_worker_schedule`
-- `20261218151149_include_admin_proposal_review_in_catalogue_filters`
-- `20261218151317_delete_distributor_catalogue_import_session`
 - `20261221113440_increase_distributor_catalogue_import_limit_to_25k`
 
 ## Recommended reconciliation actions
