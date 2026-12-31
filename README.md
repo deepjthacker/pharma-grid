@@ -41,6 +41,7 @@ The GitHub Actions workflow runs the product-matching tests and production build
 - [Architecture baseline](docs/architecture.md)
 - [Verified current-state audit](docs/current-state-audit.md)
 - [Frontend/backend contract map](docs/frontend-backend-contract-map.md)
+- [Live database domain model](docs/database-domain-model.md)
 - [Security and authorization review](docs/security-authorization-review.md)
 - [Edge Function source provenance](supabase/functions/README.md)
 - [Architecture diagram](docs/pharma-grid-architecture.svg)
