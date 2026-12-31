@@ -48,6 +48,7 @@ The GitHub Actions workflow runs the product-matching tests and production build
 - [Verified current architecture diagram](docs/pharma-grid-current-architecture.svg)
 - [Frontend refactoring roadmap](docs/architecture-refactoring-roadmap.md)
 - [Data-access module map](docs/data-access-module-map.md)
+- [Migration reconciliation](docs/migration-reconciliation.md)
 - [GitHub/Supabase migration reconciliation](docs/migration-reconciliation.md)
 
 ## Data integrity and security boundaries
