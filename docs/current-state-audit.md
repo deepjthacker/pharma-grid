@@ -135,7 +135,7 @@ This is a significant migration-history divergence. It may reflect renamed/retim
 
 The root `README.md` and `frontend/README.md` still describe the frontend as a concept/foundation with no connected database or production application. That is contradicted by the actual `frontend/src/supabase.ts` client, live Supabase data and successful Pages deployment evidence.
 
-The repository currently contains source folders for `invite-distributor` and `send-pharma-notification`, while the live project lists four active Edge Functions. The two postal lookup/test functions therefore need source/deployment provenance checked; they are not present in the inspected repository tree.
+The `main` branch at the audit baseline contained source folders for `invite-distributor` and `send-pharma-notification`, while the live project listed four active Edge Functions. This PR adds read-only source snapshots of the two postal functions from the live project, including their deployed version metadata. These snapshots are not deployed by this PR; compare them against future live versions before any replacement.
 
 The workflow builds from `frontend/` and publishes the site root. The repository's root-level README instructions to open a root `index.html` do not describe the current build/deploy process.
 
