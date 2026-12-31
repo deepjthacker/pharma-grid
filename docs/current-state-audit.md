@@ -13,6 +13,10 @@ The frontend source explicitly targets the same Supabase project inspected in th
 
 **The correct conclusion is that Pharma Grid already has an integrated frontend/backend implementation and a working deployment pipeline. The next architecture task is not to create those foundations, but to document and validate the existing contracts, reconcile migration history and review security boundaries.**
 
+## Database model note
+
+The live domain model and the composition/strength linkage decision are documented in [Database Domain Model](database-domain-model.md). In particular, the current schema stores ingredient strength values on product_ingredients but does not define a foreign key to ingredient_strengths; resolve the intended master-linking contract before proposing DDL.
+
 ## Architecture artifacts
 
 - [Current architecture diagram](pharma-grid-current-architecture.svg)
