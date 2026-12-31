@@ -36,6 +36,10 @@ The inspected definitions set explicit search paths. Public profile/search funct
 
 The private helper `private.has_admin_role(text[])` was inspected. It is a `SECURITY DEFINER` SQL function with a fixed `pg_catalog, public` search path. It checks `public.user_roles` against the current `auth.uid()` and a caller-supplied allowlist of roles.
 
+A database privilege check found that `anon` and `authenticated` currently have `USAGE` on the `private` schema and `EXECUTE` on `private.has_admin_role`, `private.is_account_member`, `private.is_admin` and `private.product_is_excluded`. The latter three helpers check the current user's account membership/admin role or return whether a supplied account/product pair is excluded. The database connection did not expose the PostgREST `db_schemas` configuration, so direct RPC reachability through the Data API is **not established**. If `private` is included in the exposed API schemas, these helpers may be directly callable; `product_is_excluded` in particular could disclose boolean exclusion metadata for caller-supplied IDs.
+
+Do not blindly revoke these grants: RLS policies and privileged functions may depend on the helper execute privileges. First verify the project's exposed-schema configuration and inspect dependencies. Prefer keeping `private` out of PostgREST's exposed schemas while preserving only the execute grants required by RLS/policy evaluation.
+
 Eight privileged functions that do not directly reference `auth.uid()` in their own body were inspected:
 - `admin_assign_user_role`
 - `admin_remove_user_role`
@@ -53,8 +57,8 @@ This was a targeted sample, not a full review of all 46 authenticated-callable f
 ## 3. Priority follow-up checks
 
 ### P0 — Verify effective grants and schema exposure
-- Confirm whether the `private` schema is excluded from the PostgREST exposed-schema list.
-- Confirm that `private.has_admin_role` cannot be called directly by `anon` or ordinary authenticated users.
+- Confirm whether the `private` schema is excluded from the PostgREST exposed-schema list. Database-level checks show `USAGE` and helper-function `EXECUTE` grants exist for `anon` and `authenticated`; direct API reachability is not yet verified.
+- If `private` is exposed, remove it from the exposed schema list or apply a carefully dependency-checked grant change. Preserve helper execution needed by RLS policies.
 - Confirm only intended roles can execute each privileged public RPC.
 - Review every `SECURITY DEFINER` function for fixed search path and fully qualified object references.
 
