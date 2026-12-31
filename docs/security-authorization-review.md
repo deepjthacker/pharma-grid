@@ -81,7 +81,18 @@ The frontend uses:
 
 Verify bucket visibility, MIME/size limits, path conventions and object policies. A distributor must not be able to read, replace or delete another distributor's private documents.
 
-## 4. Important interpretation
+## 4. Browser session and PWA caching
+
+The custom frontend auth client persists the complete Supabase session, including access and refresh tokens, in browser `localStorage` under the Pharma Grid session key. This is a common SPA pattern, but it means an exploitable same-origin cross-site scripting (XSS) flaw could expose a reusable refresh token. Treat this as a material browser threat-model item:
+- Keep user-generated content escaped and avoid unsafe HTML injection.
+- Add a restrictive Content Security Policy compatible with the Vite app and required Supabase endpoints.
+- Review dependencies and add automated dependency/security checks.
+- Keep tokens out of logs, URLs, analytics payloads and error messages.
+- Consider a backend-for-frontend with HttpOnly, Secure, SameSite cookies if the platform later adds a trusted server runtime; GitHub Pages alone cannot issue secure HttpOnly session cookies.
+
+The service worker in `frontend/public/sw.js` caches same-origin navigation responses and `/assets/` resources. It explicitly bypasses non-GET requests and cross-origin requests, so Supabase Auth, PostgREST, Edge Function and Storage calls are not cached by this service worker. Continue testing cache invalidation and stale-shell behaviour on releases.
+
+## 5. Important interpretation
 
 - Advisor warnings are risk signals, not proof of exploitation.
 - Public anonymous RPCs can be appropriate when intentionally designed as public endpoints.
