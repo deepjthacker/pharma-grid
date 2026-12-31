@@ -13,6 +13,11 @@ The frontend source explicitly targets the same Supabase project inspected in th
 
 **The correct conclusion is that Pharma Grid already has an integrated frontend/backend implementation and a working deployment pipeline. The next architecture task is not to create those foundations, but to document and validate the existing contracts, reconcile migration history and review security boundaries.**
 
+## Architecture artifacts
+
+- [Current architecture diagram](pharma-grid-current-architecture.svg)
+- [Frontend refactoring roadmap](architecture-refactoring-roadmap.md)
+
 ## Related implementation map
 
 See [Frontend / Backend Contract Map](frontend-backend-contract-map.md) for the current public routes, admin navigation, wrapper families, RPC/Edge Function surface and authorization validation backlog.
