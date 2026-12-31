@@ -146,6 +146,10 @@ A direct catalog query counted 51 `SECURITY DEFINER` functions in the public sch
 
 These are review findings, not proof of exploitable vulnerabilities. Public RPCs may be intentionally exposed. Each function must be reviewed for explicit grants, fixed `search_path`, role checks, input validation, row scoping and auditability. Do not bulk-revoke or rewrite policies.
 
+## Security review details
+
+See [Security and Authorization Review Notes](security-authorization-review.md) for the targeted review of anonymous-callable RPCs, the admin role helper and the authorization test backlog.
+
 ## 7. Current-state architecture matrix
 
 | Layer | Verified implementation | Remaining work |
