@@ -153,7 +153,7 @@ Do not begin these until their own evidence/review is complete:
 - Migration ledger repair or migration replay (187 live ledger entries vs 93 repository SQL files).
 - Changes to the 8 anonymous-callable or 46 authenticated-callable `SECURITY DEFINER` findings.
 - Changes to storage bucket policies.
-- Deployment or replacement of the two live postal Edge Functions not present in the inspected repository tree.
+- Deployment or replacement of the postal Edge Functions; this PR synchronizes source snapshots only and does not deploy them.
 - Any fuzzy company/product merge or bulk catalogue cleanup.
 
 ## Recommendation
