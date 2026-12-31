@@ -157,7 +157,7 @@ These are review findings, not proof of exploitable vulnerabilities. Public RPCs
 
 ## Composition data coverage finding
 
-The live normalized composition relation contains 1,178 product_ingredients rows across 557 products out of 72,862 total products (0.76%). 1,176 of those rows are marked verified. The ingredient strength master has 1,200 rows and a unique index on (ingredient_id, normalized_strength), with zero duplicate groups in the read-only check. This indicates that normalized ingredient linking is currently a small subset of the product catalogue; the legacy text composition fields must not be treated as equivalent to verified ingredient links.
+The live normalized composition relation contains 1,178 product_ingredients rows across 557 products out of 72,862 total products (0.76%); 1,176 rows are marked verified. Only 463 products have a non-empty legacy composition field, 462 have dosage_form and 29 have strength_text. The ingredient strength master has 1,200 rows and a unique index on (ingredient_id, normalized_strength), with zero duplicate groups in the read-only check. Normalized ingredient linking is therefore a small subset of the product catalogue; legacy text fields must not be treated as equivalent to verified ingredient links.
 
 See [Database Domain Model](database-domain-model.md) for the live relationships and strength-link design decision.
 
