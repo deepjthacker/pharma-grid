@@ -155,6 +155,12 @@ A direct catalog query counted 51 `SECURITY DEFINER` functions in the public sch
 
 These are review findings, not proof of exploitable vulnerabilities. Public RPCs may be intentionally exposed. Each function must be reviewed for explicit grants, fixed `search_path`, role checks, input validation, row scoping and auditability. Do not bulk-revoke or rewrite policies.
 
+## Composition data coverage finding
+
+The live normalized composition relation contains 1,178 product_ingredients rows across 557 products out of 72,862 total products (0.76%). 1,176 of those rows are marked verified. The ingredient strength master has 1,200 rows and a unique index on (ingredient_id, normalized_strength), with zero duplicate groups in the read-only check. This indicates that normalized ingredient linking is currently a small subset of the product catalogue; the legacy text composition fields must not be treated as equivalent to verified ingredient links.
+
+See [Database Domain Model](database-domain-model.md) for the live relationships and strength-link design decision.
+
 ## Security review details
 
 See [Security and Authorization Review Notes](security-authorization-review.md) for the targeted review of anonymous-callable RPCs, the admin role helper and the authorization test backlog.
