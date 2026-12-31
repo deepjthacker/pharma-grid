@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1120" viewBox="0 0 1440 1120">
+<defs><style>
+.title{font:700 34px Arial;fill:#102a43}.sub{font:16px Arial;fill:#526579}.h{font:700 19px Arial;fill:#102a43}.t{font:15px Arial;fill:#243b53}.small{font:13px Arial;fill:#526579}.box{stroke:#b8c7d6;stroke-width:1.6;rx:14}.arr{stroke:#58758f;stroke-width:2.2;fill:none;marker-end:url(#a)}.dash{stroke-dasharray:7 6}
+</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L9 3 L0 6" fill="none" stroke="#58758f" stroke-width="1.5"/></marker></defs>
+<rect width="1440" height="1120" fill="#f7f9fc"/>
+<text x="64" y="68" class="title">PHARMA GRID · TARGET SYSTEM ARCHITECTURE</text>
+<text x="64" y="98" class="sub">Architecture baseline · Current prototype and production target must be distinguished</text>
+<rect x="64" y="126" width="1312" height="132" fill="#eaf0ff" class="box"/>
+<text x="88" y="160" class="h">1 · BROWSER EXPERIENCE</text>
+<rect x="92" y="180" width="370" height="56" fill="#fff" class="box"/><text x="112" y="214" class="t">Public directory · discovery</text>
+<rect x="535" y="180" width="370" height="56" fill="#fff" class="box"/><text x="555" y="214" class="t">Admin workspace · governance</text>
+<rect x="978" y="180" width="370" height="56" fill="#fff" class="box"/><text x="998" y="214" class="t">Distributor portal · submissions</text>
+<path d="M277 258 V290 M720 258 V290 M1163 258 V290" class="arr"/>
+<rect x="64" y="292" width="1312" height="184" fill="#e6f4f1" class="box"/>
+<text x="88" y="326" class="h">2 · APPLICATION &amp; DOMAIN SERVICES</text>
+<rect x="92" y="348" width="290" height="92" fill="#fff" class="box"/><text x="112" y="382" class="t">Directory &amp; search</text><text x="112" y="408" class="small">Company · division · brand · product</text>
+<rect x="408" y="348" width="290" height="92" fill="#fff" class="box"/><text x="428" y="382" class="t">Distributor network</text><text x="428" y="408" class="small">Relationships · territory · evidence</text>
+<rect x="724" y="348" width="290" height="92" fill="#fff" class="box"/><text x="744" y="382" class="t">Catalogue intelligence</text><text x="744" y="408" class="small">Parse · match · duplicate detection</text>
+<rect x="1040" y="348" width="308" height="92" fill="#fff" class="box"/><text x="1060" y="382" class="t">Review &amp; governance</text><text x="1060" y="408" class="small">Verify · publish · audit</text>
+<path d="M720 476 V510" class="arr"/>
+<rect x="64" y="512" width="1312" height="108" fill="#edf2ff" class="box"/>
+<text x="88" y="546" class="h">3 · BACKEND INTEGRATION BOUNDARY</text>
+<rect x="92" y="562" width="1256" height="40" fill="#fff" class="box"/><text x="112" y="588" class="t">Typed data-access layer · session/auth adapter · centralized validation and error handling</text>
+<path d="M720 620 V654" class="arr"/>
+<rect x="64" y="656" width="1312" height="184" fill="#f8eaf0" class="box"/>
+<text x="88" y="690" class="h">4 · SUPABASE PLATFORM · TARGET</text>
+<rect x="92" y="712" width="290" height="92" fill="#fff" class="box"/><text x="112" y="748" class="t">PostgreSQL</text><text x="112" y="774" class="small">Canonical data · RLS</text>
+<rect x="408" y="712" width="290" height="92" fill="#fff" class="box"/><text x="428" y="748" class="t">Authentication</text><text x="428" y="774" class="small">Admin · distributor sessions</text>
+<rect x="724" y="712" width="290" height="92" fill="#fff" class="box"/><text x="744" y="748" class="t">Storage</text><text x="744" y="774" class="small">Source catalogues · documents</text>
+<rect x="1040" y="712" width="308" height="92" fill="#fff" class="box"/><text x="1060" y="748" class="t">Edge Functions</text><text x="1060" y="774" class="small">Privileged / async workflows</text>
+<rect x="64" y="870" width="1312" height="176" fill="#eaf1f5" class="box"/>
+<text x="88" y="906" class="h">5 · DELIVERY &amp; OPERATIONS</text>
+<rect x="92" y="928" width="370" height="86" fill="#fff" class="box"/><text x="112" y="964" class="t">GitHub source control + CI</text><text x="112" y="990" class="small">Type-check · tests · build gates</text>
+<rect x="535" y="928" width="370" height="86" fill="#fff" class="box"/><text x="555" y="964" class="t">GitHub Pages hosting</text><text x="555" y="990" class="small">Static frontend delivery</text>
+<rect x="978" y="928" width="370" height="86" fill="#fff" class="box"/><text x="998" y="964" class="t">Observability</text><text x="998" y="990" class="small">Logs · analytics · alerts · recovery</text>
+<text x="64" y="1080" class="small">Dashed/optional client service-worker caching is not a backend integration. Target components must be verified before being labelled implemented.</text>
+</svg>
