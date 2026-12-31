@@ -100,6 +100,10 @@ Before any DDL, decide whether:
 - ingredient_strengths is only a validated suggestion/reference catalogue, with product_ingredients.strength_value + strength_unit authoritative; or
 - each product ingredient should link to a canonical ingredient_strengths.id, with a separate free-text/exception path for valid strengths not yet mastered.
 
+A read-only duplicate check found zero duplicate groups for the pair (ingredient_id, normalized_strength) across 1,200 ingredient_strengths rows. The live database has a unique index on that pair. A separate check found zero duplicate product_ingredients groups for the same product, ingredient, strength value/unit, salt form and strength basis, but that table currently has no matching unique index.
+
+Coverage is currently sparse: 557 of 72,862 products (0.76%) have at least one product_ingredients row. Of 1,178 product_ingredients rows, 1,176 are marked verified and 2 are not. This is a key data-coverage limitation for composition-based discovery and matching; the legacy composition fields on products may contain additional text but are not equivalent to normalized ingredient links.
+
 Do not add a strength FK until duplicate master values, normalization rules, unit conversions, salt forms and combination products have been audited. A naive FK could incorrectly collapse distinct strengths or block valid products.
 
 ### Product identity boundaries
