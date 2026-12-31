@@ -1,0 +1,90 @@
+# Pharma Grid — Security and Authorization Review Notes
+
+**Review date:** 2026-12-31  
+**Method:** Read-only inspection of Supabase advisor findings and selected live PostgreSQL function definitions. No grants, RLS policies, function definitions or Auth settings were changed.
+
+## Executive summary
+
+Supabase's advisor currently reports:
+- 8 `SECURITY DEFINER` functions executable by `anon`.
+- 46 `SECURITY DEFINER` functions executable by `authenticated`.
+- Leaked-password protection disabled.
+- 24 multiple-permissive-policy findings.
+
+A catalog query counted 51 `SECURITY DEFINER` functions in the public schema. The linter's callable-function findings and catalog count are different measures and should not be conflated.
+
+The existence of an anonymous-executable `SECURITY DEFINER` function is not automatically a vulnerability. Public search, public profile and telemetry functions can be intentionally available to anonymous visitors. The key requirements are narrow output, explicit input validation, fixed search paths, bounded work and no access to private rows.
+
+## 1. Anonymous-callable functions reviewed
+
+The following eight functions are the anonymous-callable functions reported by the advisor. Their definitions were inspected in the live database.
+
+| Function | Observed behaviour / guard | Preliminary assessment |
+|---|---|---|
+| `get_public_directory_stats()` | Counts published, non-rejected companies, brands, divisions and products; counts active verified distributor records | Public aggregate endpoint; expected use |
+| `get_public_distributor_profile(uuid)` | Requires approved account and enabled public listing; includes only approved service areas and active verified distributorships | Public profile endpoint with publication gates |
+| `get_public_location_options()` | Uses unambiguous postal PIN mappings and verified distributorship locations | Public reference-data endpoint |
+| `get_public_product_distributors(uuid[])` | Reads the public product-distributor listing view; rejects requests containing more than 100 product IDs | Public listing endpoint; bounded input |
+| `list_active_sponsored_distributors()` | Requires active sponsorship, approved account, public listing enabled and approved service coverage | Public sponsorship labels/IDs endpoint |
+| `record_public_distributor_analytics(uuid,text,uuid)` | Whitelists event names; requires approved public profile; checks product/account relationship; deduplicates rapid repeats and caps event volume | Anonymous telemetry write with guardrails |
+| `record_search_demand(text,text,int,int)` | Whitelists search types; caps term length and numeric values; deduplicates repeated terms and caps global write volume | Anonymous telemetry write with guardrails |
+| `search_public_distributors(text,int)` | Returns approved public-listed accounts; caps result limit to 1–200; supports name/location/PIN search | Public discovery endpoint |
+
+The inspected definitions set explicit search paths. Public profile/search functions filter on approval and public-listing flags. This is a positive design signal, but it does not replace testing the underlying views, column grants and RLS policies.
+
+## 2. Admin role enforcement pattern
+
+The private helper `private.has_admin_role(text[])` was inspected. It is a `SECURITY DEFINER` SQL function with a fixed `pg_catalog, public` search path. It checks `public.user_roles` against the current `auth.uid()` and a caller-supplied allowlist of roles.
+
+Eight privileged functions that do not directly reference `auth.uid()` in their own body were inspected:
+- `admin_assign_user_role`
+- `admin_remove_user_role`
+- `admin_list_user_roles`
+- `admin_list_directory_disputes`
+- `admin_list_distributor_sponsorships`
+- `admin_list_distributor_support_requests`
+- `admin_review_distributor_support_request`
+- `admin_search_demand_summary`
+
+These functions delegate authorization to `private.has_admin_role` with explicit role allowlists. Role assignment and removal are restricted to the admin role; review, support and analytics functions use narrower role sets. This explains why absence of a literal `auth.uid()` check in those function bodies is not, by itself, evidence of missing authorization.
+
+This was a targeted sample, not a full review of all 46 authenticated-callable functions.
+
+## 3. Priority follow-up checks
+
+### P0 — Verify effective grants and schema exposure
+- Confirm whether the `private` schema is excluded from the PostgREST exposed-schema list.
+- Confirm that `private.has_admin_role` cannot be called directly by `anon` or ordinary authenticated users.
+- Confirm only intended roles can execute each privileged public RPC.
+- Review every `SECURITY DEFINER` function for fixed search path and fully qualified object references.
+
+### P0 — Test negative authorization paths
+Use separate test identities for:
+- Anonymous visitor.
+- Distributor account A owner/member.
+- Distributor account B owner/member.
+- Delegated review/data/distributor/analytics administrator.
+- Super-admin.
+
+Verify that account A cannot read or modify account B's profile, documents, imports, service areas, claims or support requests. Verify delegated admins cannot perform super-admin-only role assignment or sponsorship controls.
+
+### P1 — Review multiple permissive RLS policies
+The advisor reports 24 cases. For each table/action, compare the effective OR-combined policy logic and confirm the result is intentional. Do not remove policies merely to silence the linter; multiple policies may represent separate admin and member access paths.
+
+### P1 — Enable leaked-password protection
+Leaked-password protection is currently disabled. Enable it after confirming the Auth configuration and user sign-in/reset experience. This is an Auth security setting; no change was made in this review.
+
+### P1 — Verify storage isolation
+The frontend uses:
+- Private `distributor-documents` for compliance documents and signed URLs.
+- `distributor-logos` for distributor logos and public image URLs.
+
+Verify bucket visibility, MIME/size limits, path conventions and object policies. A distributor must not be able to read, replace or delete another distributor's private documents.
+
+## 4. Important interpretation
+
+- Advisor warnings are risk signals, not proof of exploitation.
+- Public anonymous RPCs can be appropriate when intentionally designed as public endpoints.
+- A fixed search path is necessary but not sufficient; output scope and authorization still matter.
+- Frontend route guards are not authorization. Database RLS and server-side checks are authoritative.
+- No security setting, grant, RLS policy, database function, storage bucket or user account was modified in this review.
