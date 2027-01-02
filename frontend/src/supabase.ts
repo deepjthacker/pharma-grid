@@ -1299,32 +1299,15 @@ export async function searchPublicDirectory(searchType:string,query:string,offse
   return ordered;
 }
 export async function fetchPublicCompanyDistributors(companyName:string,companyId?:string){
-  const pattern=encodeURIComponent(companyName.trim());
-  const select="select=id,distributor_name,company_name,company_id,division_name,category,location_city,location_district,territory,verification_status,distributor_account_id&status=eq.active&verification_status=eq.verified&order=distributor_name.asc&limit=1000";
-  const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/limited$/,"ltd").trim();
-  const target=norm(companyName);
-  let rows:any[]=[];
-  if(companyId){
-    rows=await apiRequest("distributorship_directory?"+select+"&company_id=eq."+encodeURIComponent(companyId),publicReadSession).catch(()=>[]);
-  }else{
-    rows=await apiRequest("distributorship_directory?"+select+"&company_name=ilike."+pattern,publicReadSession).catch(()=>[]);
-  }
-
-  // Legacy directory imports may store a legal-name suffix variant (Ltd/Limited)
-  // while the company master uses a different spelling. Search by the first
-  // company-name token, then require a normalized full-name equality match.
-  // Only unlinked legacy rows are added; rows assigned to another company are
-  // never borrowed, and canonical company_id matches remain authoritative.
-  if(companyName.trim()){
-    const firstToken=encodeURIComponent(companyName.trim().split(/\s+/)[0]);
-    const candidates=await apiRequest("distributorship_directory?"+select+"&company_name=ilike.*"+firstToken+"*",publicReadSession).catch(()=>[]);
-    const unlinked=(Array.isArray(candidates)?candidates:[]).filter((row:any)=>!row.company_id&&norm(row.company_name)===target);
-    const existingIds=new Set((Array.isArray(rows)?rows:[]).map((row:any)=>String(row.id)));
-    rows=[...(Array.isArray(rows)?rows:[]),...unlinked.filter((row:any)=>!existingIds.has(String(row.id)))];
-  }
-
+  const rows=await apiRequest(
+    "rpc/get_public_company_distributors",
+    publicReadSession,
+    "POST",
+    {p_company_id:companyId||null,p_company_name:companyName.trim()}
+  ).catch(()=>[]);
   const grouped=new Map<string,any>();
   (Array.isArray(rows)?rows:[]).forEach((row:any)=>{
+    const norm=(v:string)=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"").replace(/limited$/,"ltd").trim();
     const nameKey=norm(row.distributor_name);if(!nameKey)return;
     const key=String(row.distributor_account_id||nameKey);
     const entry=grouped.get(key)||{name:row.distributor_name,record_type:"distributor",account_id:row.distributor_account_id||null,locations:[],location_cities:[],location_districts:[],relationships:[]};
@@ -1347,6 +1330,7 @@ export async function fetchPublicCompanyDistributors(companyName:string,companyI
   }
   return groupedRows.sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name)));
 }
+
 export async function fetchPublicEntityProducts(kind:"company"|"division"|"brand",entity:any,query=""){
   const id=String(entity?.id||"");
   const field=kind+"_id";
